@@ -2,9 +2,10 @@ name: Produce videos
 
 on:
   schedule:
-    # 12:00 and 23:00 UTC = 5 AM and 4 PM Denver; each run makes one video per niche
-    - cron: "0 12 * * *"
-    - cron: "0 23 * * *"
+    # 18:00 and 01:00 UTC = 11 AM and 6 PM Denver; each run makes one video per niche.
+    # Free posting goes out as soon as the video is ready, so these are the posting times.
+    - cron: "0 18 * * *"
+    - cron: "0 1 * * *"
   workflow_dispatch:
     inputs:
       niche:
@@ -49,17 +50,23 @@ jobs:
         with: { python-version: "3.12" }
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter >/dev/null
       - run: pip install -q -r requirements.txt
+      - name: Cache the free voice model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kokoro
+          key: kokoro-v1.0
       - name: Make the video
         id: make
         env:
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
-          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          SECRETS_JSON: ${{ toJSON(secrets) }}
         run: |
           python -m autopilot produce --niche "${{ matrix.niche }}" | tee run.log
           tail -n1 run.log > meta.json
+      - name: Reply to new comments
+        continue-on-error: true
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+        run: python -m autopilot engage --niche "${{ matrix.niche }}"
       - name: Send for review
         env:
           GH_TOKEN: ${{ github.token }}

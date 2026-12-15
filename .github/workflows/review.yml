@@ -30,13 +30,14 @@ jobs:
         if: ${{ !startsWith(github.event.comment.body, '/skip') }}
         env:
           GH_TOKEN: ${{ github.token }}
-          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          COMMENT: ${{ github.event.comment.body }}
         run: |
           mkdir dl && gh release download "${{ steps.info.outputs.tag }}" -D dl
-          extra=""; case "${{ github.event.comment.body }}" in /now*) extra="--now";; esac
+          extra=""; case "$COMMENT" in /now*) extra="--now";; esac
           python -m autopilot publish --niche "${{ steps.info.outputs.niche }}" --id "${{ steps.info.outputs.id }}" \
             --video dl/final.mp4 --script dl/script.json $extra | tee out.json
-          gh issue comment ${{ github.event.issue.number }} --body "Scheduled on all platforms: $(jq -r .scheduled_for out.json)"
+          gh issue comment ${{ github.event.issue.number }} --body "Posted. Details: \`$(jq -c .result out.json | cut -c1-600)\`"
           gh issue close ${{ github.event.issue.number }}
       - name: Skip it
         if: ${{ startsWith(github.event.comment.body, '/skip') }}

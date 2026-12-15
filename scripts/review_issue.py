@@ -12,12 +12,14 @@ lines = [
     f"Watch: the `final.mp4` file on the [{tag} release](../releases/tag/{tag})",
     "",
     "Reply with one of:",
-    "- `/approve` to schedule it in the next posting slot",
+    "- `/approve` to post it (right away on the free setup; next posting slot with Upload-Post)",
     "- `/now` to post it right away",
     "- `/skip` to drop it",
     "",
     "### Script",
 ]
+if script.get("choice_a"):
+    lines.insert(1, f"Counter: **{script['counter']}** | Choice: **A: {script['choice_a']}** or **B: {script['choice_b']}**")
 for i, s in enumerate(script["scenes"], 1):
     lines.append(f"{i}. {s['narration']}  _[{s['visual']}]_")
 lines += ["", f"**Caption:** {script['description']}", f"**Pinned comment:** {script['pinned_comment']}"]

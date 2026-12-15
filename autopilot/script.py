@@ -5,21 +5,18 @@ import json
 from datetime import date
 from typing import Literal
 
-import anthropic
 from pydantic import BaseModel, Field
 
+from . import llm
 from .config import Niche
 from .topics import Candidate
 
-MODEL = "claude-opus-5-5"
-
-
 class Scene(BaseModel):
     narration: str = Field(description="The words spoken in this scene, verbatim. Scenes joined in order form the full voiceover.")
-    visual: Literal["ai_clip", "stock", "card"] = Field(
-        description="ai_clip: a generated cinematic clip (use for the hook only). stock: real stock footage. card: animated text/diagram card for facts, numbers, steps, comparisons."
+    visual: Literal["ai_clip", "stock", "card", "image"] = Field(
+        description="ai_clip: a generated cinematic clip (use for the hook only). stock: real stock footage. card: animated text/diagram card for facts, numbers, steps, comparisons. image: a generated illustration."
     )
-    visual_prompt: str = Field(description="ai_clip: a vivid one-shot video prompt, vertical framing, no text, no real people. stock: a 2-4 word stock footage search query. card: leave empty.")
+    visual_prompt: str = Field(description="ai_clip/image: a vivid prompt for one vertical shot, no text, no real people. stock: a 2-4 word stock footage search query. card: leave empty.")
     on_screen_text: str = Field(description="Short headline shown on screen, max 6 words. Empty for none.")
 
 
@@ -50,7 +47,6 @@ Rules for every script:
 
 
 def write_script(niche: Niche, candidates: list[Candidate], recent_titles: list[str]) -> VideoScript:
-    client = anthropic.Anthropic()
     listing = "\n".join(
         f"{i+1}. {c.title} ({c.url}) {c.summary[:200]}" for i, c in enumerate(candidates)
     ) or "(no fresh news today: choose an evergreen topic that fits the niche)"
@@ -71,20 +67,7 @@ Topics already covered (do not repeat or closely re-angle these):
 
 Pick the single candidate (or a better evergreen topic in the niche) most likely to get high watch-time and comments with this audience, then write the full video."""
 
-    response = client.beta.messages.parse(
-        model=MODEL,
-        max_tokens=16000,
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-        thinking={"type": "adaptive"},
-        output_config={"effort": "high"},
-        system=SYSTEM.format(seconds=niche.target_seconds),
-        messages=[{"role": "user", "content": user}],
-        output_format=VideoScript,
-    )
-    if response.stop_reason == "refusal" or response.parsed_output is None:
-        raise RuntimeError(f"Script generation stopped: {response.stop_reason}")
-    script = response.parsed_output
+    script = llm.structured(SYSTEM.format(seconds=niche.target_seconds), user, VideoScript)
     script.hashtags = list(dict.fromkeys(script.hashtags + niche.hashtags))[:8]
     return script
 

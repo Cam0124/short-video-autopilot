@@ -1,6 +1,8 @@
 # Short Video Autopilot
 
-Makes and posts 60-75 second vertical explainer videos for several niche accounts, twice a day each, with no one at a computer.
+Makes and posts 60-75 second vertical videos for niche accounts, twice a day each, with no one at a computer.
+
+Formats: `series` (comments decide what happens next, see `niches/tiny-island.yaml`) and `explainer` (see `niches/inactive/`). Move a yaml into `niches/` to turn that account on.
 
 ```
 topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (Gemini Omni clip, Pexels stock, animated cards)
@@ -18,6 +20,10 @@ topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (G
 - `state/<niche>.json` remembers every topic so nothing repeats.
 
 ## One-time setup
+
+**Free version (Instagram + YouTube):** follow [SETUP.md](SETUP.md). The paid options below are optional upgrades.
+
+### Paid upgrades
 
 1. **Accounts**: one set per niche on TikTok, YouTube, Instagram (professional account linked to a Facebook Page), Facebook Page, and X.
 2. **Upload-Post** (upload-post.com): make one profile per niche (names must match `upload_post_profile` in each niche yaml) and connect that niche's accounts to it.

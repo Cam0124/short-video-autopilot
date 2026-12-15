@@ -9,6 +9,7 @@ from pathlib import Path
 import requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
+from . import images
 from .config import Niche, env
 
 W, H, FPS = 1080, 1920, 30
@@ -63,10 +64,10 @@ def render_card(niche: Niche, headline: str, index: int, out_png: Path) -> None:
     img = Image.blend(img, Image.composite(glow, img, glow.convert("L")), 0.35)
 
     d = ImageDraw.Draw(img)
-    text = headline.strip() or "..."
+    text = headline.strip()
     size = 150 if len(text) < 18 else 120 if len(text) < 34 else 96
     font = _font(size)
-    lines = _wrap(d, text.upper(), font, W - 160)
+    lines = _wrap(d, text.upper(), font, W - 160) if text else []
     line_h = int(size * 1.12)
     y = int(H * 0.40) - (len(lines) * line_h) // 2
     accent = _hex(niche.accent_color)
@@ -74,24 +75,37 @@ def render_card(niche: Niche, headline: str, index: int, out_png: Path) -> None:
         w = d.textlength(line, font=font)
         d.text(((W - w) / 2, y), line, font=font, fill=(255, 255, 255), stroke_width=6, stroke_fill=(0, 0, 0))
         y += line_h
-    d.rounded_rectangle([(W / 2 - 120, y + 30), (W / 2 + 120, y + 46)], radius=8, fill=accent)
+    if lines:
+        d.rounded_rectangle([(W / 2 - 120, y + 30), (W / 2 + 120, y + 46)], radius=8, fill=accent)
     small = _font(44)
     label = niche.name.upper()
     d.text(((W - d.textlength(label, font=small)) / 2, H - 260), label, font=small, fill=(255, 255, 255, 160))
     img.save(out_png)
 
 
+def still_clip(png: Path, seconds: float, out_mp4: Path, index: int = 0) -> None:
+    """Slow push-in or drift over a still, alternating direction per scene."""
+    frames = max(1, int(seconds * FPS))
+    step = 0.12 / frames
+    moves = [
+        ("iw/2-(iw/zoom/2)", "ih/2-(ih/zoom/2)"),
+        ("(iw-iw/zoom)*on/{f}", "ih/2-(ih/zoom/2)"),
+        ("iw/2-(iw/zoom/2)", "(ih-ih/zoom)*on/{f}"),
+        ("(iw-iw/zoom)*(1-on/{f})", "ih/2-(ih/zoom/2)"),
+    ]
+    x, y = (m.format(f=frames) for m in moves[index % len(moves)])
+    _run([
+        "-loop", "1", "-i", str(png), "-t", f"{seconds:.3f}",
+        "-vf", f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},scale={W*2}:{H*2},"
+               f"zoompan=z='1.04+{step:.6f}*on':x='{x}':y='{y}':d={frames}:s={W}x{H}:fps={FPS},format=yuv420p",
+        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out_mp4),
+    ])
+
+
 def card_clip(niche: Niche, headline: str, index: int, seconds: float, out_mp4: Path) -> None:
     png = out_mp4.with_suffix(".png")
     render_card(niche, headline, index, png)
-    frames = max(1, int(seconds * FPS))
-    # slow push-in; render at 2x for smooth zoompan, then scale back
-    _run([
-        "-loop", "1", "-i", str(png), "-t", f"{seconds:.3f}",
-        "-vf", f"scale={W*2}:{H*2},zoompan=z='min(1+0.0009*on,1.12)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
-               f":d={frames}:s={W}x{H}:fps={FPS},format=yuv420p",
-        "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", str(out_mp4),
-    ])
+    still_clip(png, seconds, out_mp4, 0)
 
 
 # ---------- stock footage ----------
@@ -172,6 +186,12 @@ def build_scene(niche: Niche, scene, index: int, seconds: float, workdir: Path) 
         ok = ai_clip(scene.visual_prompt, raw) or pexels_video(scene.visual_prompt[:60], raw)
     elif scene.visual == "stock":
         ok = pexels_video(scene.visual_prompt, raw)
+    elif scene.visual == "image":
+        png = workdir / f"scene_{index:02d}.png"
+        prompt = f"{scene.visual_prompt}. {niche.visual_style}. Vertical 9:16 composition, no text or letters."
+        images.generate(prompt, png)
+        still_clip(png, seconds, out, index)
+        return out, "footage"
     if ok:
         fit_clip(raw, seconds, out)
         return out, "footage"

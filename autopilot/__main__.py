@@ -12,7 +12,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import assemble, publish, script as scriptmod, state, topics, voice
+from . import assemble, engage, publish, script as scriptmod, series, state, topics, voice
 from .config import OUT_DIR, all_niches, load_niche
 
 
@@ -28,7 +28,16 @@ def produce(args) -> int:
     workdir = OUT_DIR / niche.slug / video_id
     workdir.mkdir(parents=True, exist_ok=True)
 
-    if args.script_file:
+    overlays = None
+    if niche.format == "series":
+        if args.script_file:
+            vs = series.Episode.model_validate_json(Path(args.script_file).read_text())
+        else:
+            vs, _ = series.write_episode(niche)
+        overlays = lambda total, ep=vs: series.overlay_events(niche, ep, total)
+        if vs.scenes[-1].visual == "card":  # the A/B overlay is the headline of the last card
+            vs.scenes[-1].on_screen_text = " "
+    elif args.script_file:
         vs = scriptmod.load(Path(args.script_file))
     else:
         cands = topics.gather(niche)
@@ -38,8 +47,10 @@ def produce(args) -> int:
     print(f"[produce] script: {vs.title}")
 
     narration = scriptmod.full_narration(vs)
-    words = voice.synthesize(narration, niche.voice_id, workdir / "voice.mp3")
-    final = assemble.build_video(niche, vs, words, workdir / "voice.mp3", workdir)
+    words = voice.synthesize(narration, niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice)
+    final = assemble.build_video(niche, vs, words, workdir / "voice.mp3", workdir, overlays)
+    if niche.format == "series":
+        series.commit_episode(niche, vs)
     seconds = voice.duration(final)
     print(f"[produce] video: {final} ({seconds:.1f}s)")
 
@@ -50,7 +61,7 @@ def produce(args) -> int:
         result = publish.publish(niche, vs, final, publish.next_slot(niche, _taken_slots(niche.slug)))
     elif args.no_publish:
         status = "rendered"
-    state.record(niche.slug, video_id, vs.topic, vs.title, status)
+    state.record(niche.slug, video_id, vs.topic, vs.title, status, _post_refs(result))
 
     meta = {
         "niche": niche.slug, "niche_name": niche.name, "id": video_id, "status": status,
@@ -63,17 +74,27 @@ def produce(args) -> int:
     return 0
 
 
+def _post_refs(result) -> dict:
+    """What engage.py needs later to find each post's comments."""
+    if not result:
+        return {}
+    if result.get("mode") == "direct":
+        return {"post_ids": {p: r["post_id"] for p, r in result.get("results", {}).items() if isinstance(r, dict) and r.get("post_id")}}
+    return {k: result[k] for k in ("job_id", "request_id") if result.get(k)}
+
+
 def _taken_slots(slug: str) -> list[str]:
     return [v.get("slot", "") for v in state.load(slug)["videos"]]
 
 
 def do_publish(args) -> int:
     niche = load_niche(args.niche)
-    vs = scriptmod.load(Path(args.script))
+    raw = Path(args.script).read_text()
+    vs = series.Episode.model_validate_json(raw) if niche.format == "series" else scriptmod.VideoScript.model_validate_json(raw)
     when = None if args.now else publish.next_slot(niche, _taken_slots(niche.slug))
     result = publish.publish(niche, vs, Path(args.video), when)
     if args.id:
-        state.set_status(niche.slug, args.id, "scheduled")
+        state.set_status(niche.slug, args.id, "scheduled", _post_refs(result))
     print(json.dumps({"scheduled_for": when.isoformat() if when else "now", "result": result}, default=str))
     return 0
 
@@ -92,7 +113,12 @@ def main(argv=None) -> int:
     b.add_argument("--script", required=True)
     b.add_argument("--id")
     b.add_argument("--now", action="store_true")
+    e = sub.add_parser("engage", help="reply to new comments")
+    e.add_argument("--niche", required=True, choices=all_niches())
     args = p.parse_args(argv)
+    if args.cmd == "engage":
+        print(f"[engage] sent {engage.reply_round(load_niche(args.niche))} replies")
+        return 0
     return produce(args) if args.cmd == "produce" else do_publish(args)
 
 

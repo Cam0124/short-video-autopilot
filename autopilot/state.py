@@ -32,9 +32,9 @@ def covered_titles(slug: str, limit: int = 200) -> list[str]:
     return [v["topic"] for v in load(slug)["videos"][-limit:]]
 
 
-def record(slug: str, video_id: str, topic: str, title: str, status: str) -> None:
+def record(slug: str, video_id: str, topic: str, title: str, status: str, extra: dict | None = None) -> None:
     state = load(slug)
-    state["videos"].append({
+    state["videos"].append({**(extra or {}),
         "id": video_id,
         "topic": topic,
         "title": title,
@@ -44,9 +44,10 @@ def record(slug: str, video_id: str, topic: str, title: str, status: str) -> Non
     save(slug, state)
 
 
-def set_status(slug: str, video_id: str, status: str) -> None:
+def set_status(slug: str, video_id: str, status: str, extra: dict | None = None) -> None:
     state = load(slug)
     for v in state["videos"]:
         if v["id"] == video_id:
             v["status"] = status
+            v.update(extra or {})
     save(slug, state)

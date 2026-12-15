@@ -4,6 +4,11 @@ Makes and posts 60-75 second vertical videos for niche accounts, twice a day eac
 
 Formats: `series` (comments decide what happens next, see `niches/tiny-island.yaml`) and `explainer` (see `niches/inactive/`). Move a yaml into `niches/` to turn that account on.
 
+**3D island series** (`renderer: world3d`): the island is a real 3D world (`render3d/`, three.js in headless Chrome, free)
+that is saved in `state/` and grows every episode. The script is ~25 short beats, each one a camera shot plus what happens
+(build, coins, storm, crows...). On top: a game HUD (day, coins, villagers, buildings, kingdom bar), one-word pop captions,
+pop badges, the top comment card and the A/B choice. Every follower becomes a villager.
+
 ```
 topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (Gemini Omni clip, Pexels stock, animated cards)
   -> word-by-word captions + music (FFmpeg) -> review issue on GitHub (first weeks) -> Upload-Post schedules on TikTok, YouTube, Instagram, Facebook, X
@@ -48,7 +53,11 @@ Copy a file in `niches/`, change the name, description, feeds, colors, voice and
 pip install -r requirements.txt
 python -m autopilot produce --niche ai-tools --no-publish          # needs ANTHROPIC_API_KEY
 python -m autopilot produce --niche ai-tools --script-file tests/sample_script.json --no-publish   # no keys needed
+cd render3d && npm ci && cd ..   # once, for the 3D island
+python -m autopilot produce --niche tiny-island --script-file tests/sample_world_episode.json --no-publish
 ```
+
+The 3D render takes about 9 minutes per minute of video on a 4-core machine (set `CHROME_PATH` if Playwright's own Chromium isn't installed).
 
 Without keys it still renders: silent placeholder voice and text cards instead of footage.
 

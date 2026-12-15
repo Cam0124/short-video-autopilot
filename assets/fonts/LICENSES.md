@@ -1,0 +1,2 @@
+- Luckiest Guy: Apache License 2.0 (Google Fonts)
+- Lilita One: SIL Open Font License 1.1 (Google Fonts)

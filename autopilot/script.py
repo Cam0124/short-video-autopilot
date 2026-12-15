@@ -18,6 +18,7 @@ class Scene(BaseModel):
     )
     visual_prompt: str = Field(description="ai_clip/image: a vivid prompt for one vertical shot, no text, no real people. stock: a 2-4 word stock footage search query. card: leave empty.")
     on_screen_text: str = Field(description="Short headline shown on screen, max 6 words. Empty for none.")
+    pop: str = Field(default="", description="Optional badge that pops in at the start of the scene, max 3 words, e.g. '+40 COINS', 'KA-CHING!', '-1 TREE'. Empty for none.")
 
 
 class VideoScript(BaseModel):

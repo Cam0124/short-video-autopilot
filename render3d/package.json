@@ -1,0 +1,9 @@
+{
+  "name": "render3d",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.63.0",
+    "three": "0.181.0"
+  }
+}

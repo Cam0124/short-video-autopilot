@@ -1,0 +1,140 @@
+{
+  "scenes": [
+    {
+      "narration": "You voted B! Sixty-two percent of you want a lighthouse.",
+      "shot": "flyin",
+      "pop": "YOU VOTED B"
+    },
+    {
+      "narration": "One of you said it keeps the crows from sneaking in.",
+      "shot": "crowd"
+    },
+    {
+      "narration": "So Pip grabbed the hammer and got to work.",
+      "shot": "pip",
+      "event": "cheer"
+    },
+    {
+      "narration": "Sixty coins of stone, gone in a flash.",
+      "shot": "pan",
+      "target": "b2",
+      "coins_change": -60
+    },
+    {
+      "narration": "And boom, the lighthouse rises!",
+      "shot": "push",
+      "event": "build",
+      "build": "lighthouse"
+    },
+    {
+      "narration": "Its light reaches all the way across the sky.",
+      "shot": "sky"
+    },
+    {
+      "narration": "Ships start spotting the island for the first time.",
+      "shot": "establish"
+    },
+    {
+      "narration": "A trader drops by and pays forty coins to dock.",
+      "shot": "topdown",
+      "event": "coins",
+      "coins_change": 40,
+      "pop": "KA-CHING!"
+    },
+    {
+      "narration": "Five new villagers move in the same afternoon.",
+      "shot": "crowd",
+      "villagers_change": 5,
+      "pop": "+5 VILLAGERS"
+    },
+    {
+      "narration": "Remember, every new follower becomes a villager on the island.",
+      "shot": "pan",
+      "target": "b1"
+    },
+    {
+      "narration": "So the island keeps growing, house by house.",
+      "shot": "push",
+      "event": "build",
+      "build": "house",
+      "coins_change": -20
+    },
+    {
+      "narration": "Pip is so proud he does a little dance.",
+      "shot": "pip",
+      "event": "cheer"
+    },
+    {
+      "narration": "But then the wind changes.",
+      "shot": "under"
+    },
+    {
+      "narration": "Over on the gloomy island, the crows are watching.",
+      "shot": "rival"
+    },
+    {
+      "narration": "Their king hates the light. It ruins their night raids.",
+      "shot": "closeup",
+      "target": "b6"
+    },
+    {
+      "narration": "Three crows swoop in low over the farm.",
+      "shot": "establish",
+      "event": "crow_flyby"
+    },
+    {
+      "narration": "They grab a sack of coins and fly off.",
+      "shot": "topdown",
+      "coins_change": -30,
+      "pop": "STOLEN!"
+    },
+    {
+      "narration": "A storm rolls in behind them.",
+      "shot": "under",
+      "event": "storm"
+    },
+    {
+      "narration": "Lightning cracks, and part of the cliff crumbles away!",
+      "shot": "establish",
+      "event": "crumble",
+      "pop": "OH NO"
+    },
+    {
+      "narration": "The windmill survives, barely.",
+      "shot": "closeup",
+      "target": "b3"
+    },
+    {
+      "narration": "Now you have a choice to make.",
+      "shot": "pip"
+    },
+    {
+      "narration": "Chase the crows and win the coins back, or build a wall and protect what's left.",
+      "shot": "establish"
+    },
+    {
+      "narration": "Comment A to chase the crows, or B to build a wall.",
+      "shot": "establish"
+    }
+  ],
+  "title": "Day 4: The lighthouse makes the crows angry",
+  "description": "The lighthouse is up, but the crows want revenge. Comment A or B!",
+  "hashtags": [
+    "commentsdecide",
+    "islandbuilder"
+  ],
+  "pinned_comment": "A: Chase the crows or B: Build a wall? Most liked answer decides Day 5",
+  "choice_a": "Chase the crows",
+  "choice_b": "Build a wall",
+  "time_of_day": "day",
+  "summary": "You built a lighthouse; a trader paid 40 coins and 5 villagers moved in. Crows stole 30 coins and a storm broke off part of the cliff.",
+  "featured_comment": 0,
+  "_demo_comments": [
+    {
+      "platform": "youtube",
+      "user": "islandfan_22",
+      "text": "build the lighthouse so the crows cant sneak up at night!!",
+      "likes": 1243
+    }
+  ]
+}

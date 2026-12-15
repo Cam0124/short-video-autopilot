@@ -70,6 +70,7 @@ def youtube_comments(niche: Niche, video_id: str) -> list[dict]:
     for item in r.json().get("items", []):
         top = item["snippet"]["topLevelComment"]
         out.append({"platform": "youtube", "post_id": video_id, "id": top["id"],
+                    "user": top["snippet"].get("authorDisplayName", "").lstrip("@"),
                     "text": top["snippet"].get("textDisplay", ""), "likes": top["snippet"].get("likeCount", 0)})
     return out
 
@@ -138,12 +139,40 @@ def meta_comments(niche: Niche, platform: str, media_id: str) -> list[dict]:
     base, token = _graph(niche)
     if not token:
         return []
-    fields = "id,text,like_count" if platform == "instagram" else "id,message,like_count"
+    fields = "id,text,like_count,username" if platform == "instagram" else "id,message,like_count,from"
     r = requests.get(f"{base}/{media_id}/comments", params={"fields": fields, "limit": 100, "access_token": token}, timeout=30)
     if r.status_code >= 400:
         return []
     return [{"platform": platform, "post_id": media_id, "id": c["id"], "text": c.get("text") or c.get("message", ""),
+             "user": c.get("username") or (c.get("from") or {}).get("name", "viewer"),
              "likes": c.get("like_count", 0)} for c in r.json().get("data", [])]
+
+
+def follower_count(niche: Niche) -> int | None:
+    """YouTube subscribers + Instagram followers, for the 'every follower adds...' mechanic."""
+    total, found = 0, False
+    try:
+        token = _yt_token(niche)
+        if token:
+            r = requests.get("https://www.googleapis.com/youtube/v3/channels", timeout=30,
+                             headers={"Authorization": f"Bearer {token}"}, params={"part": "statistics", "mine": "true"})
+            items = r.json().get("items", []) if r.ok else []
+            if items:
+                total += int(items[0]["statistics"].get("subscriberCount", 0))
+                found = True
+    except Exception as exc:
+        print(f"[direct] YouTube follower count failed: {exc}")
+    try:
+        base, token = _graph(niche)
+        ig_user = niche_env("IG_USER_ID", niche)
+        if token and ig_user:
+            r = requests.get(f"{base}/{ig_user}", params={"fields": "followers_count", "access_token": token}, timeout=30)
+            if r.ok:
+                total += int(r.json().get("followers_count", 0))
+                found = True
+    except Exception as exc:
+        print(f"[direct] Instagram follower count failed: {exc}")
+    return total if found else None
 
 
 def meta_reply(niche: Niche, platform: str, comment_id: str, message: str) -> bool:

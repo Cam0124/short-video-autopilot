@@ -12,7 +12,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import assemble, engage, publish, script as scriptmod, series, state, topics, voice
+from . import assemble, engage, island, publish, script as scriptmod, series, state, topics, voice
 from .config import OUT_DIR, all_niches, load_niche
 
 
@@ -28,6 +28,8 @@ def produce(args) -> int:
     workdir = OUT_DIR / niche.slug / video_id
     workdir.mkdir(parents=True, exist_ok=True)
 
+    if niche.format == "series" and niche.series.get("renderer") == "world3d":
+        return produce_world(args, niche, video_id, workdir)
     overlays = None
     if niche.format == "series":
         if args.script_file:
@@ -51,10 +53,32 @@ def produce(args) -> int:
     final = assemble.build_video(niche, vs, words, workdir / "voice.mp3", workdir, overlays)
     if niche.format == "series":
         series.commit_episode(niche, vs)
-    seconds = voice.duration(final)
-    print(f"[produce] video: {final} ({seconds:.1f}s)")
 
+    return finish(args, niche, vs, final, video_id, workdir)
+
+
+def produce_world(args, niche, video_id, workdir) -> int:
+    comments = None
+    if args.script_file:
+        raw = json.loads(Path(args.script_file).read_text())
+        comments = raw.pop("_demo_comments", None)
+        ep = island.WorldEpisode.model_validate(raw)
+    else:
+        ep, comments = island.write_episode(niche)
+    print(f"[produce] episode: {ep.title}")
+    words = voice.synthesize(scriptmod.full_narration(ep), niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice)
+    final, world_after = island.produce(niche, ep, words, workdir / "voice.mp3", workdir, comments,
+                                        followers=0 if args.no_publish else None)
+    scriptmod.save(ep, workdir / "script.json")
+    if not args.no_publish:
+        island.commit(niche, ep, world_after)
+    return finish(args, niche, ep, final, video_id, workdir)
+
+
+def finish(args, niche, vs, final, video_id, workdir) -> int:
+    seconds = voice.duration(final)
     review = needs_review(niche) and not args.auto_post
+    print(f"[produce] video: {final} ({seconds:.1f}s)")
     status = "pending_review" if review else "scheduled"
     result = None
     if not review and not args.no_publish:
@@ -90,7 +114,12 @@ def _taken_slots(slug: str) -> list[str]:
 def do_publish(args) -> int:
     niche = load_niche(args.niche)
     raw = Path(args.script).read_text()
-    vs = series.Episode.model_validate_json(raw) if niche.format == "series" else scriptmod.VideoScript.model_validate_json(raw)
+    if niche.format == "series" and niche.series.get("renderer") == "world3d":
+        vs = island.WorldEpisode.model_validate_json(raw)
+    elif niche.format == "series":
+        vs = series.Episode.model_validate_json(raw)
+    else:
+        vs = scriptmod.VideoScript.model_validate_json(raw)
     when = None if args.now else publish.next_slot(niche, _taken_slots(niche.slug))
     result = publish.publish(niche, vs, Path(args.video), when)
     if args.id:

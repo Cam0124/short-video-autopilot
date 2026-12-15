@@ -1,0 +1,21 @@
+{
+  "topic": "Incognito mode myths",
+  "angle": "Most people think private browsing hides them far more than it does.",
+  "scenes": [
+    {"narration": "Incognito mode is not hiding you from the people you think it is.", "visual": "ai_clip", "visual_prompt": "A glowing browser window dissolving into a crowd of watching eyes, dark neon city at night", "on_screen_text": "Incognito isn't private"},
+    {"narration": "Here's what it actually does. It stops your browser from saving your history, cookies, and form entries on this device once you close the window.", "visual": "card", "visual_prompt": "", "on_screen_text": "It only forgets locally"},
+    {"narration": "That's it. That's the whole feature.", "visual": "card", "visual_prompt": "", "on_screen_text": "That's the whole feature"},
+    {"narration": "Your internet provider can still see which sites you connect to. So can the network you're on, like your school or your job's Wi-Fi.", "visual": "stock", "visual_prompt": "office wifi router", "on_screen_text": "Your network still sees"},
+    {"narration": "And the websites themselves? They still see your IP address, and if you log in, they know exactly who you are.", "visual": "card", "visual_prompt": "", "on_screen_text": "Sites still know you"},
+    {"narration": "Downloads and bookmarks you make in incognito stay on your computer too.", "visual": "card", "visual_prompt": "", "on_screen_text": "Downloads stay behind"},
+    {"narration": "So when is it actually useful? Checking flight prices without old cookies, logging into a second account, or using a friend's laptop without leaving your stuff behind.", "visual": "stock", "visual_prompt": "person laptop airport", "on_screen_text": "When it IS useful"},
+    {"narration": "If you want real privacy from your network, that's a job for a trusted VPN or encrypted DNS, not a dark browser window.", "visual": "card", "visual_prompt": "", "on_screen_text": "Real privacy = VPN or DNS"},
+    {"narration": "Be honest. Did you think incognito hid you from your Wi-Fi? Yes or no in the comments.", "visual": "card", "visual_prompt": "", "on_screen_text": "Yes or no?"}
+  ],
+  "title": "Incognito mode doesn't hide you from who you think",
+  "description": "Private browsing only forgets things on your device. Did you know that?",
+  "hashtags": ["privacy", "incognito", "techtips"],
+  "pinned_comment": "Did you think incognito hid you from your Wi-Fi? Yes or no",
+  "sources": ["https://support.google.com/chrome/answer/9845881"],
+  "fact_check_notes": ""
+}

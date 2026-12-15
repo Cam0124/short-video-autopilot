@@ -1,0 +1,20 @@
+name: How It Works              # placeholder
+description: how everyday things, machines and big engineering projects actually work
+audience: curious people of all ages who love "wait, how does that work?" moments
+tone: amazed, vivid, story-driven, simple analogies
+topic_feeds:
+  - https://www.sciencedaily.com/rss/matter_energy/engineering.xml
+  - https://www.popsci.com/feed/
+  - https://feeds.arstechnica.com/arstechnica/science
+topic_keywords: [engineering, machine, how, science, physics, factory]
+voice_id: CHANGE_ME
+upload_post_profile: how-things-work
+platforms: [tiktok, youtube, instagram, facebook, x]
+caption_color: "#FFB020"
+accent_color: "#FF6A3D"
+background: ["#120A05", "#3A1E0E"]
+hashtags: [howitworks, engineering, science, didyouknow]
+banned_topics: [politics]
+review_until: "2026-12-31"
+posting_times: ["12:30", "20:00"]
+timezone: America/Denver

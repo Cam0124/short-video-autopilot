@@ -1,0 +1,87 @@
+"""Schedules a finished video on every platform through Upload-Post."""
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+import requests
+
+from .config import Niche, env
+
+API = "https://api.upload-post.com/api/upload"
+
+
+def next_slot(niche: Niche, taken: list[str] | None = None) -> datetime:
+    """The next posting time from the niche's daily slots that isn't already used."""
+    tz = ZoneInfo(niche.timezone)
+    now = datetime.now(tz) + timedelta(minutes=20)
+    taken = set(taken or [])
+    for day in range(0, 7):
+        for hhmm in sorted(niche.posting_times):
+            h, m = map(int, hhmm.split(":"))
+            slot = (now + timedelta(days=day)).replace(hour=h, minute=m, second=0, microsecond=0)
+            if slot > now and slot.isoformat() not in taken:
+                return slot
+    return now
+
+
+def caption(script) -> str:
+    tags = " ".join("#" + t.lstrip("#").replace(" ", "") for t in script.hashtags)
+    return f"{script.description}\n\n{tags}".strip()
+
+
+def publish(niche: Niche, script, video: Path, when: datetime | None, dry_run: bool = False) -> dict:
+    title = script.title[:100]
+    text = caption(script)
+    fields: list[tuple[str, str]] = [
+        ("user", niche.upload_post_profile),
+        ("title", title),
+        ("description", text),
+        ("first_comment", script.pinned_comment),
+        # AI disclosure on every platform that supports it
+        ("is_ai_generated", "true"),
+        ("is_aigc", "true"),
+        ("tiktok_is_ai_generated", "true"),
+        ("facebook_is_ai_generated", "true"),
+        ("containsSyntheticMedia", "true"),
+        ("made_with_ai", "true"),
+        # per-platform text
+        ("tiktok_title", text[:2200]),
+        ("youtube_title", f"{title[:90]} #shorts"),
+        ("youtube_description", text),
+        ("instagram_description", text),
+        ("facebook_description", text),
+        ("x_title", f"{title}\n\n{script.pinned_comment}"[:280]),
+        ("media_type", "REELS"),
+        ("privacy_level", "PUBLIC_TO_EVERYONE"),
+        ("privacyStatus", "public"),
+        ("selfDeclaredMadeForKids", "false"),
+        ("request_id", str(uuid.uuid4())),
+        ("async_upload", "true"),
+    ]
+    for p in niche.platforms:
+        fields.append(("platform[]", p))
+    if when:
+        fields += [("scheduled_date", when.replace(tzinfo=None).isoformat(timespec="seconds")), ("timezone", niche.timezone)]
+
+    if dry_run or not env("UPLOAD_POST_API_KEY"):
+        print(f"[publish] dry run: would post '{title}' to {niche.platforms} at {when}")
+        return {"dry_run": True, "fields": dict(fields)}
+
+    with video.open("rb") as fh:
+        r = requests.post(
+            API,
+            headers={"Authorization": f"Apikey {env('UPLOAD_POST_API_KEY')}"},
+            data=fields,
+            files={"video": (video.name, fh, "video/mp4")},
+            timeout=600,
+        )
+    try:
+        body = r.json()
+    except ValueError:
+        body = {"raw": r.text[:500]}
+    if r.status_code >= 400:
+        raise RuntimeError(f"Upload-Post error {r.status_code}: {body}")
+    return body

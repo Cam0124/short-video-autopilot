@@ -1,6 +1,7 @@
 """Loads niche configs and environment settings."""
 from __future__ import annotations
 
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,7 +23,7 @@ class Niche:
     tone: str
     topic_feeds: list[str]
     topic_keywords: list[str]
-    voice_id: str
+    voice_id: str  # ElevenLabs voice id (paid); leave CHANGE_ME to use the free Kokoro voice
     upload_post_profile: str
     platforms: list[str]
     caption_color: str = "#FFD400"
@@ -34,6 +35,10 @@ class Niche:
     posting_times: list[str] = field(default_factory=lambda: ["12:00", "19:00"])
     timezone: str = "America/Denver"
     target_seconds: int = 65
+    kokoro_voice: str = "am_michael"  # free voice: am_adam, am_eric, am_liam, am_onyx, af_heart, af_bella, af_nova...
+    format: str = "explainer"  # explainer | series | find_it
+    visual_style: str = ""  # style bible added to every image prompt (series, find_it)
+    series: dict = field(default_factory=dict)  # premise, hero, counter for the series format
     ai_clip_seconds: int = 8
 
 
@@ -50,6 +55,23 @@ def all_niches() -> list[str]:
     return sorted(p.stem for p in NICHES_DIR.glob("*.yaml"))
 
 
+_SECRETS: dict | None = None
+
+
 def env(name: str, default: str | None = None) -> str | None:
-    value = os.environ.get(name, default)
-    return value or default
+    """Environment variable, or a GitHub secret passed in as SECRETS_JSON."""
+    global _SECRETS
+    value = os.environ.get(name)
+    if value:
+        return value
+    if _SECRETS is None:
+        try:
+            _SECRETS = json.loads(os.environ.get("SECRETS_JSON") or "{}")
+        except ValueError:
+            _SECRETS = {}
+    return _SECRETS.get(name) or default
+
+
+def niche_env(name: str, niche: "Niche") -> str | None:
+    """Per-niche credential (NAME_AI_TOOLS) with a shared fallback (NAME)."""
+    return env(f"{name}_{niche.slug.upper().replace('-', '_')}") or env(name)

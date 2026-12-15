@@ -1,0 +1,30 @@
+name: Tiny Island               # placeholder: the owner picks the real name
+format: series
+description: a "comments decide" story series where viewers steer a tiny floating island from a rock into a kingdom
+audience: 13-30 year olds who love building games, idle games and choose-your-own-adventure stories
+tone: playful, dramatic, fast, cozy-game energy, speaks to the viewer as "you"
+visual_style: cozy isometric 3D diorama, tiny floating island in the sky, soft clay-like miniature look, warm sunset light, tilt-shift depth of field, vibrant colors
+series:
+  counter_label: ""
+  counter_start: "DAY 1 | 100 COINS"
+  bible: |
+    Premise: You wake up on a tiny floating island in the sky with 100 coins, one palm tree and a small wooden crate.
+    Every part, the comments vote A or B and the island grows or suffers from the choice.
+    Hero: "you", never shown as a person; show the island from above. Recurring sidekick: Pip, a round orange chick with a tiny blue scarf.
+    Counter: day number and coins. Coins go up and down with every choice; spend them on buildings, lose them to storms, pirates, sky whales and bad deals.
+    Long-term goal: grow the island into a floating kingdom. Rivals: a gloomy neighbour island ruled by crows.
+    Every part ends with a twist, then a real dilemma between two tempting options.
+topic_feeds: []
+topic_keywords: []
+voice_id: CHANGE_ME
+kokoro_voice: am_puck
+upload_post_profile: tiny-island
+platforms: [youtube, instagram]
+caption_color: "#FFE14D"
+accent_color: "#5AD1FF"
+background: ["#0E1A3A", "#3A6EA5"]
+hashtags: [commentsdecide, story, island, gaming]
+banned_topics: [gore, real people, politics]
+review_until: "2026-12-29"
+posting_times: ["11:00", "18:00"]
+timezone: America/Denver

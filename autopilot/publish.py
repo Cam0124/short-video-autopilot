@@ -33,6 +33,17 @@ def caption(script) -> str:
 
 
 def publish(niche: Niche, script, video: Path, when: datetime | None, dry_run: bool = False) -> dict:
+    """Upload-Post when its key is set (all platforms, scheduled), otherwise the free direct APIs (posts now)."""
+    if dry_run:
+        print(f"[publish] dry run: would post '{script.title}' to {niche.platforms}")
+        return {"dry_run": True}
+    if not env("UPLOAD_POST_API_KEY"):
+        from . import direct
+        return {"mode": "direct", "results": direct.publish(niche, video, script, caption(script), None)}
+    return _upload_post(niche, script, video, when)
+
+
+def _upload_post(niche: Niche, script, video: Path, when: datetime | None) -> dict:
     title = script.title[:100]
     text = caption(script)
     fields: list[tuple[str, str]] = [
@@ -66,10 +77,6 @@ def publish(niche: Niche, script, video: Path, when: datetime | None, dry_run: b
     if when:
         fields += [("scheduled_date", when.replace(tzinfo=None).isoformat(timespec="seconds")), ("timezone", niche.timezone)]
 
-    if dry_run or not env("UPLOAD_POST_API_KEY"):
-        print(f"[publish] dry run: would post '{title}' to {niche.platforms} at {when}")
-        return {"dry_run": True, "fields": dict(fields)}
-
     with video.open("rb") as fh:
         r = requests.post(
             API,
@@ -84,4 +91,6 @@ def publish(niche: Niche, script, video: Path, when: datetime | None, dry_run: b
         body = {"raw": r.text[:500]}
     if r.status_code >= 400:
         raise RuntimeError(f"Upload-Post error {r.status_code}: {body}")
+    body["mode"] = "upload_post"
+    body.setdefault("request_id", dict(fields)["request_id"])
     return body

@@ -1,0 +1,24 @@
+{
+  "scenes": [
+    {"narration": "You wake up on a floating island the size of a parking spot. One palm tree. One crate. One hundred coins.", "visual": "image", "visual_prompt": "a tiny floating island in the sky with a single palm tree and a small wooden crate, seen from above at sunrise", "on_screen_text": "DAY 1"},
+    {"narration": "And a very small, very orange chick staring at you like you owe it money. That's Pip.", "visual": "image", "visual_prompt": "a round orange chick with a tiny blue scarf standing on the edge of the tiny floating island, looking up curiously", "on_screen_text": "Meet Pip"},
+    {"narration": "You crack open the crate. Inside: a hammer, a bag of seeds, and a map with one word on it. Kingdom.", "visual": "image", "visual_prompt": "an open wooden crate on the tiny floating island revealing a hammer, a seed bag and a rolled map, warm light", "on_screen_text": "The crate"},
+    {"narration": "Problem is, the island is shrinking. Every night, a little bit of rock crumbles off the edge and falls into the clouds.", "visual": "image", "visual_prompt": "rocks crumbling off the edge of the tiny floating island and falling into clouds at dusk", "on_screen_text": "It's shrinking"},
+    {"narration": "Pip points at two things. A merchant blimp drifting past, selling stone blocks for eighty coins.", "visual": "image", "visual_prompt": "a small patchwork merchant blimp drifting past the tiny floating island, crates of stone blocks hanging below", "on_screen_text": "Stone blocks: 80 coins"},
+    {"narration": "Or a dusty sign on the crate that says plant the seeds and the roots will hold the island together. Free, but slow.", "visual": "image", "visual_prompt": "a dusty wooden sign stuck in the soil of the tiny floating island, small seed sprouts around it", "on_screen_text": "Seeds: free but slow"},
+    {"narration": "Then, out of nowhere, a crow lands on your palm tree. It caws once, drops a black feather, and flies toward a dark island on the horizon.", "visual": "image", "visual_prompt": "a black crow perched on a palm tree of the tiny floating island, a gloomy dark island on the horizon", "on_screen_text": "Who was that?"},
+    {"narration": "Something tells you that island is watching. So, what's the first move?", "visual": "image", "visual_prompt": "a gloomy floating island covered in dark spires and crows, seen from far away across the clouds", "on_screen_text": ""},
+    {"narration": "Comment A to buy the stone blocks and lock the island down, or B to plant the seeds and save your coins. Most liked answer decides part two.", "visual": "card", "visual_prompt": "", "on_screen_text": "A or B?"}
+  ],
+  "title": "Part 1: You wake up on a tiny floating island",
+  "description": "You have 100 coins and a shrinking island. Comment A or B.",
+  "hashtags": ["commentsdecide", "story"],
+  "pinned_comment": "A: buy stone blocks (80 coins) or B: plant the seeds (free, slow)? Most liked answer decides part 2",
+  "counter": "DAY 1 | 100 COINS",
+  "choice_a": "Buy stone blocks",
+  "choice_b": "Plant the seeds",
+  "summary": "You woke on a tiny shrinking floating island with Pip the chick and 100 coins, found a hammer, seeds and a map. A crow from a gloomy neighbour island visited.",
+  "sources": [],
+  "fact_check_notes": "",
+  "topic": "Part 1"
+}

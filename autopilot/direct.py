@@ -1,0 +1,176 @@
+"""Free posting through each platform's official API (no posting service).
+
+YouTube: Data API v3 resumable upload, scheduled with publishAt.
+Instagram: Graph API Reels with resumable upload.
+Facebook: Page Reels API.
+TikTok: only audited apps may post publicly, so TikTok videos go to a manual
+queue (a GitHub issue with the file and caption) instead.
+
+Credentials are per niche: e.g. YT_REFRESH_TOKEN_AI_TOOLS, falling back to
+YT_REFRESH_TOKEN. See README for how to get them.
+"""
+from __future__ import annotations
+
+import json
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+import requests
+
+from .config import Niche, niche_env
+
+GRAPH = "https://graph.facebook.com/{v}"
+RUPLOAD = "https://rupload.facebook.com"
+
+
+# ---------------- YouTube ----------------
+
+def _yt_token(niche: Niche) -> str | None:
+    cid, secret, refresh = (niche_env(n, niche) for n in ("YT_CLIENT_ID", "YT_CLIENT_SECRET", "YT_REFRESH_TOKEN"))
+    if not (cid and secret and refresh):
+        return None
+    r = requests.post("https://oauth2.googleapis.com/token", timeout=30, data={
+        "client_id": cid, "client_secret": secret, "refresh_token": refresh, "grant_type": "refresh_token"})
+    r.raise_for_status()
+    return r.json()["access_token"]
+
+
+def youtube(niche: Niche, video: Path, title: str, description: str, tags: list[str], when: datetime | None) -> dict:
+    token = _yt_token(niche)
+    if not token:
+        return {"skipped": "no YouTube credentials"}
+    status = {"privacyStatus": "public", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}
+    if when and when > datetime.now(timezone.utc):
+        status.update(privacyStatus="private", publishAt=when.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    meta = {"snippet": {"title": title[:100], "description": description[:4900], "tags": tags[:15], "categoryId": "28"},
+            "status": status}
+    init = requests.post(
+        "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                 "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(video.stat().st_size)},
+        data=json.dumps(meta), timeout=60)
+    init.raise_for_status()
+    with video.open("rb") as fh:
+        up = requests.put(init.headers["Location"], headers={"Content-Type": "video/mp4"}, data=fh, timeout=900)
+    up.raise_for_status()
+    return {"platform": "youtube", "post_id": up.json()["id"], "publish_at": status.get("publishAt")}
+
+
+def youtube_comments(niche: Niche, video_id: str) -> list[dict]:
+    token = _yt_token(niche)
+    if not token:
+        return []
+    r = requests.get("https://www.googleapis.com/youtube/v3/commentThreads", timeout=30,
+                     headers={"Authorization": f"Bearer {token}"},
+                     params={"part": "snippet", "videoId": video_id, "order": "relevance", "maxResults": 100, "textFormat": "plainText"})
+    if r.status_code >= 400:
+        return []
+    out = []
+    for item in r.json().get("items", []):
+        top = item["snippet"]["topLevelComment"]
+        out.append({"platform": "youtube", "post_id": video_id, "id": top["id"],
+                    "text": top["snippet"].get("textDisplay", ""), "likes": top["snippet"].get("likeCount", 0)})
+    return out
+
+
+def youtube_reply(niche: Niche, comment_id: str, message: str) -> bool:
+    token = _yt_token(niche)
+    r = requests.post("https://www.googleapis.com/youtube/v3/comments?part=snippet", timeout=30,
+                      headers={"Authorization": f"Bearer {token}"},
+                      json={"snippet": {"parentId": comment_id, "textOriginal": message}})
+    return r.ok
+
+
+# ---------------- Instagram & Facebook ----------------
+
+def _graph(niche: Niche) -> tuple[str, str | None]:
+    return GRAPH.format(v=niche_env("META_GRAPH_VERSION", niche) or "v23.0"), niche_env("META_PAGE_TOKEN", niche)
+
+
+def instagram(niche: Niche, video: Path, caption: str) -> dict:
+    base, token = _graph(niche)
+    ig_user = niche_env("IG_USER_ID", niche)
+    if not (token and ig_user):
+        return {"skipped": "no Instagram credentials"}
+    c = requests.post(f"{base}/{ig_user}/media", timeout=60, data={
+        "media_type": "REELS", "upload_type": "resumable", "caption": caption[:2200],
+        "share_to_feed": "true", "access_token": token})
+    c.raise_for_status()
+    container = c.json()["id"]
+    v = base.rsplit("/", 1)[-1]
+    with video.open("rb") as fh:
+        u = requests.post(f"{RUPLOAD}/ig-api-upload/{v}/{container}", data=fh, timeout=900, headers={
+            "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(video.stat().st_size)})
+    u.raise_for_status()
+    for _ in range(60):  # wait for Instagram to process the video
+        s = requests.get(f"{base}/{container}", params={"fields": "status_code", "access_token": token}, timeout=30).json()
+        if s.get("status_code") == "FINISHED":
+            break
+        if s.get("status_code") == "ERROR":
+            raise RuntimeError(f"Instagram processing failed: {s}")
+        time.sleep(10)
+    p = requests.post(f"{base}/{ig_user}/media_publish", data={"creation_id": container, "access_token": token}, timeout=60)
+    p.raise_for_status()
+    return {"platform": "instagram", "post_id": p.json()["id"]}
+
+
+def facebook(niche: Niche, video: Path, caption: str) -> dict:
+    base, token = _graph(niche)
+    page = niche_env("FB_PAGE_ID", niche)
+    if not (token and page):
+        return {"skipped": "no Facebook credentials"}
+    s = requests.post(f"{base}/{page}/video_reels", data={"upload_phase": "start", "access_token": token}, timeout=60)
+    s.raise_for_status()
+    vid, url = s.json()["video_id"], s.json()["upload_url"]
+    with video.open("rb") as fh:
+        u = requests.post(url, data=fh, timeout=900, headers={
+            "Authorization": f"OAuth {token}", "offset": "0", "file_size": str(video.stat().st_size)})
+    u.raise_for_status()
+    f = requests.post(f"{base}/{page}/video_reels", timeout=60, data={
+        "upload_phase": "finish", "video_id": vid, "video_state": "PUBLISHED",
+        "description": caption[:2200], "access_token": token})
+    f.raise_for_status()
+    return {"platform": "facebook", "post_id": vid}
+
+
+def meta_comments(niche: Niche, platform: str, media_id: str) -> list[dict]:
+    base, token = _graph(niche)
+    if not token:
+        return []
+    fields = "id,text,like_count" if platform == "instagram" else "id,message,like_count"
+    r = requests.get(f"{base}/{media_id}/comments", params={"fields": fields, "limit": 100, "access_token": token}, timeout=30)
+    if r.status_code >= 400:
+        return []
+    return [{"platform": platform, "post_id": media_id, "id": c["id"], "text": c.get("text") or c.get("message", ""),
+             "likes": c.get("like_count", 0)} for c in r.json().get("data", [])]
+
+
+def meta_reply(niche: Niche, platform: str, comment_id: str, message: str) -> bool:
+    base, token = _graph(niche)
+    edge = "replies" if platform == "instagram" else "comments"
+    r = requests.post(f"{base}/{comment_id}/{edge}", data={"message": message, "access_token": token}, timeout=30)
+    return r.ok
+
+
+# ---------------- all platforms ----------------
+
+def publish(niche: Niche, video: Path, script, caption: str, when: datetime | None) -> dict:
+    """Posts to every free platform the niche lists. Instagram and Facebook post now
+    (run the workflow at posting time); YouTube schedules itself with publishAt."""
+    results = {}
+    title = script.title
+    for platform, fn in (
+        ("youtube", lambda: youtube(niche, video, f"{title[:90]} #shorts", caption, script.hashtags, when)),
+        ("instagram", lambda: instagram(niche, video, caption)),
+        ("facebook", lambda: facebook(niche, video, caption)),
+    ):
+        if platform not in niche.platforms:
+            continue
+        try:
+            results[platform] = fn()
+        except Exception as exc:  # one platform failing must not block the others
+            results[platform] = {"error": str(exc)[:300]}
+    if "tiktok" in niche.platforms:
+        results["tiktok"] = {"manual": True}
+    return results

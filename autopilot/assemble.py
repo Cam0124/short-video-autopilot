@@ -10,6 +10,7 @@ from .visuals import FPS, H, W, build_scene
 from .voice import Word, duration
 
 CAPTION_GROUP = 3
+MIN_SECONDS = 61.5
 
 
 def scene_spans(scenes, words: list[Word], total: float) -> list[tuple[float, float]]:
@@ -36,7 +37,7 @@ def _esc(s: str) -> str:
     return s.replace("\\", "").replace("{", "(").replace("}", ")")
 
 
-def write_ass(niche: Niche, scenes, kinds, spans, words: list[Word], out: Path) -> None:
+def write_ass(niche: Niche, scenes, kinds, spans, words: list[Word], out: Path, extra=None) -> None:
     hi = _ass_color(niche.caption_color)
     lines = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {W}", f"PlayResY: {H}", "WrapStyle: 2", "",
@@ -44,7 +45,8 @@ def write_ass(niche: Niche, scenes, kinds, spans, words: list[Word], out: Path) 
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
         "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding",
         "Style: Cap,Inter Black,92,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,7,3,2,80,80,620,1",
-        "Style: Head,Inter Black,70,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,-1,0,0,0,100,100,0,0,3,18,0,8,90,90,260,1",
+        "Style: Head,Inter Black,70,&H00FFFFFF,&H00FFFFFF,&H00000000,&HA0000000,-1,0,0,0,100,100,0,0,3,18,0,8,90,90,290,1",
+        "Style: Choice,Inter Black,96,&H00FFFFFF,&H00FFFFFF,&H00000000,&HB4000000,-1,0,0,0,100,100,0,0,3,26,0,5,60,60,0,1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     # word-by-word captions: groups of 3, active word highlighted and popped
@@ -65,6 +67,7 @@ def write_ass(niche: Niche, scenes, kinds, spans, words: list[Word], out: Path) 
     for scene, kind, (a, b) in zip(scenes, kinds, spans):
         if kind == "footage" and scene.on_screen_text:
             lines.append(f"Dialogue: 1,{_ts(a)},{_ts(b)},Head,,0,0,0,,{{\\fad(150,150)}}{_esc(scene.on_screen_text.upper())}")
+    lines += extra or []
     out.write_text("\n".join(lines) + "\n")
 
 
@@ -73,8 +76,10 @@ def _pick_music() -> Path | None:
     return random.choice(tracks) if tracks else None
 
 
-def build_video(niche: Niche, script, words: list[Word], voice_mp3: Path, workdir: Path) -> Path:
-    total = duration(voice_mp3) + 0.4
+def build_video(niche: Niche, script, words: list[Word], voice_mp3: Path, workdir: Path, overlays=None) -> Path:
+    """overlays: optional callable(total_seconds) -> extra ASS event lines."""
+    # TikTok Creator Rewards only counts videos of 60s+, so never end before 61.5s
+    total = max(duration(voice_mp3) + 0.6, MIN_SECONDS)
     spans = scene_spans(script.scenes, words, total)
     built = [build_scene(niche, s, i, b - a, workdir) for i, (s, (a, b)) in enumerate(zip(script.scenes, spans))]
     clips = [c for c, _ in built]
@@ -87,16 +92,17 @@ def build_video(niche: Niche, script, words: list[Word], voice_mp3: Path, workdi
                     "-c", "copy", str(silent)], check=True, cwd=workdir)
 
     ass = workdir / "captions.ass"
-    write_ass(niche, script.scenes, kinds, spans, words, ass)
+    write_ass(niche, script.scenes, kinds, spans, words, ass, overlays(total) if overlays else None)
 
     final = workdir / "final.mp4"
     music = _pick_music()
     inputs = ["-i", str(silent), "-i", str(voice_mp3)]
     if music:
         inputs += ["-stream_loop", "-1", "-i", str(music)]
-        audio = "[1:a]volume=1.0[v];[2:a]volume=0.10[m];[v][m]amix=inputs=2:duration=first:dropout_transition=0[a]"
+        audio = (f"[1:a]apad=whole_dur={total:.3f}[v];[2:a]volume=0.10[m];"
+                 "[v][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
     else:
-        audio = "[1:a]anull[a]"
+        audio = f"[1:a]apad=whole_dur={total:.3f}[a]"
     fonts_dir = "/usr/share/fonts/opentype/inter"
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error", *inputs,

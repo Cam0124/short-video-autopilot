@@ -1,0 +1,52 @@
+name: Review decision
+
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  decide:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'review') &&
+      github.event.comment.user.login == github.repository_owner &&
+      (startsWith(github.event.comment.body, '/approve') || startsWith(github.event.comment.body, '/skip') || startsWith(github.event.comment.body, '/now'))
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - name: Read the video details
+        id: info
+        env:
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          echo "$BODY" | grep -o 'autopilot:[^ ]*' | head -1 | sed 's/autopilot://' | tr ',' '\n' >> "$GITHUB_OUTPUT"
+      - name: Post it
+        if: ${{ !startsWith(github.event.comment.body, '/skip') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+        run: |
+          mkdir dl && gh release download "${{ steps.info.outputs.tag }}" -D dl
+          extra=""; case "${{ github.event.comment.body }}" in /now*) extra="--now";; esac
+          python -m autopilot publish --niche "${{ steps.info.outputs.niche }}" --id "${{ steps.info.outputs.id }}" \
+            --video dl/final.mp4 --script dl/script.json $extra | tee out.json
+          gh issue comment ${{ github.event.issue.number }} --body "Scheduled on all platforms: $(jq -r .scheduled_for out.json)"
+          gh issue close ${{ github.event.issue.number }}
+      - name: Skip it
+        if: ${{ startsWith(github.event.comment.body, '/skip') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -c "from autopilot import state; state.set_status('${{ steps.info.outputs.niche }}', '${{ steps.info.outputs.id }}', 'skipped')"
+          gh issue close ${{ github.event.issue.number }} --comment "Skipped. It won't be posted."
+      - name: Save history
+        run: |
+          git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
+          git add state/ && git commit -m "state: review decision" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

@@ -1,0 +1,82 @@
+name: Produce videos
+
+on:
+  schedule:
+    # 12:00 and 23:00 UTC = 5 AM and 4 PM Denver; each run makes one video per niche
+    - cron: "0 12 * * *"
+    - cron: "0 23 * * *"
+  workflow_dispatch:
+    inputs:
+      niche:
+        description: "One niche slug, or blank for all"
+        required: false
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: produce
+  cancel-in-progress: false
+
+jobs:
+  list:
+    runs-on: ubuntu-24.04
+    outputs:
+      niches: ${{ steps.n.outputs.niches }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: n
+        run: |
+          if [ -n "${{ github.event.inputs.niche }}" ]; then
+            echo "niches=[\"${{ github.event.inputs.niche }}\"]" >> "$GITHUB_OUTPUT"
+          else
+            echo "niches=$(ls niches/*.yaml | xargs -n1 basename | sed 's/.yaml//' | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
+          fi
+
+  produce:
+    needs: list
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        niche: ${{ fromJson(needs.list.outputs.niches) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter >/dev/null
+      - run: pip install -q -r requirements.txt
+      - name: Make the video
+        id: make
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          UPLOAD_POST_API_KEY: ${{ secrets.UPLOAD_POST_API_KEY }}
+        run: |
+          python -m autopilot produce --niche "${{ matrix.niche }}" | tee run.log
+          tail -n1 run.log > meta.json
+      - name: Send for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(jq -r .status meta.json)
+          id=$(jq -r .id meta.json); niche=$(jq -r .niche meta.json)
+          if [ "$status" = "pending_review" ]; then
+            tag="review-$niche-$id"
+            gh release create "$tag" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
+              --title "Review: $(jq -r .title meta.json)" --notes "Pending review" --prerelease
+            python scripts/review_issue.py meta.json "$tag" > body.md
+            gh label create review --color FFD400 --force >/dev/null
+            gh issue create --title "[$(jq -r .niche_name meta.json)] $(jq -r .title meta.json)" --body-file body.md --label review
+          fi
+      - name: Save history
+        run: |
+          git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
+          git add state/
+          git commit -m "state: ${{ matrix.niche }} video" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

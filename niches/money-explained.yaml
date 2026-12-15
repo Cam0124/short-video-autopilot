@@ -1,0 +1,19 @@
+name: Money Explained           # placeholder
+description: how money actually works - credit scores, taxes, inflation, interest, side income - explained simply
+audience: 18-35 year olds starting to manage their own money
+tone: clear, calm, myth-busting, never preachy; general education only, never personal advice
+topic_feeds:
+  - https://www.cnbc.com/id/10000664/device/rss/rss.html
+  - https://feeds.npr.org/1017/rss.xml
+topic_keywords: [credit, tax, inflation, interest, savings, budget, rent, paycheck]
+voice_id: CHANGE_ME
+upload_post_profile: money-explained
+platforms: [tiktok, youtube, instagram, facebook, x]
+caption_color: "#7CFF6B"
+accent_color: "#2BD576"
+background: ["#06140D", "#0F3B26"]
+hashtags: [money, personalfinance, finance, moneytips]
+banned_topics: [specific stock picks, crypto price predictions, get rich quick schemes]
+review_until: "2026-12-31"
+posting_times: ["07:30", "17:30"]
+timezone: America/Denver

@@ -1,0 +1,54 @@
+# Short Video Autopilot
+
+Makes and posts 60-75 second vertical explainer videos for several niche accounts, twice a day each, with no one at a computer.
+
+```
+topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (Gemini Omni clip, Pexels stock, animated cards)
+  -> word-by-word captions + music (FFmpeg) -> review issue on GitHub (first weeks) -> Upload-Post schedules on TikTok, YouTube, Instagram, Facebook, X
+```
+
+## How it runs
+
+- `.github/workflows/produce.yml` runs at 5 AM and 4 PM Denver time and makes one video per niche.
+- While a niche is in its review period (`review_until` in its yaml), each video becomes a GitHub issue with the script and a link to the video. Reply on the issue:
+  - `/approve` schedules it for the next posting slot
+  - `/now` posts it right away
+  - `/skip` drops it
+- After `review_until`, videos schedule themselves. GitHub emails you every issue, so you can watch from your phone.
+- `state/<niche>.json` remembers every topic so nothing repeats.
+
+## One-time setup
+
+1. **Accounts**: one set per niche on TikTok, YouTube, Instagram (professional account linked to a Facebook Page), Facebook Page, and X.
+2. **Upload-Post** (upload-post.com): make one profile per niche (names must match `upload_post_profile` in each niche yaml) and connect that niche's accounts to it.
+3. **API keys**, added under GitHub repo Settings > Secrets and variables > Actions:
+   | Secret | Where |
+   | --- | --- |
+   | `ANTHROPIC_API_KEY` | platform.claude.com |
+   | `ELEVENLABS_API_KEY` | elevenlabs.io > Profile > API keys |
+   | `GEMINI_API_KEY` | aistudio.google.com > Get API key (billing on) |
+   | `PEXELS_API_KEY` | pexels.com/api (free) |
+   | `UPLOAD_POST_API_KEY` | upload-post.com > API keys |
+4. **Voices**: pick a voice per niche in ElevenLabs and paste its voice id into `voice_id` in `niches/<niche>.yaml`.
+5. **Music** (optional): drop royalty-free tracks you have a license for into `assets/music/`.
+
+## Adding a niche
+
+Copy a file in `niches/`, change the name, description, feeds, colors, voice and Upload-Post profile. The workflows pick it up automatically.
+
+## Running locally
+
+```
+pip install -r requirements.txt
+python -m autopilot produce --niche ai-tools --no-publish          # needs ANTHROPIC_API_KEY
+python -m autopilot produce --niche ai-tools --script-file tests/sample_script.json --no-publish   # no keys needed
+```
+
+Without keys it still renders: silent placeholder voice and text cards instead of footage.
+
+## Platform rules this follows
+
+- AI disclosure flags are set on every platform.
+- Each video is a new researched topic with a varied hook, to stay clear of YouTube's "inauthentic content" and Meta's "unoriginal content" rules.
+- Videos are 60s+ so they count for TikTok Creator Rewards.
+- No bots for likes, follows or repeated comments.

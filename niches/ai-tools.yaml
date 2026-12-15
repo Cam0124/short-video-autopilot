@@ -1,0 +1,21 @@
+name: AI Tools Daily            # placeholder: Cameron picks the real name
+description: AI tools, apps and "how tech actually works" explainers that save people time or money
+audience: 18-35 year olds curious about tech and productivity, not engineers
+tone: fast, confident, slightly playful, zero jargon
+topic_feeds:
+  - hackernews
+  - https://www.theverge.com/rss/ai-artificial-intelligence/index.xml
+  - https://techcrunch.com/category/artificial-intelligence/feed/
+  - https://www.producthunt.com/feed
+topic_keywords: [AI, app, tool, ChatGPT, Claude, Gemini, iPhone, Android, Windows, Mac]
+voice_id: CHANGE_ME             # ElevenLabs voice id
+upload_post_profile: ai-tools   # profile name in Upload-Post
+platforms: [tiktok, youtube, instagram, facebook, x]
+caption_color: "#FFD400"
+accent_color: "#00E5FF"
+background: ["#070B18", "#16224A"]
+hashtags: [ai, aitools, tech, productivity]
+banned_topics: [politics, crypto price predictions]
+review_until: "2026-12-31"
+posting_times: ["11:30", "18:30"]
+timezone: America/Denver

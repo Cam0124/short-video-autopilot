@@ -77,7 +77,7 @@ Series bible:
 {bible}
 
 Rules:
-- 22 to 30 beats, 150 to 190 spoken words in total (about 65 seconds). Never under 150 words.
+- 26 to 32 beats, 190 to 220 spoken words in total (about 65 seconds at a fast pace). Never under 190 words.
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
 - Beat 1: state the vote result ("You chose B!" plus the real split if given; never invent numbers) with shot "flyin" and a pop like "YOU VOTED B".
 - If a top comment is given, build around its idea, credit it as "one of you said..." and set featured_comment to its index.

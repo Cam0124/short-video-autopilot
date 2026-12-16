@@ -121,13 +121,14 @@ def placeholder(text: str, out_mp3: Path, wps: float = 2.8) -> list[Word]:
     return words
 
 
-def synthesize(text: str, voice_id: str, out_mp3: Path, kokoro_voice: str = "am_michael") -> list[Word]:
+def synthesize(text: str, voice_id: str, out_mp3: Path, kokoro_voice: str = "am_michael",
+               kokoro_speed: float = 1.0) -> list[Word]:
     """ElevenLabs when a key and voice id are set, otherwise the free Kokoro voice."""
     if env("ELEVENLABS_API_KEY") and voice_id and voice_id != "CHANGE_ME":
         words = elevenlabs(text, voice_id, out_mp3)
     elif env("VOICE") != "silent":
         try:
-            words = kokoro(text, kokoro_voice, out_mp3)
+            words = kokoro(text, kokoro_voice, out_mp3, kokoro_speed)
         except Exception as exc:
             print(f"[voice] Kokoro failed ({exc}), using a silent placeholder track")
             words = placeholder(text, out_mp3)

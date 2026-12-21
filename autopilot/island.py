@@ -56,7 +56,7 @@ class Beat(BaseModel):
 class WorldEpisode(BaseModel):
     scenes: list[Beat]
     title: str = Field(description="Post title, e.g. 'Day 4: The crows attack', max 80 characters")
-    description: str = Field(description="Caption: one line plus 'Comment A or B'")
+    description: str = Field(description="Caption: one line, then 'Comment A or B', then 'Follow to build the island with us'")
     hashtags: list[str]
     pinned_comment: str = Field(description="Restates the choice: 'A: ... or B: ...? Most liked answer decides tomorrow'")
     choice_a: str = Field(description="Option A, max 4 words")
@@ -70,7 +70,7 @@ class WorldEpisode(BaseModel):
     counter: str = ""
 
 
-SYSTEM = """You write a serialized "comments decide" island-builder story for vertical video (YouTube Shorts, Reels).
+SYSTEM = """You write "{channel}", a serialized "comments decide" island-builder story for vertical video (YouTube Shorts, Reels).
 It is rendered as a 3D game world, one camera shot per beat, so you are also the director.
 
 Series bible:
@@ -176,7 +176,7 @@ def write_episode(niche: Niche) -> tuple[WorldEpisode, list[dict]]:
     nid = w["next_id"]
     story = "\n".join(f"Day {i+1}: {s}" for i, s in enumerate(ser.get("story", [])[-12:])) or "(nothing yet)"
     ep = llm.structured(
-        SYSTEM.format(bible=niche.series.get("bible", niche.description), next_ids=", ".join(f"b{nid + k}" for k in range(4))),
+        SYSTEM.format(channel=niche.name, bible=niche.series.get("bible", niche.description), next_ids=", ".join(f"b{nid + k}" for k in range(4))),
         f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n"
         f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
         f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}",
@@ -187,7 +187,7 @@ def write_episode(niche: Niche) -> tuple[WorldEpisode, list[dict]]:
     if action < 6 or builds < 1:  # too static: ask once more
         print(f"[island] only {action} events / {builds} builds, rewriting")
         ep = llm.structured(
-            SYSTEM.format(bible=niche.series.get("bible", niche.description), next_ids=", ".join(f"b{nid + k}" for k in range(4))),
+            SYSTEM.format(channel=niche.name, bible=niche.series.get("bible", niche.description), next_ids=", ".join(f"b{nid + k}" for k in range(4))),
             f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n"
             f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
             f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}\n\nYour last draft was too static: "

@@ -28,7 +28,8 @@ export class World {
     const w = spec.world || {};
     this.R = 6 + 5 * (w.size || 1);
     this.renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-    this.renderer.setSize(W, H);
+    const k = spec.scale || 1;
+    this.renderer.setSize(Math.round(W * k / 2) * 2, Math.round(H * k / 2) * 2);
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;

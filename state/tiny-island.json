@@ -1,3 +1,30 @@
 {
-  "videos": []
+  "videos": [
+    {
+      "id": "20261221-183727",
+      "topic": "Day 1",
+      "title": "Day 1: A New Sky Island Begins",
+      "status": "pending_review",
+      "created": "2026-12-21T19:01:54+00:00"
+    }
+  ],
+  "series": {
+    "episode": 1,
+    "story": [
+      "You woke up on a bare floating sky island alongside Pip and built a campfire and house. A rival island inhabited by crows appeared on the horizon and dropped an ominous demand."
+    ],
+    "choice": [
+      "Build tower",
+      "Build wall"
+    ],
+    "world": {
+      "size": 0.35,
+      "coins": 100,
+      "day": 1,
+      "villagers": 6,
+      "buildings": [],
+      "next_id": 1
+    },
+    "counter": "DAY 1 | 100 COINS"
+  }
 }

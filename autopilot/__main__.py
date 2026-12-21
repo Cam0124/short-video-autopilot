@@ -12,7 +12,7 @@ import sys
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-from . import assemble, engage, island, publish, script as scriptmod, series, state, topics, voice
+from . import assemble, engage, island, publish, script as scriptmod, series, state, stats, topics, voice
 from .config import OUT_DIR, all_niches, load_niche
 
 
@@ -144,7 +144,13 @@ def main(argv=None) -> int:
     b.add_argument("--now", action="store_true")
     e = sub.add_parser("engage", help="reply to new comments")
     e.add_argument("--niche", required=True, choices=all_niches())
+    s = sub.add_parser("stats", help="record video performance and print a report")
+    s.add_argument("--niche", required=True, choices=all_niches())
     args = p.parse_args(argv)
+    if args.cmd == "stats":
+        niche = load_niche(args.niche)
+        print(stats.report(niche, stats.collect(niche)))
+        return 0
     if args.cmd == "engage":
         print(f"[engage] sent {engage.reply_round(load_niche(args.niche))} replies")
         return 0

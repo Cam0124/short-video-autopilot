@@ -24,6 +24,16 @@ topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (G
 - After `review_until`, videos schedule themselves. GitHub emails you every issue, so you can watch from your phone.
 - `state/<niche>.json` remembers every topic so nothing repeats.
 
+## Is it working?
+
+`.github/workflows/stats.yml` records views, likes, comments and subscribers every day in `state/stats/<niche>.json`
+and prints a verdict in the run summary. Videos count once they are 3 days old:
+
+- **too early**: fewer than 10 videos have counted
+- **keep**: median of 1,000+ views, or one video at 10,000+
+- **change**: 20+ videos, median under 300, none reached 2,000, and views aren't rising
+- **improve**: anything in between; fix hooks and pacing before switching niche
+
 ## One-time setup
 
 **Free version (Instagram + YouTube):** follow [SETUP.md](SETUP.md). The paid options below are optional upgrades.

@@ -48,7 +48,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-inter >/dev/null
+      - name: Install ffmpeg and fonts
+        timeout-minutes: 10
+        run: |
+          # man-db re-indexing after apt installs can hang for a long time on hosted runners
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg fonts-inter >/dev/null
       - run: pip install -q -r requirements.txt
       - uses: actions/setup-node@v4
         with: { node-version: "22", cache: npm, cache-dependency-path: render3d/package-lock.json }

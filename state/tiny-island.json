@@ -6,6 +6,47 @@
       "title": "Day 1: A New Sky Island Begins",
       "status": "skipped",
       "created": "2026-12-21T19:01:54+00:00"
+    },
+    {
+      "id": "20261221-190643",
+      "topic": "Day 1",
+      "title": "Day 1: Waking Up in the Clouds!",
+      "status": "pending_review",
+      "created": "2026-12-21T19:24:58+00:00"
     }
-  ]
+  ],
+  "series": {
+    "episode": 1,
+    "story": [
+      "You wake up on a floating island with 100 coins and meet Pip the chick. After building a campfire and tent, rival crows appear from a nearby island just as the island edge begins to shake."
+    ],
+    "choice": [
+      "Build wall",
+      "Build tower"
+    ],
+    "world": {
+      "size": 0.41,
+      "coins": 65,
+      "day": 1,
+      "villagers": 6,
+      "buildings": [
+        {
+          "id": "b1",
+          "type": "campfire",
+          "x": 5.07,
+          "z": 3.39,
+          "rot": 0.981
+        },
+        {
+          "id": "b2",
+          "type": "tent",
+          "x": 2.07,
+          "z": 5.05,
+          "rot": 0.389
+        }
+      ],
+      "next_id": 3
+    },
+    "counter": "DAY 1 | 65 COINS"
+  }
 }

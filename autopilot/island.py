@@ -55,8 +55,9 @@ class Beat(BaseModel):
 
 class WorldEpisode(BaseModel):
     scenes: list[Beat]
-    title: str = Field(description="Post title, e.g. 'Day 4: The crows attack', max 80 characters")
-    description: str = Field(description="Caption: one line, then 'Comment A or B', then 'Follow to build the island with us'")
+    title: str = Field(description="Post title, max 80 characters: the strangest thing that happens, for someone who has never seen "
+                       "the channel, e.g. 'The crows stole our campfire (you decide what's next)'. No day or episode number")
+    description: str = Field(description="Caption: one line, then 'Comment A or B, or your own idea', then 'Follow to build the island with us'")
     hashtags: list[str]
     pinned_comment: str = Field(description="Restates the choice: 'A: ... or B: ...? Most liked answer decides tomorrow'")
     choice_a: str = Field(description="Option A, max 4 words")
@@ -79,8 +80,11 @@ Series bible:
 Rules:
 - 26 to 30 beats, 190 to 210 spoken words in total (about 65 seconds at a fast pace). Never under 190 or over 215 words.
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
-- Beat 1: state the vote result ("You chose B!" plus the real split if given; never invent numbers) with shot "flyin" and a pop like "YOU VOTED B".
-- If a top comment is given, build around its idea, credit it as "one of you said..." and set featured_comment to its index.
+- Beat 1: the strangest or most dangerous thing in this episode, already happening on screen, clear to someone who has never seen
+  the channel. Use shot "flyin". No greeting, no day number, no recap.
+- Beat 2: the vote result ("You chose B!" plus the real split if given; never invent numbers) with a pop like "YOU VOTED B".
+- If top comments are given, bring up to 3 of their ideas to life, as literally as the build list allows. Say the viewer's name
+  for each one, and set featured_comment to the index of the biggest. Skip rude names and ideas. Never invent a viewer or a comment.
 - Something must happen on screen every few seconds: at least 7 beats with an event, at least 2 of them "build"
   (Day 1 too: e.g. build a campfire and a tent with the starting coins) and at least 2 coin changes.
   Use "establish" at most 4 times. Prefer closeup/push/pan on the building that is being talked about.
@@ -88,7 +92,7 @@ Rules:
   crumble or storm when things go wrong, crow_flyby when the rivals show up, fireworks for a big win.
 - Coins: change them with coins_change and keep them honest (never below 0). Buildings cost about 20 to 80 coins.
 - Mention once per episode: "every new follower becomes a villager on the island".
-- End on a twist, then a real dilemma: second-to-last beat sets it up, last beat says "Comment A to <option A>, or B to <option B>."
+- End on a twist, then a real dilemma: second-to-last beat sets it up, last beat says "Comment A to <option A>, B to <option B>, or your own idea."
   Use shot "establish" for the last two beats. Both options must be tempting and doable with the buildings listed.
 - Only build things from the build list. Only target or remove building ids that exist (or were built earlier in this episode;
   new buildings get ids in order: {next_ids}).
@@ -167,10 +171,10 @@ def write_episode(niche: Niche) -> tuple[WorldEpisode, list[dict]]:
             vote_note = f"Yesterday's choice was A: {ca} or B: {cb}. The comments picked {winner} ({round(100 * max(a, b) / (a + b))}% of votes)."
         else:
             winner = "A" if number % 2 else "B"
-            vote_note = f"Yesterday's choice was A: {ca} or B: {cb}. Comments were split, so go with {winner} and say it was close."
+            vote_note = f"Yesterday's choice was A: {ca} or B: {cb}. Nobody voted, so Pip picked {winner}. Say Pip picked it, not the viewers."
         coms = [c for c in coms if len(c["text"]) > 12][:8]
         if coms:
-            vote_note += "\nTop comments (index: text):\n" + "\n".join(f"{i}: {c['text'][:200]}" for i, c in enumerate(coms))
+            vote_note += "\nTop comments (index: viewer name: text):\n" + "\n".join(f"{i}: {c.get('user') or 'a viewer'}: {c['text'][:200]}" for i, c in enumerate(coms))
 
     listing = "\n".join(f"- {b['id']}: {b['type']}" for b in w["buildings"]) or "- none yet (just palm trees, rocks and Pip)"
     nid = w["next_id"]

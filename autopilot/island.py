@@ -18,7 +18,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from . import engage, hud, llm, state
+from . import designer, engage, hud, llm, state
 from .assemble import MIN_SECONDS, _pick_music, scene_spans
 from .config import ROOT, Niche
 from .voice import Word, duration
@@ -33,7 +33,7 @@ FOOTPRINT = {
     "dock": 0.6, "blimp": 2.0, "sign": 0.4, "wall": 0.9, "mine": 1.1, "treehouse": 0.9,
 }
 Buildable = Literal["none", "house", "farm", "windmill", "tower", "market", "well", "lighthouse", "statue", "castle",
-                    "rocket", "tent", "campfire", "crate", "fountain", "dock", "blimp", "sign", "wall", "mine", "treehouse"]
+                    "rocket", "tent", "campfire", "crate", "fountain", "dock", "blimp", "sign", "wall", "mine", "treehouse", "custom"]
 Shot = Literal["flyin", "establish", "topdown", "closeup", "push", "pip", "crowd", "under", "rival", "pan", "sky"]
 Event = Literal["none", "build", "remove", "coins", "fireworks", "crumble", "storm", "crow_flyby", "cheer"]
 KINGDOM_GOAL = 25  # buildings for a full progress bar
@@ -46,7 +46,10 @@ class Beat(BaseModel):
                        "rival (the crow island), pan (slide past target), sky (look up)")
     target: str = Field(default="", description="A building id from the world list, 'pip', or empty for the island centre")
     event: Event = Field(default="none", description="What happens on screen at the start of this beat")
-    build: Buildable = Field(default="none", description="When event is build: what gets built")
+    build: Buildable = Field(default="none", description="When event is build: what gets built. 'custom' for anything not in the list")
+    custom_name: str = Field(default="", description="When build is custom: its name, max 3 words, like 'asparagus house'")
+    custom_look: str = Field(default="", description="When build is custom: one sentence on what it looks like, for the 3D artist: "
+                             "main shape, colors and the one detail that makes it funny")
     remove_id: str = Field(default="", description="When event is remove: the building id that is destroyed")
     coins_change: int = Field(default=0, description="Coins gained (+) or spent/lost (-) in this beat")
     villagers_change: int = Field(default=0, description="Villagers who arrive (+) or leave (-) in this beat")
@@ -71,6 +74,15 @@ class WorldEpisode(BaseModel):
     counter: str = ""
 
 
+class DesignedEpisode(WorldEpisode):
+    """An episode plus the 3D designs for its custom builds, one per custom build beat, in order."""
+    designs: list[designer.Blueprint] = Field(default_factory=list)
+
+
+def _is_custom(b: Beat) -> bool:
+    return b.event == "build" and b.build == "custom"
+
+
 SYSTEM = """You write "{channel}", a serialized "comments decide" island-builder story for vertical video (YouTube Shorts, Reels).
 It is rendered as a 3D game world, one camera shot per beat, so you are also the director.
 
@@ -83,7 +95,7 @@ Rules:
 - Beat 1: the strangest or most dangerous thing in this episode, already happening on screen, clear to someone who has never seen
   the channel. Use shot "flyin". No greeting, no day number, no recap.
 - Beat 2: the vote result ("You chose B!" plus the real split if given; never invent numbers) with a pop like "YOU VOTED B".
-- If top comments are given, bring up to 3 of their ideas to life, as literally as the build list allows. Say the viewer's name
+- If top comments are given, bring up to 3 of their ideas to life, literally. Say the viewer's name
   for each one, and set featured_comment to the index of the biggest. Skip rude names and ideas. Never invent a viewer or a comment.
 - Something must happen on screen every few seconds: at least 7 beats with an event, at least 2 of them "build"
   (Day 1 too: e.g. build a campfire and a tent with the starting coins) and at least 2 coin changes.
@@ -93,8 +105,12 @@ Rules:
 - Coins: change them with coins_change and keep them honest (never below 0). Buildings cost about 20 to 80 coins.
 - Mention once per episode: "every new follower becomes a villager on the island".
 - End on a twist, then a real dilemma: second-to-last beat sets it up, last beat says "Comment A to <option A>, B to <option B>, or your own idea."
-  Use shot "establish" for the last two beats. Both options must be tempting and doable with the buildings listed.
-- Only build things from the build list. Only target or remove building ids that exist (or were built earlier in this episode;
+  Use shot "establish" for the last two beats. Both options must be tempting and buildable, and at least one should be absurd.
+- You can build ANYTHING: set build to "custom" and describe it with custom_name and custom_look. Every episode has 1 to 3 custom builds,
+  at least one of them absurd (an asparagus house, a toilet with a chimney, a volcano that shoots pizza). When a viewer asks for
+  something, build exactly that. Use the build list for ordinary things. Each custom build must be one solid object, not a person or animal
+  that walks around; a giant statue of one is fine. The beat after a custom build shows it again or reacts to it.
+- Only target or remove building ids that exist (or were built earlier in this episode;
   new buildings get ids in order: {next_ids}).
 - Speak to the viewer as "you". No gore, no real people, no real brands, nothing scary for kids beyond cartoon peril.
 """
@@ -112,13 +128,18 @@ def _world(niche: Niche) -> dict:
     return w
 
 
-def _spot(w: dict, btype: str, bid: str) -> tuple[float, float]:
+def _footprint(b: dict) -> float:
+    if b.get("blueprint"):
+        return designer.SIZES[b["blueprint"]["size"]]
+    return FOOTPRINT.get(b["type"], 0.8)
+
+
+def _spot(w: dict, r: float, bid: str) -> tuple[float, float]:
     """A free spot on the island for a new building. Stable: stored with the building forever."""
     rnd = random.Random(int(hashlib.md5(bid.encode()).hexdigest()[:8], 16))
-    r = FOOTPRINT.get(btype, 0.8)
     for _ in range(6):
         R = 6 + 5 * w["size"]
-        taken = [(b["x"], b["z"], FOOTPRINT.get(b["type"], 0.8)) for b in w["buildings"]] + [(0.0, 0.0, 2.3)]
+        taken = [(b["x"], b["z"], _footprint(b)) for b in w["buildings"]] + [(0.0, 0.0, 2.3)]
         for _ in range(400):
             a, d = rnd.random() * math.tau, 2.8 + rnd.random() * max(0.1, R - r - 3.4)
             x, z = math.cos(a) * d, math.sin(a) * d
@@ -133,6 +154,7 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
     w = json.loads(json.dumps(w))
     w["day"] += 1
     per_beat = []
+    designs = iter(getattr(ep, "designs", []))
     for b in ep.scenes:
         b.coins_change = max(-w["coins"], b.coins_change)
         w["coins"] += b.coins_change
@@ -140,9 +162,13 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
         if b.event == "build" and b.build != "none":
             bid = f"b{w['next_id']}"
             w["next_id"] += 1
-            x, z = _spot(w, b.build, bid)
+            new = {"id": bid, "type": b.build}
+            if _is_custom(b):
+                bp = next(designs)
+                new |= {"name": bp.name, "blueprint": bp.model_dump(exclude={"name"}, exclude_defaults=True)}
+            x, z = _spot(w, _footprint(new), bid)
             rot = round(math.atan2(-x, -z) + math.pi, 3)  # face the island centre
-            w["buildings"].append({"id": bid, "type": b.build, "x": x, "z": z, "rot": rot})
+            w["buildings"].append({**new, "x": x, "z": z, "rot": rot})
             w["size"] = round(min(3.0, w["size"] + 0.03), 3)
             b.target = bid
         elif b.event == "remove" and b.remove_id:
@@ -153,7 +179,7 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
 
 # ---------------- writing ----------------
 
-def write_episode(niche: Niche) -> tuple[WorldEpisode, list[dict]]:
+def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     st = state.load(niche.slug)
     ser = st.get("series") or {"episode": 0, "story": [], "choice": None}
     w = _world(niche)
@@ -176,7 +202,7 @@ def write_episode(niche: Niche) -> tuple[WorldEpisode, list[dict]]:
         if coms:
             vote_note += "\nTop comments (index: viewer name: text):\n" + "\n".join(f"{i}: {c.get('user') or 'a viewer'}: {c['text'][:200]}" for i, c in enumerate(coms))
 
-    listing = "\n".join(f"- {b['id']}: {b['type']}" for b in w["buildings"]) or "- none yet (just palm trees, rocks and Pip)"
+    listing = "\n".join(f"- {b['id']}: {b.get('name') or b['type']}" for b in w["buildings"]) or "- none yet (just palm trees, rocks and Pip)"
     nid = w["next_id"]
     story = "\n".join(f"Day {i+1}: {s}" for i, s in enumerate(ser.get("story", [])[-12:])) or "(nothing yet)"
     ep = llm.structured(
@@ -188,16 +214,19 @@ def write_episode(niche: Niche) -> tuple[WorldEpisode, list[dict]]:
     )
     action = sum(b.event != "none" for b in ep.scenes)
     builds = sum(b.event == "build" and b.build != "none" for b in ep.scenes)
-    if action < 6 or builds < 1:  # too static: ask once more
-        print(f"[island] only {action} events / {builds} builds, rewriting")
+    custom = sum(_is_custom(b) for b in ep.scenes)
+    if action < 6 or builds < 1 or custom < 1:  # too static or too ordinary: ask once more
+        print(f"[island] only {action} events / {builds} builds / {custom} custom, rewriting")
         ep = llm.structured(
             SYSTEM.format(channel=niche.name, bible=niche.series.get("bible", niche.description), next_ids=", ".join(f"b{nid + k}" for k in range(4))),
             f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n"
             f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
-            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}\n\nYour last draft was too static: "
-            f"add more on-screen events (builds, coins, crows, storm) as the rules require.",
+            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}\n\nYour last draft was too static or too ordinary: "
+            f"add more on-screen events (builds, coins, crows, storm) and an absurd custom build, as the rules require.",
             WorldEpisode,
         )
+    ep = DesignedEpisode(**ep.model_dump())
+    ep.designs = designer.design([(b.custom_name or "strange thing", b.custom_look or b.narration) for b in ep.scenes if _is_custom(b)])
     ep.topic = f"Day {w['day'] + 1}"
     ep.hashtags = list(dict.fromkeys(ep.hashtags + niche.hashtags))[:8]
     return ep, coms
@@ -297,7 +326,7 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     pops = []
     for b, (a, _) in zip(ep.scenes, spans):
         text = b.pop or (f"+{b.coins_change} COINS" if b.coins_change > 0 else f"{b.coins_change} COINS" if b.coins_change < 0
-                         else f"+1 {b.build.upper()}" if b.event == "build" and b.build != "none" else "")
+                         else f"+1 {(b.custom_name if _is_custom(b) and b.custom_name else b.build).upper()}" if b.event == "build" and b.build != "none" else "")
         if text:
             pops.append((a + 0.15, text))
     choice_start = max(0.0, total - 5.5)

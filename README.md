@@ -8,6 +8,8 @@ Formats: `series` (comments decide what happens next, see `niches/tiny-island.ya
 that is saved in `state/` and grows every episode. The script is ~25 short beats, each one a camera shot plus what happens
 (build, coins, storm, crows...). On top: a game HUD (day, coins, villagers, buildings, kingdom bar), one-word pop captions,
 pop badges, the top comment card and the A/B choice. Every follower becomes a villager.
+Besides the 21 ready-made buildings, each episode can add custom builds (an asparagus house, a toilet castle): the LLM designs them
+from simple 3D shapes (`autopilot/designer.py`) and they stay on the island.
 
 ```
 topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (Gemini Omni clip, Pexels stock, animated cards)

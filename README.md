@@ -34,6 +34,9 @@ and prints a verdict in the run summary. Videos count once they are 3 days old:
 - **change**: 20+ videos, median under 300, none reached 2,000, and views aren't rising
 - **improve**: anything in between; fix hooks and pacing before switching niche
 
+`.github/workflows/research.yml` runs every Monday and saves the most-viewed recent Shorts from similar channels
+in `state/research/<niche>.json`, using the `research_queries` in the niche yaml.
+
 ## One-time setup
 
 **Free version (Instagram + YouTube):** follow [SETUP.md](SETUP.md). The paid options below are optional upgrades.

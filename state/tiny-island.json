@@ -11,8 +11,11 @@
       "id": "20261221-190643",
       "topic": "Day 1",
       "title": "Day 1: Waking Up in the Clouds!",
-      "status": "pending_review",
-      "created": "2026-12-21T19:24:58+00:00"
+      "status": "scheduled",
+      "created": "2026-12-21T19:24:58+00:00",
+      "post_ids": {
+        "youtube": "OkRAdj4OTA0"
+      }
     }
   ],
   "series": {

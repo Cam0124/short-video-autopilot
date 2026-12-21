@@ -23,7 +23,7 @@ voice_id: CHANGE_ME
 kokoro_voice: am_michael   # Cameron picked "voice 4" (Dec 16)
 kokoro_speed: 1.1
 upload_post_profile: tiny-island
-platforms: [youtube, instagram]
+platforms: [youtube]   # Instagram later (Meta signup blocked)
 caption_color: "#FFE14D"
 accent_color: "#5AD1FF"
 background: ["#0E1A3A", "#3A6EA5"]

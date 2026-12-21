@@ -19,7 +19,9 @@ About 30-45 minutes, once. Every key goes in GitHub: repo **Settings > Secrets a
 6. In the scope box type `https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl`, click **Authorize APIs**, sign in with the channel's account, then **Exchange authorization code for tokens**.
 7. Save three secrets: `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` (the refresh token from the playground).
 
-## 3. Instagram
+## 3. Instagram (optional, skip for now)
+
+The series posts to YouTube only until this is done. To add Instagram later, finish these steps and put `instagram` back in `platforms` in `niches/tiny-island.yaml`.
 
 Instagram only allows posting through its API for Professional accounts linked to a Facebook Page.
 

@@ -65,6 +65,7 @@ jobs:
           CHROME_PATH: /usr/bin/google-chrome
           SECRETS_JSON: ${{ toJSON(secrets) }}
         run: |
+          set -o pipefail
           python -m autopilot produce --niche "${{ matrix.niche }}" | tee run.log
           tail -n1 run.log > meta.json
       - name: Reply to new comments

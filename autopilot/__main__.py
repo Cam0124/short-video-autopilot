@@ -62,7 +62,7 @@ def produce_world(args, niche, video_id, workdir) -> int:
     if args.script_file:
         raw = json.loads(Path(args.script_file).read_text())
         comments = raw.pop("_demo_comments", None)
-        ep = island.WorldEpisode.model_validate(raw)
+        ep = island.DesignedEpisode.model_validate(raw)
     else:
         ep, comments = island.write_episode(niche)
     print(f"[produce] episode: {ep.title}")

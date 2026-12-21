@@ -38,7 +38,7 @@ jobs:
   produce:
     needs: list
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 70
     strategy:
       fail-fast: false
       max-parallel: 1

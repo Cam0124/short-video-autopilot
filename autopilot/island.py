@@ -77,7 +77,7 @@ Series bible:
 {bible}
 
 Rules:
-- 26 to 32 beats, 190 to 220 spoken words in total (about 65 seconds at a fast pace). Never under 190 words.
+- 26 to 30 beats, 190 to 210 spoken words in total (about 65 seconds at a fast pace). Never under 190 or over 215 words.
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
 - Beat 1: state the vote result ("You chose B!" plus the real split if given; never invent numbers) with shot "flyin" and a pop like "YOU VOTED B".
 - If a top comment is given, build around its idea, credit it as "one of you said..." and set featured_comment to its index.
@@ -238,7 +238,7 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
     total = spans[-1][1]
     seed = int(hashlib.md5(niche.slug.encode()).hexdigest()[:6], 16)  # same decor every episode
     return {
-        "seed": seed, "duration": total,
+        "seed": seed, "duration": total, "scale": float(os.environ.get("RENDER_SCALE", "0.75")),
         "world": {"size": world["size"], "people": min(400, world["villagers"] + followers),
                   "time_of_day": ep.time_of_day, "buildings": world["buildings"]},
         "shots": shots, "events": events,
@@ -297,7 +297,7 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     music = _pick_music()
     if music:
         inputs += ["-stream_loop", "-1", "-i", str(music)]
-    graph, cur, idx = [], "[0:v]", 3 if music else 2
+    graph, cur, idx = ["[0:v]scale=1080:1920:flags=lanczos,setsar=1[base]"], "[base]", 3 if music else 2
     for k, (png, a, z) in enumerate(bars):
         inputs += ["-i", str(png)]
         graph.append(f"{cur}[{idx}:v]overlay=0:0:enable='between(t,{a:.2f},{z:.2f})'[s{k}]")

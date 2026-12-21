@@ -21,8 +21,8 @@ lines = [
 if script.get("choice_a"):
     lines.insert(1, f"Counter: **{script['counter']}** | Choice: **A: {script['choice_a']}** or **B: {script['choice_b']}**")
 for i, s in enumerate(script["scenes"], 1):
-    tag = s.get("visual") or " ".join(x for x in (s.get("shot"), s.get("event") if s.get("event") not in (None, "none") else "") if x)
-    lines.append(f"{i}. {s['narration']}  _[{tag}]_")
+    how = s.get("visual") or " ".join(x for x in (s.get("shot"), s.get("event") if s.get("event") not in (None, "none") else "") if x)
+    lines.append(f"{i}. {s['narration']}  _[{how}]_")
 lines += ["", f"**Caption:** {script['description']}", f"**Pinned comment:** {script['pinned_comment']}"]
 if meta.get("fact_check_notes"):
     lines += ["", f"> Check before approving: {meta['fact_check_notes']}"]

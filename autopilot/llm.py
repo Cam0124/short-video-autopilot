@@ -6,6 +6,7 @@ Uses Claude when ANTHROPIC_API_KEY is set, otherwise Gemini's free tier
 from __future__ import annotations
 
 import copy
+import time
 import json
 from typing import TypeVar
 
@@ -86,6 +87,29 @@ def _inline_refs(schema: dict) -> dict:
     return walk(schema)
 
 
+def _gemini_post(model: str, body: dict, headers: dict) -> requests.Response:
+    r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=300)
+    if r.status_code == 400 and "responseFormat" in body.get("generationConfig", {}):  # older field names
+        schema = body["generationConfig"]["responseFormat"]["text"]["schema"]
+        body = {**body, "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": schema}}
+        r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=300)
+    return r
+
+
+def _backup_models(headers: dict, primary: str) -> list[str]:
+    """Other text 'flash' models this key can use, for when the main one is overloaded."""
+    try:
+        r = requests.get("https://generativelanguage.googleapis.com/v1beta/models", headers=headers,
+                         params={"pageSize": 200}, timeout=30)
+        names = [m["name"].split("/")[-1] for m in r.json().get("models", [])
+                 if "generateContent" in m.get("supportedGenerationMethods", [])]
+    except Exception:
+        return []
+    bad = ("tts", "image", "live", "audio", "embedding", "robotics", "computer")
+    names = [n for n in names if "flash" in n and n != primary and not any(b in n for b in bad)]
+    return sorted(names, key=lambda n: ("preview" in n or "exp" in n, "lite" in n, n), reverse=False)[:4]
+
+
 def _gemini_raw(system: str, user: str, schema: dict | None) -> str:
     model = env("GEMINI_TEXT_MODEL", "gemini-3.8-flash")
     body = {
@@ -96,10 +120,20 @@ def _gemini_raw(system: str, user: str, schema: dict | None) -> str:
     if schema:
         body["generationConfig"]["responseFormat"] = {"text": {"mimeType": "APPLICATION_JSON", "schema": schema}}
     headers = {"x-goog-api-key": env("GEMINI_API_KEY"), "Content-Type": "application/json"}
-    r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=300)
-    if r.status_code == 400 and schema:  # older field names
-        body["generationConfig"] = {"responseMimeType": "application/json", "responseJsonSchema": schema}
-        r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=300)
+    # Gemini often answers 503 (overloaded) or 429 (busy): wait and retry, then try another flash model
+    r = None
+    for wait in (0, 15, 30, 60):
+        time.sleep(wait)
+        r = _gemini_post(model, body, headers)
+        if r.status_code not in (429, 500, 502, 503, 504):
+            break
+        print(f"[llm] {model} answered {r.status_code}, retrying")
+    if r.status_code in (429, 500, 502, 503, 504):
+        for alt in _backup_models(headers, model):
+            print(f"[llm] trying {alt}")
+            r = _gemini_post(alt, body, headers)
+            if r.ok:
+                break
     r.raise_for_status()
     parts = r.json()["candidates"][0]["content"]["parts"]
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))

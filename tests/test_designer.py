@@ -24,6 +24,10 @@ class Designer(unittest.TestCase):
         with mock.patch.object(designer.llm, "structured", return_value=designer.Blueprints(designs=[])):
             self.assertRaises(RuntimeError, designer.design, [("toilet house", "big")])
 
+    def test_gemini_must_fill_every_field(self):
+        beat = designer.llm._inline_refs(island.WorldEpisode.model_json_schema())["properties"]["scenes"]["items"]
+        self.assertEqual(set(beat["required"]), set(beat["properties"]))
+
     def test_custom_builds_are_saved_in_the_world(self):
         beats = [{"narration": "a", "shot": "push", "event": "build", "build": "well"},
                  {"narration": "b", "shot": "push", "event": "build", "build": "custom", "custom_name": "toilet house"}]

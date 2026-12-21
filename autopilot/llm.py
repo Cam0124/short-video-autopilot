@@ -78,8 +78,11 @@ def _inline_refs(schema: dict) -> dict:
         if isinstance(node, dict):
             if "$ref" in node:
                 return walk(copy.deepcopy(defs[node["$ref"].split("/")[-1]]))
-            return {k: walk(v) for k, v in node.items()
-                    if k != "$defs" and not (k in ("title", "default") and not isinstance(v, dict))}
+            out = {k: walk(v) for k, v in node.items()
+                   if k != "$defs" and not (k in ("title", "default") and not isinstance(v, dict))}
+            if node.get("type") == "object" and "properties" in out:
+                out["required"] = list(out["properties"])  # Gemini silently skips optional fields
+            return out
         if isinstance(node, list):
             return [walk(x) for x in node]
         return node

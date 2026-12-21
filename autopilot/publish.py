@@ -33,13 +33,13 @@ def caption(script) -> str:
 
 
 def publish(niche: Niche, script, video: Path, when: datetime | None, dry_run: bool = False) -> dict:
-    """Upload-Post when its key is set (all platforms, scheduled), otherwise the free direct APIs (posts now)."""
+    """Upload-Post when its key is set, otherwise the free direct APIs (YouTube schedules with publishAt; Instagram posts now)."""
     if dry_run:
         print(f"[publish] dry run: would post '{script.title}' to {niche.platforms}")
         return {"dry_run": True}
     if not env("UPLOAD_POST_API_KEY"):
         from . import direct
-        return {"mode": "direct", "results": direct.publish(niche, video, script, caption(script), None)}
+        return {"mode": "direct", "results": direct.publish(niche, video, script, caption(script), when)}
     return _upload_post(niche, script, video, when)
 
 

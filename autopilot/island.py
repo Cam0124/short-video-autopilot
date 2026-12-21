@@ -79,6 +79,13 @@ class DesignedEpisode(WorldEpisode):
     designs: list[designer.Blueprint] = Field(default_factory=list)
 
 
+def _repair(ep: WorldEpisode) -> None:
+    """A beat that names a custom build but forgot to set the event still builds it."""
+    for b in ep.scenes:
+        if b.custom_name and b.build in ("none", "custom") and b.event in ("none", "build"):
+            b.event, b.build = "build", "custom"
+
+
 def _is_custom(b: Beat) -> bool:
     return b.event == "build" and b.build == "custom"
 
@@ -212,6 +219,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}",
         WorldEpisode,
     )
+    _repair(ep)
     action = sum(b.event != "none" for b in ep.scenes)
     builds = sum(b.event == "build" and b.build != "none" for b in ep.scenes)
     custom = sum(_is_custom(b) for b in ep.scenes)
@@ -225,6 +233,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
             f"add more on-screen events (builds, coins, crows, storm) and an absurd custom build, as the rules require.",
             WorldEpisode,
         )
+    _repair(ep)
     ep = DesignedEpisode(**ep.model_dump())
     ep.designs = designer.design([(b.custom_name or "strange thing", b.custom_look or b.narration) for b in ep.scenes if _is_custom(b)])
     ep.topic = f"Day {w['day'] + 1}"

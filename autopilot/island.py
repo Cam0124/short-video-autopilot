@@ -81,6 +81,9 @@ Rules:
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
 - Beat 1: state the vote result ("You chose B!" plus the real split if given; never invent numbers) with shot "flyin" and a pop like "YOU VOTED B".
 - If a top comment is given, build around its idea, credit it as "one of you said..." and set featured_comment to its index.
+- Something must happen on screen every few seconds: at least 7 beats with an event, at least 2 of them "build"
+  (Day 1 too: e.g. build a campfire and a tent with the starting coins) and at least 2 coin changes.
+  Use "establish" at most 4 times. Prefer closeup/push/pan on the building that is being talked about.
 - Make the choice happen on screen with events: build what was chosen (closeup/push on it), coins flying when money comes in,
   crumble or storm when things go wrong, crow_flyby when the rivals show up, fireworks for a big win.
 - Coins: change them with coins_change and keep them honest (never below 0). Buildings cost about 20 to 80 coins.
@@ -179,6 +182,18 @@ def write_episode(niche: Niche) -> tuple[WorldEpisode, list[dict]]:
         f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}",
         WorldEpisode,
     )
+    action = sum(b.event != "none" for b in ep.scenes)
+    builds = sum(b.event == "build" and b.build != "none" for b in ep.scenes)
+    if action < 6 or builds < 1:  # too static: ask once more
+        print(f"[island] only {action} events / {builds} builds, rewriting")
+        ep = llm.structured(
+            SYSTEM.format(bible=niche.series.get("bible", niche.description), next_ids=", ".join(f"b{nid + k}" for k in range(4))),
+            f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n"
+            f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
+            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}\n\nYour last draft was too static: "
+            f"add more on-screen events (builds, coins, crows, storm) as the rules require.",
+            WorldEpisode,
+        )
     ep.topic = f"Day {w['day'] + 1}"
     ep.hashtags = list(dict.fromkeys(ep.hashtags + niche.hashtags))[:8]
     return ep, coms

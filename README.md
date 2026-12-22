@@ -21,6 +21,7 @@ Who controls what:
 - The rules are said in every episode (`RULES` in `autopilot/island.py`).
 
 The look lives in `render3d/`: `look.js` (light, sky, water, clouds, materials), `props.js` (models), `world.js` (island, characters, events, cameras).
+Claude writes the episodes in a scheduled session, see [WRITING.md](WRITING.md); Gemini writes when no script arrives.
 The narrator is a Gemini voice (`gemini_voice` in the niche yaml, free tier) with Kokoro as the backup; a small speech recognizer times
 every word so captions land on the voice.
 Besides the 21 ready-made buildings, each episode can add custom builds (an asparagus house, a toilet castle): the LLM designs them

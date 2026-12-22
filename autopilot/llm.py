@@ -20,6 +20,10 @@ CLAUDE_MODEL = "claude-opus-5-5"
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 
+# set by writer.py: answers (system, user, schema) itself instead of calling a provider
+ANSWER = None
+
+
 def provider() -> str:
     forced = env("LLM_PROVIDER")
     if forced:
@@ -32,6 +36,9 @@ def provider() -> str:
 
 
 def structured(system: str, user: str, model_cls: type[T], effort: str = "high") -> T:
+    if ANSWER:
+        text = ANSWER(system, user, _inline_refs(model_cls.model_json_schema()))
+        return model_cls.model_validate_json(text)
     if provider() == "claude":
         return _claude(system, user, model_cls, effort)
     return _gemini(system, user, model_cls)
@@ -39,6 +46,8 @@ def structured(system: str, user: str, model_cls: type[T], effort: str = "high")
 
 def text_json(system: str, user: str, effort: str = "low") -> dict:
     """Free-form JSON answer (for small helper tasks)."""
+    if ANSWER:
+        return json.loads(ANSWER(system, user, None))
     if provider() == "claude":
         import anthropic
         client = anthropic.Anthropic()

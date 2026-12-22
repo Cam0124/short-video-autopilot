@@ -47,6 +47,7 @@ export class World {
     this.byId = {};
     this.animated = [];
     this.hidden = [];
+    this.lamps = [];
     this.buildSky();
     this.buildLights();
     this.occupied = [[0, 0, 2.3]];
@@ -198,7 +199,7 @@ export class World {
     }
     if (this.water !== null) this.buildWater();
     for (let i = 0; i < 4; i++) {
-      const a = i * Math.PI / 2 + 0.4, l = P.lamp(); l.position.set(Math.cos(a) * 2.55, 0, Math.sin(a) * 2.55); this.island.add(l);
+      const a = i * Math.PI / 2 + 0.4, l = P.lamp(); this.lamps.push(l); l.position.set(Math.cos(a) * 2.55, 0, Math.sin(a) * 2.55); this.island.add(l);
     }
   }
 
@@ -809,6 +810,9 @@ export class World {
       c.copy(o.position).setY(0.7); line.closestPointToPoint(c, true, q);
       if (q.distanceTo(c) < 1.35 && q.distanceTo(look) > 0.6) { o.visible = false; this.hidden.push(o); }
     }
+    // nothing small right in front of the lens either
+    for (const l of this.lamps) l.visible = Math.hypot(l.position.x - cam.position.x, l.position.z - cam.position.z) > 3;
+    for (const ev of this.events) if (ev.stars && ev.stars.visible && ev.building.id !== s.target && half < R) ev.stars.visible = false;
     this.pip.visible = s.camera === 'pip' || cam.position.distanceTo(this.pip.position) > 3.6;
   }
 

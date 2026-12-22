@@ -15,23 +15,32 @@
       "created": "2026-12-21T19:24:58+00:00",
       "post_ids": {
         "youtube": "OkRAdj4OTA0"
-      }
+      },
+      "replied": []
+    },
+    {
+      "id": "20261222-001317",
+      "topic": "Day 2",
+      "title": "Day 2: Storm Strikes the Cloud Wall",
+      "status": "pending_review",
+      "created": "2026-12-22T00:33:09+00:00"
     }
   ],
   "series": {
-    "episode": 1,
+    "episode": 2,
     "story": [
-      "You wake up on a floating island with 100 coins and meet Pip the chick. After building a campfire and tent, rival crows appear from a nearby island just as the island edge begins to shake."
+      "You wake up on a floating island with 100 coins and meet Pip the chick. After building a campfire and tent, rival crows appear from a nearby island just as the island edge begins to shake.",
+      "We constructed a protective stone wall and planted a farm using coins dropped by passing crows. A sky storm struck the island and damaged our crops, leaving us forty coins and an urgent choice between water and navigation."
     ],
     "choice": [
-      "Build wall",
-      "Build tower"
+      "Build well",
+      "Build lighthouse"
     ],
     "world": {
-      "size": 0.41,
-      "coins": 65,
-      "day": 1,
-      "villagers": 6,
+      "size": 0.44,
+      "coins": 60,
+      "day": 2,
+      "villagers": 8,
       "buildings": [
         {
           "id": "b1",
@@ -46,10 +55,17 @@
           "x": 2.07,
           "z": 5.05,
           "rot": 0.389
+        },
+        {
+          "id": "b3",
+          "type": "farm",
+          "x": 3.88,
+          "z": -2.81,
+          "rot": 2.198
         }
       ],
-      "next_id": 3
+      "next_id": 4
     },
-    "counter": "DAY 1 | 65 COINS"
+    "counter": "DAY 2 | 60 COINS"
   }
 }

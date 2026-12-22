@@ -1,0 +1,108 @@
+import unittest
+from unittest import mock
+
+from autopilot import island, plot, viewers
+
+ARC = dict(title="Crow invasion", threat="Crows are coming.", signs=["feathers", "shadows", "a drum"], weakness="tickling",
+           stakes="the farm", reward="a crown", defences=[])
+
+
+def comment(i, text, user="Fox", **k):
+    return {"id": f"c{i}", "text": text, "user": user, "user_id": f"u{i}", "likes": 0, "own": False, **k}
+
+
+def passes(names, comments):  # a screener that likes everything the local rules allow
+    return ({i for i, n in enumerate(names) if viewers._allowed(n)},
+            {i: viewers.CommentCheck(index=i, safe=True, idea=True) for i, c in enumerate(comments) if viewers._allowed(c["text"])})
+
+
+class Gather(unittest.TestCase):
+    def gather(self, subs, threads, ser=None, screen=passes):
+        videos = [{"status": "scheduled", "n": n} for n in range(len(threads))]
+        with mock.patch.object(viewers.direct, "subscribers", return_value=subs), \
+             mock.patch.object(viewers.engage, "comments", side_effect=lambda _, v: threads[v["n"]]), \
+             mock.patch.object(viewers, "screen", side_effect=screen):
+            return viewers.gather(None, videos, ser or {})
+
+    def test_subscribers_join_once_and_leave_when_they_unsubscribe(self):
+        subs = [{"id": "a", "title": "Maple", "handle": "maplefox"}, {"id": "b", "title": "Nova", "handle": ""}]
+        first = self.gather(subs, [])
+        self.assertEqual(first["new"], ["a", "b"])
+        second = self.gather(subs[:1], [], {"people": first["people"]})
+        self.assertEqual((second["new"], list(second["people"])), ([], ["a"]))
+
+    def test_names_survive_when_youtube_is_down(self):
+        people = {"a": {"name": "Maple", "raw": "maple", "via": "subscriber"}}
+        self.assertEqual(self.gather(None, [], {"people": people})["people"], people)
+
+    def test_private_subscribers_can_ask_to_be_added(self):
+        got = self.gather([], [[comment(1, "Add me!", "kiwi.kat"), comment(2, "nice")]])
+        self.assertEqual([p["name"] for p in got["people"].values()], ["kiwi.kat"])
+        self.assertNotIn("c1", [c["id"] for c in got["ideas"]])
+
+    def test_rude_names_get_no_label_and_rude_comments_are_dropped(self):
+        got = self.gather([{"id": "a", "title": "", "handle": "sh1t_lord"}], [[comment(1, "call me on 555 123 4567"), comment(2, "a volcano")]])
+        self.assertEqual((got["people"]["a"]["name"], got["new"]), ("", []))
+        self.assertEqual([c["id"] for c in got["ideas"]], ["c2"])
+
+    def test_used_and_own_comments_are_skipped(self):
+        got = self.gather([], [[comment(1, "old idea")], [comment(2, "A or B?", own=True), comment(3, "used one")]], {"used_comments": ["c3"]})
+        self.assertEqual([c["id"] for c in got["ideas"]], ["c1"])
+
+    def test_unscreened_means_unsafe(self):
+        with mock.patch.object(viewers.llm, "structured", return_value=viewers.Screening(safe_names=[], comments=[])):
+            self.assertEqual(viewers.screen(["Fox"], [comment(1, "a volcano")]), (set(), {}))
+
+    def test_names(self):
+        self.assertEqual(viewers.display_name("JohnSmith-k3x"), "JohnSmith")
+        self.assertEqual(viewers.display_name("mary-ann"), "mary-ann")
+        self.assertEqual(viewers.spoken("Nova_Reads42"), "Nova Reads")
+        self.assertEqual(viewers.welcome(["A1", "Bo", "Cy", "Di", "Ed"]).split(", ")[-1], "Cy and 2 more!")
+
+
+class Plot(unittest.TestCase):
+    def test_plot_counts_down_attacks_and_starts_over(self):
+        ser, seen = {}, []
+        with mock.patch.object(plot.llm, "structured", return_value=plot.Plot(**{k: v for k, v in ARC.items() if k != "defences"})) as made:
+            for _ in range(6):
+                ser["plot"] = plot.current(ser, "x", "", "", "")
+                plot.brief(ser["plot"])
+                seen.append((plot.countdown(ser["plot"]) or ("over",))[0])
+        self.assertEqual(seen, ["Crow invasion in 3 days", "Crow invasion in 2 days", "Crow invasion in 1 day", "Crow invasion is here!", "over",
+                                "Crow invasion in 3 days"])
+        self.assertEqual(made.call_count, 2)
+
+
+class Episode(unittest.TestCase):
+    def write(self, scenes, ideas, new=()):
+        ep = island.WorldEpisode(scenes=scenes, title="t", description="d", hashtags=[], pinned_comment="", choice_a="Wall", choice_b="Fan", summary="s")
+        crowd = {"votes": [comment(9, "B")], "ideas": ideas, "people": {n: {"name": n, "raw": n, "via": "subscriber"} for n in new}, "new": list(new)}
+        blueprint = island.designer.Blueprint(name="thing", size="small", parts=[])
+        with mock.patch.object(island.state, "load", return_value={"videos": [], "series": {"episode": 2, "choice": ["Wall", "Fan"], "plot": {**ARC, "step": 1}}}), \
+             mock.patch.object(island.viewers, "gather", return_value=crowd), mock.patch.object(island.llm, "structured", return_value=ep), \
+             mock.patch.object(island.designer, "design", side_effect=lambda asks: [blueprint] * len(asks)):
+            return island.write_episode(mock.Mock(slug="x", series={}, hashtags=[]))[0]
+
+    def scenes(self, **top):
+        return [dict(narration="one two three", shot="pan", event="build", build="house", **top)] + [dict(narration="one two three", shot="pan", event="cheer")] * 7
+
+    def test_top_comment_is_built_even_if_the_writer_forgets(self):
+        ep = self.write(self.scenes(), [comment(1, "a volcano", "Fox")])
+        self.assertTrue(any(b.from_comment == 0 and b.event == "build" and b.by == "Fox" for b in ep.scenes))
+        self.assertEqual(ep.used_comments, ["c1"])
+
+    def test_rules_and_welcome_come_before_the_dilemma(self):
+        ep = self.write(self.scenes(from_comment=0), [comment(1, "a house")], ["Maple"])
+        said = [b.narration for b in ep.scenes]
+        self.assertEqual(said[-6], "Welcome to the village, Maple!")
+        self.assertEqual(said[-5:-2], island.RULES[0])
+        world = {"size": 0.5, "coins": 5, "day": 0, "villagers": 6, "buildings": [], "next_id": 1, "water": None}
+        after, _ = island._apply(world, ep)
+        self.assertEqual((ep.scenes[-5].target, after["buildings"][0]["by"]), ("b1", "Fox"))
+
+    def test_votes_count_as_defences(self):
+        self.assertIn("Fan", self.write(self.scenes(), []).plot["defences"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -153,6 +153,7 @@ def _gemini_raw(system: str, user: str, schema: dict | None) -> str:
             r = _gemini_post(alt, body, headers)
             if r.ok:
                 break
+            print(f"[llm] {alt} answered {r.status_code}: {getattr(r, 'text', '')[:200]}")
             time.sleep(30)
     r.raise_for_status()
     parts = r.json()["candidates"][0]["content"]["parts"]

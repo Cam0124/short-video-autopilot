@@ -7,7 +7,17 @@ Formats: `series` (comments decide what happens next, see `niches/tiny-island.ya
 **3D island series** (`renderer: world3d`): the island is a real 3D world (`render3d/`, three.js in headless Chrome, free)
 that is saved in `state/` and grows every episode. The script is ~25 short beats, each one a camera shot plus what happens
 (build, coins, storm, crows...). On top: a game HUD (day, coins, villagers, buildings, kingdom bar), one-word pop captions,
-pop badges, the top comment card and the A/B choice. Every follower becomes a villager.
+pop badges, the top comment card and the A/B choice.
+
+Who controls what:
+- The show runs the plot (`autopilot/plot.py`): a threat builds for three episodes, attacks in the fourth and is settled in the fifth.
+  What viewers built against it decides the outcome. A red bar counts down to the attack.
+- Viewers control what gets built (`autopilot/viewers.py`): the A/B vote, and the most liked idea in the comments, which always gets built.
+- Subscribers become villagers with their name overhead. YouTube only names people whose subscriptions are public, so anyone
+  else can comment "add me". Until then they are villagers without a name.
+- Names and comments are screened first. Whatever isn't cleared never reaches the script or the screen.
+- The rules are said in every episode (`RULES` in `autopilot/island.py`).
+
 The look lives in `render3d/`: `look.js` (light, sky, water, clouds, materials), `props.js` (models), `world.js` (island, characters, events, cameras).
 The narrator is a Gemini voice (`gemini_voice` in the niche yaml, free tier) with Kokoro as the backup; a small speech recognizer times
 every word so captions land on the voice.

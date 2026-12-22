@@ -17,12 +17,12 @@ def passes(names, comments):  # a screener that likes everything the local rules
 
 
 class Gather(unittest.TestCase):
-    def gather(self, subs, threads, ser=None, screen=passes):
+    def gather(self, subs, threads, ser=None, screen=passes, never=()):
         videos = [{"status": "scheduled", "n": n} for n in range(len(threads))]
         with mock.patch.object(viewers.direct, "subscribers", return_value=subs), \
              mock.patch.object(viewers.engage, "comments", side_effect=lambda _, v: threads[v["n"]]), \
              mock.patch.object(viewers, "screen", side_effect=screen):
-            return viewers.gather(None, videos, ser or {})
+            return viewers.gather(mock.Mock(series={"never_name": list(never)}), videos, ser or {})
 
     def test_subscribers_join_once_and_leave_when_they_unsubscribe(self):
         subs = [{"id": "a", "title": "Maple", "handle": "maplefox"}, {"id": "b", "title": "Nova", "handle": ""}]
@@ -44,6 +44,15 @@ class Gather(unittest.TestCase):
         got = self.gather([{"id": "a", "title": "", "handle": "sh1t_lord"}], [[comment(1, "call me on 555 123 4567"), comment(2, "a volcano")]])
         self.assertEqual((got["people"]["a"]["name"], got["new"]), ("", []))
         self.assertEqual([c["id"] for c in got["ideas"]], ["c2"])
+
+    def test_people_who_asked_not_to_be_named_never_are(self):
+        subs = [{"id": "a", "title": "Maple", "handle": "MapleFox"}, {"id": "b", "title": "Nova", "handle": "nova"}]
+        old = {"a": {"name": "MapleFox", "raw": "MapleFox", "via": "subscriber"}}
+        got = self.gather(subs, [[comment(1, "a volcano", "maplefox"), comment(2, "add me", "maplefox")]], {"people": old}, never=["maplefox"])
+        self.assertEqual((list(got["people"]), got["new"]), (["b"], ["b"]))
+        self.assertEqual([(c["id"], c["user"]) for c in got["ideas"]], [("c1", "a viewer")])  # the idea still counts
+        by_id = self.gather(subs, [], never=["a"])
+        self.assertEqual(list(by_id["people"]), ["b"])
 
     def test_used_and_own_comments_are_skipped(self):
         got = self.gather([], [[comment(1, "old idea")], [comment(2, "A or B?", own=True), comment(3, "used one")]], {"used_comments": ["c3"]})

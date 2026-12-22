@@ -86,15 +86,20 @@ def gather(niche: Niche, videos: list[dict], ser: dict) -> dict:
     posted = [v for v in reversed(videos) if v.get("status") in ("scheduled", "posted")][:LOOK_BACK]
     threads = [[c for c in engage.comments(niche, v) if not c.get("own")] for v in posted]
     votes = threads[0] if threads else []
+    never = {str(x).lower() for x in (niche.series if niche else {}).get("never_name", [])}
+    unnamed = lambda who, handle: who.lower() in never or handle.lower() in never
+    threads = [[{**c, "user": "", "user_id": ""} if unnamed(c.get("user_id") or "", c.get("user") or "") else c for c in t] for t in threads]
 
     old = ser.get("people", {})
-    people = dict(old)
+    people = {k: p for k, p in old.items() if not unnamed(k, p["raw"])}
     subs = direct.subscribers(niche)
     if subs is not None:
         here = {s["id"] for s in subs}
         if len(subs) < 1000:  # the whole list: drop people who left or went private
             people = {k: p for k, p in people.items() if p["via"] != "subscriber" or k in here}
         for s in subs:
+            if unnamed(s["id"], s["handle"]):
+                continue
             people[s["id"]] = {"name": display_name(s["handle"], s["title"]), "raw": s["handle"] or s["title"], "via": "subscriber"}
     for c in _asked_to_join([c for t in threads for c in t]):  # YouTube hides private subscribers, so they can ask
         people.setdefault(c["user_id"], {"name": display_name(c["user"]), "raw": c["user"], "via": "comment"})

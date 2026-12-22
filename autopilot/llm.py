@@ -87,12 +87,28 @@ def _inline_refs(schema: dict) -> dict:
     return walk(schema)
 
 
-def _gemini_post(model: str, body: dict, headers: dict) -> requests.Response:
-    r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=300)
+class _Busy:
+    """Stands in for a response when Gemini times out or drops the connection, so it is retried like a 503."""
+    status_code, ok = 503, False
+
+    def raise_for_status(self):
+        raise RuntimeError("Gemini timed out or dropped the connection several times")
+
+
+def _gemini_post(model: str, body: dict, headers: dict):
+    try:
+        return _gemini_post_once(model, body, headers)
+    except (requests.Timeout, requests.ConnectionError) as exc:
+        print(f"[llm] {model}: {type(exc).__name__}")
+        return _Busy()
+
+
+def _gemini_post_once(model: str, body: dict, headers: dict) -> requests.Response:
+    r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=200)
     if r.status_code == 400 and "responseFormat" in body.get("generationConfig", {}):  # older field names
         schema = body["generationConfig"]["responseFormat"]["text"]["schema"]
         body = {**body, "generationConfig": {"responseMimeType": "application/json", "responseJsonSchema": schema}}
-        r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=300)
+        r = requests.post(GEMINI_URL.format(model=model), headers=headers, json=body, timeout=200)
     return r
 
 

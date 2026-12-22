@@ -31,8 +31,8 @@ class Designer(unittest.TestCase):
     def test_custom_builds_are_saved_in_the_world(self):
         beats = [{"narration": "a", "shot": "push", "event": "build", "build": "well"},
                  {"narration": "b", "shot": "push", "event": "build", "build": "custom", "custom_name": "toilet house"}]
-        ep = island.DesignedEpisode(scenes=beats, title="t", description="d", hashtags=[], pinned_comment="p", choice_a="a",
-                                    choice_b="b", summary="s", designs=[blueprint("toilet house")])
+        ep = island.DesignedEpisode(scenes=beats, title="t", description="d", hashtags=[], question="What next?",
+                                    summary="s", designs=[blueprint("toilet house")])
         world, _ = island._apply({"size": 0.4, "coins": 100, "day": 1, "villagers": 6, "buildings": [], "next_id": 1}, ep)
         well, toilet = world["buildings"]
         self.assertNotIn("blueprint", well)

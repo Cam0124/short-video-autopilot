@@ -7,13 +7,14 @@ Formats: `series` (comments decide what happens next, see `niches/tiny-island.ya
 **3D island series** (`renderer: world3d`): the island is a real 3D world (`render3d/`, three.js in headless Chrome, free)
 that is saved in `state/` and grows every episode. The script is ~25 short beats, each one a camera shot plus what happens
 (build, coins, storm, crows...). On top: a game HUD (day, coins, villagers, buildings, kingdom bar), one-word pop captions,
-pop badges, the top comment card and the A/B choice.
+pop badges, the most liked comment and the question at the end.
 
 Who controls what:
 - The show runs the plot (`autopilot/plot.py`): a threat builds for six episodes (about three days), attacks in the seventh and is settled in
   the eighth. The first one is the crow invasion.
   What viewers built against it decides the outcome. A red bar counts down to the attack.
-- Viewers control what gets built (`autopilot/viewers.py`): the A/B vote, and the most liked idea in the comments, which always gets built.
+- Viewers control what gets built (`autopilot/viewers.py`): every episode ends on an open question, and the most
+  liked idea in the comments always gets built, whatever it is.
 - Subscribers become villagers with their name overhead. YouTube only names people whose subscriptions are public, so anyone
   else can comment "add me". Until then they are villagers without a name.
 - Names and comments are screened first. Whatever isn't cleared never reaches the script or the screen.

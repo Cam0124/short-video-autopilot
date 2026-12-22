@@ -2,10 +2,10 @@ name: Produce videos
 
 on:
   schedule:
-    # 18:00 and 01:00 UTC = 11 AM and 6 PM Denver; each run makes one video per niche.
-    # Free posting goes out as soon as the video is ready, so these are the posting times.
-    - cron: "0 18 * * *"
-    - cron: "0 1 * * *"
+    # Made about 2.5 hours before each posting time (11 AM and 6 PM Denver, in the niche file), so the previous episode has
+    # been public for hours and its most liked comment can go in, with time left to review.
+    - cron: "20 15 * * *"
+    - cron: "20 22 * * *"
   workflow_dispatch:
     inputs:
       niche:

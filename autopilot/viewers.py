@@ -39,7 +39,8 @@ Not safe: swearing, slurs, sexual or drug references (also misspelled, in anothe
 real violence or self-harm, politics or religion used to provoke, private information such as full addresses, phone numbers or schools,
 advertising or links, and anything naming or posing as a real public figure, brand or organization.
 Ordinary names, nicknames and gamer tags are safe. Cartoon mischief (volcanoes, pirates, giant ducks) is safe. When unsure, answer not safe.
-An idea can be short: "volcano" or "Pip needs a hat" are ideas. A bare vote ("A", "team B"), praise, a question or an emoji is not."""
+An idea can be short: "volcano" or "Pip needs a hat" are ideas. So is a question that suggests
+something ("what if Pip had a dragon?"). A bare vote ("A", "team B"), praise, any other question or an emoji is not."""
 
 
 def _allowed(text: str) -> bool:

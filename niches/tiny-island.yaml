@@ -11,9 +11,10 @@ series:
   counter_start: "DAY 1 | 100 COINS"
   bible: |
     Premise: You wake up on a tiny floating island in the sky with 100 coins, one palm tree and a small wooden crate.
-    Every part, the comments vote A or B and the island grows or suffers from the choice.
+    The show brings the trouble: a running plot where something is coming for the island. Viewers decide how to defend it.
+    Every part, the comments vote A or B, the top comment gets built, and the island grows or suffers from those choices.
     Hero: "you", the island's ruler, never shown. Recurring sidekick: Pip, a round orange chick with a tiny blue scarf.
-    Villagers: little round people who live on the island. Every new follower becomes a villager.
+    Villagers: little round people who live on the island. Every subscriber is a villager with their name over their head.
     Counter: day number and coins. Coins go up and down with every choice; spend them on buildings, lose them to storms, pirates, sky whales and bad deals.
     Long-term goal: grow the island into a floating kingdom. Rivals: a gloomy neighbour island ruled by crows.
     Every part ends with a twist, then a real dilemma between two tempting options.
@@ -21,8 +22,8 @@ topic_feeds: []
 topic_keywords: []
 voice_id: CHANGE_ME
 gemini_voice: Puck         # Cameron picked this one (voice 4 of the Dec 22 samples); free Gemini key. Delete the line to go back to Kokoro
-kokoro_voice: am_michael   # the backup when Gemini is down
-kokoro_speed: 1.1
+kokoro_voice: am_fenrir    # the backup when Gemini is down: closest free match to Puck (Cameron, Dec 22)
+kokoro_speed: 1.0
 upload_post_profile: tiny-island
 platforms: [youtube]   # Instagram later (Meta signup blocked)
 caption_color: "#FFE14D"

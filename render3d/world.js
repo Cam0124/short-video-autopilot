@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as P from './props.js';
 import { U, SKIES, WATER_TINT, soften, skyMaterial, cloudMaterial, waterMaterial, glowSprite } from './look.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const W = 1080, H = 1920;
@@ -58,13 +59,14 @@ export class World {
     this.buildIsland();
     this.buildDecor();
     this.buildBuildings(w.buildings || []);
-    this.buildPeople(w.people || 0);
+    this.buildPeople(w.people || 0, w.named || []);
     this.buildCharacters();
     this.buildRival();
     this.buildAir();
     // merge what never moves inside each model: far fewer draw calls, same picture
     for (const g of [...this.decor, ...Object.values(this.byId)]) P.compact(g);
     this.buildEvents(spec.events || []);
+    this.buildLabels(fixed);
     this.renderer.shadowMap.autoUpdate = false;
   }
 
@@ -72,6 +74,7 @@ export class World {
   buildSky() {
     this.skyMat = skyMaterial();
     this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), this.skyMat);
+    this.skyMesh.renderOrder = 100;   // drawn after everything solid, so hidden sky costs nothing
     this.scene.add(this.skyMesh);
     this.scene.fog = new THREE.Fog(this.sky.horizon, 70, 330);
 
@@ -98,9 +101,9 @@ export class World {
       const a = i * 0.9 + this.rng(), d = this.R * 1.55 + this.rng() * 5;
       add(Math.cos(a) * d, -this.R * 0.55 - this.rng() * 5, Math.sin(a) * d, 1.4 + this.rng() * 1.2, 0.72);
     }
-    this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), this.cloudMat, blobs.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-    blobs.forEach(([x, y, z, r, f], i) => this.clouds.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(r, r * f, r))));
+    this.clouds = new THREE.InstancedMesh(mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('uv')), this.cloudMat, blobs.length);
+    this.blobs = blobs.map(([x, y, z, r, f]) => ({ at: new THREE.Vector3(x, y, z), r, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(r, r * f, r)) }));
+    this.clouds.renderOrder = 90;
     this.clouds.frustumCulled = false;
     this.scene.add(this.clouds);
   }
@@ -350,8 +353,10 @@ export class World {
     }
   }
 
-  buildPeople(count) {
-    count = Math.min(count, 420);
+  // named: [{name, new}], one villager each; the new ones arrive with the join event
+  buildPeople(count, named) {
+    count = Math.max(Math.min(count, 420), named.length);
+    const joining = (this.spec.events || []).find((e) => e.type === 'join'), row = named.filter((n) => n.new).slice(0, 8).length;
     this.peopleCount = count;
     if (!count) return;
     // little round people: tinted shirt, skin, hair, plus shared eyes and shoes
@@ -378,14 +383,76 @@ export class World {
       const loop = 0.25 + this.rng() * 0.55;
       let x = 0, z = 0;
       for (let k = 0; k < 60; k++) {
-        const a = this.rng() * Math.PI * 2, d = 0.9 + Math.pow(this.rng(), 1.4) * (this.R - 1.9);
+        const a = this.rng() * Math.PI * 2, d = 0.9 + Math.pow(this.rng(), 1.4) * (this.R - 1.9) * (named[i] && named.length < 30 ? 0.55 : 1);
         x = Math.cos(a) * d; z = Math.sin(a) * d;
         if (this.occupied.slice(1).every(([ox, oz, or]) => Math.hypot(x - ox, z - oz) > or + loop + 0.1) && Math.hypot(x - 1.2, z - 2.6) > 1.5) break;
       }
-      this.people.push({ x, z, loop, phase: this.rng() * 6.28, dir: this.rng() < 0.5 ? -1 : 1, speed: 0.45 + this.rng() * 0.35, jump: this.rng(), size: 0.92 + this.rng() * 0.28 });
-      this.crowd[0].setColorAt(i, c.set(shirts[i % shirts.length])); this.crowd[1].setColorAt(i, c.set(skins[Math.floor(this.rng() * skins.length)]));
-      this.crowd[2].setColorAt(i, c.set(hairs[Math.floor(this.rng() * hairs.length)]));
+      const who = named[i] || {}, joinAt = who.new && joining ? joining.t + Math.min(i, 8) * 0.22 : undefined;
+      let r1 = loop;
+      if (joinAt !== undefined && i < 8) {
+        // new villagers line up in the square, facing the welcome shot
+        const back = i >= 4 ? 1 : 0, inRow = back ? row - 4 : Math.min(row, 4), side = ((i % 4) - (inRow - 1) / 2) * 0.72 + back * 0.36, out = 3.0 - back * 1.0;
+        x = Math.cos(this.stage) * out - Math.sin(this.stage) * side; z = Math.sin(this.stage) * out + Math.cos(this.stage) * side; r1 = 0.04;
+      }
+      const hue = who.name ? [...who.name].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7) : i;   // the same person always looks the same
+      this.people.push({ x, z, loop: r1, name: who.name, joinAt, lift: joinAt !== undefined && i % 2 ? 0.26 : 0, phase: this.rng() * 6.28, dir: this.rng() < 0.5 ? -1 : 1, speed: 0.45 + this.rng() * 0.35, jump: this.rng(), size: 0.92 + this.rng() * 0.28 });
+      this.crowd[0].setColorAt(i, c.set(shirts[hue % shirts.length])); this.crowd[1].setColorAt(i, c.set(skins[who.name ? (hue >> 4) % skins.length : Math.floor(this.rng() * skins.length)]));
+      this.crowd[2].setColorAt(i, c.set(hairs[who.name ? (hue >> 8) % hairs.length : Math.floor(this.rng() * hairs.length)]));
     }
+  }
+
+  // name tags over villagers, and over buildings that were a viewer's idea
+  buildLabels(buildings) {
+    this.tags = [];
+    this.people.forEach((pp) => { if (pp.name) this.tags.push({ sprite: this.makeTag(pp.name, pp.joinAt !== undefined), person: pp }); });
+    for (const b of buildings) if (b.by && this.byId[b.id]) this.tags.push({ sprite: this.makeTag(`${b.by}'s idea`, true), building: b.id });
+  }
+
+  makeTag(text, bright) {
+    const c = document.createElement('canvas'), x = c.getContext('2d'), font = '56px "Lilita One", "Inter", "Noto Sans", sans-serif';
+    x.font = font; c.width = Math.ceil(x.measureText(text).width) + 60; c.height = 96;
+    x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = bright ? '#ffd83d' : '#ffffff'; x.beginPath(); x.roundRect(4, 4, c.width - 8, 74, 37); x.fill();
+    x.beginPath(); x.moveTo(c.width / 2 - 13, 76); x.lineTo(c.width / 2 + 13, 76); x.lineTo(c.width / 2, 94); x.fill();
+    x.fillStyle = '#2a1f45'; x.fillText(text, c.width / 2, 43);
+    const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, fog: false, toneMapped: false, depthWrite: false, depthTest: false }));
+    s.center.set(0.5, 0); s.userData.aspect = c.width / c.height; s.visible = false; s.renderOrder = 5; this.scene.add(s); return s;
+  }
+
+  // Tags keep a readable size on screen. Which ones show is decided at each cut (new villagers first, then the nearest), so they don't flicker.
+  placeTags(t, shot, cut) {
+    const cam = this.camera, v = new THREE.Vector3(), box = new THREE.Box3(), perPixel = 2 * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) / H;
+    cam.updateMatrixWorld();
+    const close = !['flyin', 'establish', 'topdown', 'under', 'sky', 'rival'].includes(shot.camera), px = close ? 66 : 46;
+    const put = (g) => {
+      if (g.person) { if (!g.person.at || (g.person.joinAt !== undefined && t < g.person.joinAt + 0.15)) return false; v.copy(g.person.at); }
+      else { const o = this.byId[g.building]; if (!o.visible) return false; box.setFromObject(o); box.getCenter(v); v.y = box.max.y + 0.15; }
+      this.island.localToWorld(v);
+      const h = px * perPixel * Math.max(1, -v.clone().applyMatrix4(cam.matrixWorldInverse).z);
+      g.sprite.position.copy(v); g.sprite.scale.set(h * g.sprite.userData.aspect, h, 1);
+      const s = v.clone().project(cam), top = 1 - 2 * 440 / H;
+      if (g.building && s.y > top) { s.y = top; g.sprite.position.copy(s.clone().unproject(cam)); }   // taller than the frame: hang the tag below the stats
+      g.sx = (s.x + 1) * W / 2; g.sy = (1 - s.y) * H / 2; g.depth = s.z; return s.z < 1;
+    };
+    const late = this.tags.some((g) => g.person && g.person.joinAt !== undefined && !g.shown && t >= g.person.joinAt + 0.15);
+    if (cut || late) {
+      const kept = [], rank = (g) => (g.person ? (g.person.joinAt !== undefined ? 0 : 2) : 1);
+      // villagers standing behind the subject get no tag, or it would float in front of it
+      const subject = shot.camera === 'pip' ? this.pip : close && this.byId[shot.target], cover = [1e9, -1e9];
+      if (subject) {
+        box.setFromObject(subject);
+        for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam); cover[0] = Math.min(cover[0], (c.x + 1) * W / 2); cover[1] = Math.max(cover[1], (c.x + 1) * W / 2); }
+      }
+      const edge = (g) => px * g.sprite.userData.aspect / 2, clear = (g) => g.building || g.sx + edge(g) < cover[0] || g.sx - edge(g) > cover[1];
+      const ok = this.tags.filter((g) => { g.shown = false; return put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
+      ok.sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
+      for (const g of ok) {
+        const half = px * g.sprite.userData.aspect / 2;
+        if (kept.length < 14 && kept.every((k) => Math.abs(k.sx - g.sx) > half + k.half + 8 || Math.abs(k.sy - g.sy) > px + 6)) { g.half = half; g.shown = true; kept.push(g); }
+      }
+    }
+    for (const g of this.tags) g.sprite.visible = g.shown && put(g);
   }
 
   buildCharacters() {
@@ -445,6 +512,16 @@ export class World {
     this.trader = P.build('blimp', this.rng); this.trader.visible = false; this.trader.scale.setScalar(1.05); this.scene.add(this.trader);
   }
 
+  // only the clouds in view, nearest first, so the ones behind are skipped early
+  sortClouds() {
+    const cam = this.camera; cam.updateMatrixWorld(); this.clouds.updateMatrixWorld();
+    const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), ball = new THREE.Sphere();
+    const seen = [];
+    for (const b of this.blobs) { ball.center.copy(b.at).applyMatrix4(this.clouds.matrixWorld); ball.radius = b.r; if (f.intersectsSphere(ball)) { b.d = ball.center.distanceTo(cam.position) - b.r; seen.push(b); } }
+    seen.sort((a, b) => a.d - b.d).forEach((b, i) => this.clouds.setMatrixAt(i, b.m));
+    this.clouds.count = seen.length; this.clouds.instanceMatrix.needsUpdate = true;
+  }
+
   // ---------------- events ----------------
   // wraps each part of a model so it can drop in on its own, lowest parts first
   splitParts(obj) {
@@ -489,6 +566,24 @@ export class World {
           b.material = b.material.clone(); b.material.emissive = new THREE.Color(['#ff4d6d', '#ffe14d', '#4dd2ff', '#4dff88'][k]); b.material.emissiveIntensity = 2;
           this.scene.add(b); e.bursts.push(b);
         }
+      }
+      if (e.type === 'attack') {
+        // each dive ends in a burst beside a building, on the side the camera sees
+        const spots = Object.values(this.byId).filter((o) => o.visible).map((o) => o.position).slice(-3);
+        while (spots.length < 3) spots.push(new THREE.Vector3(Math.cos(this.stage + spots.length - 1) * this.R * 0.55, 0, Math.sin(this.stage + spots.length - 1) * this.R * 0.55));
+        e.hits = spots.map((p, k) => {
+          const at = p.clone().setY(0).add(new THREE.Vector3(Math.cos(this.stage) * 1.2, 0, Math.sin(this.stage) * 1.2));
+          const burst = this.makeBurst('#ff8a3d', 26, 0.13, false, true); burst.position.copy(at).setY(0.4); this.island.add(burst);
+          return { at, burst, dust: this.makePuffs(at, 0.5, 18, '#ffd9b0'), t: 0.9 + k * 0.8 };
+        });
+      }
+      if (e.type === 'shield') {
+        e.dome = new THREE.Mesh(new THREE.SphereGeometry(this.R * 1.12, 48, 20, 0, 6.2832, 0, Math.PI / 2), new THREE.ShaderMaterial({
+          transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, time: { value: 0 } },
+          vertexShader: 'varying vec3 n; varying vec3 v; varying float h; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); v = normalize(-p.xyz); h = normalize(position).y; gl_Position = projectionMatrix * p; }',
+          fragmentShader: 'uniform float k; uniform float time; varying vec3 n; varying vec3 v; varying float h; void main(){ float rim = pow(1.0 - abs(dot(normalize(n), normalize(v))), 2.2); float wave = smoothstep(0.06, 0.0, abs(h - fract(time * 0.7))); gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.16), vec3(1.0, 0.95, 0.7), wave), clamp(0.13 + rim * 0.75 + wave * 0.4, 0.0, 0.85) * k); }',
+        }));
+        e.dome.visible = false; e.dome.frustumCulled = false; this.island.add(e.dome);
       }
       if (e.type === 'crumble') {
         e.chunks = [];
@@ -610,6 +705,7 @@ export class World {
     for (const e of this.events) if (e.type === 'cheer' || e.type === 'build' || e.type === 'coins' || e.type === 'fireworks') {
       const d = t - e.t; if (d > 0 && d < 2.2) cheer = Math.max(cheer, 1 - d / 2.2);
     }
+    for (const e of this.events) if (e.type === 'join' && t > e.t && t < e.t + 3) cheer = Math.max(cheer, 0.55);
     if (this.crowd) {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
       this.people.forEach((pp, i) => {
@@ -623,6 +719,10 @@ export class World {
         const squash = 1 + (cheer > 0.05 ? (hop > 0.04 ? 0.08 : -0.1) * cheer : 0);
         q.setFromEuler(e3.set(0, face, Math.sin(step) * 0.11 * walk));
         p.set(x, Math.abs(Math.sin(step)) * 0.035 * walk + hop, z); sc.set(pp.size / Math.sqrt(squash), pp.size * squash, pp.size / Math.sqrt(squash));
+        if (pp.joinAt !== undefined) {   // new villagers drop in from the sky and pop to full size
+          const k = clamp((t - pp.joinAt) / 0.5, 0, 1); p.y += (1 - bounce(k)) * 3; sc.multiplyScalar(t < pp.joinAt ? 0.0001 : 0.4 + 0.6 * k);
+        }
+        if (pp.name) pp.at = (pp.at || new THREE.Vector3()).set(p.x, p.y + 0.82 * pp.size + pp.lift, p.z);
         m.compose(p, q, sc); for (const layer of this.crowd) layer.setMatrixAt(i, m);
       });
       for (const layer of this.crowd) layer.instanceMatrix.needsUpdate = true;
@@ -643,6 +743,7 @@ export class World {
     }
 
     // events
+    for (const cr of this.crows) cr.visible = false;
     for (const e of this.events) {
       const d = t - e.t;
       if (e.type === 'build') {
@@ -675,6 +776,20 @@ export class World {
           e.drops.forEach(([x, y, z], i) => { const h = (((y - t * 24) % 26) + 26) % 26 - 13; pos.setXYZ(i * 2, c.x + x, c.y + h, c.z + z); pos.setXYZ(i * 2 + 1, c.x + x + 0.09, c.y + h + 0.75, c.z + z); });
           pos.needsUpdate = true;
         }
+      } else if (e.type === 'attack') {
+        for (const h of e.hits) { this.updateBurst(h.burst, d - h.t, 0.9, 7); this.updatePuffs(h.dust, d - h.t, 1.0); }
+        if (d >= 0 && d < 3.6) this.crows.forEach((cr, k) => {
+          // dive from high up to a hit, then climb away
+          const h = e.hits[k % 3], u = (d - h.t + 0.9 - (k > 2 ? 0.25 : 0)) / 1.7; if (u < 0 || u >= 1) return;
+          cr.visible = true;
+          const a = this.stage + (k - 2) * 0.45, at = (q) => { const w = q * 2 - 1; return new THREE.Vector3(h.at.x + Math.cos(a) * -w * 9 + (k > 2 ? 0.8 : 0), 1.1 + w * w * 8, h.at.z + Math.sin(a) * -w * 9); };
+          cr.position.copy(at(u)); cr.lookAt(at(u + 0.03));
+          const f = Math.sin(d * 19 + k); cr.children.forEach((c) => { if (c.name === 'wingL') c.rotation.z = f * 0.6; if (c.name === 'wingR') c.rotation.z = -f * 0.6; });
+          cr.scale.setScalar(1.6);
+        });
+      } else if (e.type === 'shield') {
+        const k = clamp(d / 0.5, 0, 1) * clamp((4 - d) / 0.8, 0, 1); e.dome.visible = k > 0;
+        if (k > 0) { e.dome.material.uniforms.k.value = k; e.dome.material.uniforms.time.value = d; e.dome.scale.setScalar(0.6 + 0.4 * easeOut(clamp(d / 0.6, 0, 1))); }
       } else if (e.type === 'visitor') {
         // a trader blimp glides past the island
         const u = d / 6; this.trader.visible = u >= 0 && u < 1;
@@ -682,8 +797,8 @@ export class World {
       } else if (e.type === 'crow_flyby') {
         // the flock swoops around the island, close enough to see in any shot
         this.crows.forEach((cr, k) => {
-          const dd = d - k * 0.16; cr.visible = dd >= 0 && dd < 4.6;
-          if (!cr.visible) return;
+          const dd = d - k * 0.16; if (dd < 0 || dd >= 4.6) return;
+          cr.visible = true;
           const at = (q) => { const a = this.stage - 1.1 + q * 0.62 + k * 0.42, r = this.R * (0.62 + 0.22 * Math.sin(q * 0.9 + k * 1.3)) + 14 * Math.max(0, 0.5 - q) + 16 * Math.max(0, q - 4); return new THREE.Vector3(Math.cos(a) * r, 3.6 + (k % 3) * 0.7 + Math.sin(q * 1.7 + k) * 0.8 + Math.max(0, q - 4) * 6, Math.sin(a) * r); };
           cr.position.copy(at(dd)); cr.lookAt(at(dd + 0.08));
           const f = Math.sin(dd * 15 + k); cr.children.forEach((c) => { if (c.name === 'wingL') c.rotation.z = f * 0.75; if (c.name === 'wingR') c.rotation.z = -f * 0.75; });
@@ -740,6 +855,7 @@ export class World {
     // wide shots stay on the sunny side; each one starts from its own angle
     const seed = this.stage + Math.sin(s.start * 13.37) * 0.9, turn = Math.sin(s.start * 7.1) > 0 ? 1 : -1;
     const cam = this.camera;
+    let joinShot = false;
     let look = target.clone(), half = 9, lift = 0.09, focus = target.clone();
     const orbit = (a, d, h) => cam.position.set(Math.cos(a) * d, h, Math.sin(a) * d);
     const wide = () => { half = R * 1.35; focus = new THREE.Vector3(0, 0, 0); };
@@ -767,6 +883,10 @@ export class World {
         cam.position.set(stand.x + Math.sin(a) * d, lerp(1.15, 0.85, e), stand.z + Math.cos(a) * d); look = stand.clone().add(new THREE.Vector3(0, 0.2, 0)); cam.fov = 36; half = 6; focus = stand; lift = 0.1; break;
       }
       case 'crowd': {
+        const join = this.events.find((ev) => ev.type === 'join' && ev.t >= s.start - 0.1 && ev.t < s.end);
+        if (join) {   // face to face with the newest villagers
+          orbit(this.stage + turn * lerp(0.16, 0, e), lerp(8.9, 8.1, e), 1.7); look = new THREE.Vector3(Math.cos(this.stage) * 2.7, 0.7, Math.sin(this.stage) * 2.7); cam.fov = 44; joinShot = true; half = 7; focus = look.clone(); break;
+        }
         // low shot past a few villagers toward the village square
         orbit(seed + turn * e * 0.35, this.peopleCount > 30 ? R * 0.75 : lerp(5.3, 4.5, e), 1.05); look = new THREE.Vector3(0, 0.75, 0); cam.fov = 40; half = 8; focus = new THREE.Vector3(0, 0, 0); break;
       }
@@ -794,6 +914,7 @@ export class World {
     cam.position.x += Math.sin(t * 1.7) * 0.05; cam.position.y += Math.sin(t * 2.3) * 0.04;
     let shake = 0;
     for (const ev of this.events) { const d = t - ev.t - (ev.type === 'build' ? 1.2 : 0), len = ev.type === 'crumble' ? 1.6 : 0.4; if ((ev.type === 'build' || ev.type === 'crumble' || ev.type === 'remove') && d > 0 && d < len) shake = Math.max(shake, 1 - d / len); }
+    for (const ev of this.events) if (ev.type === 'attack') for (const h of ev.hits) { const d = t - ev.t - h.t; if (d > 0 && d < 0.4) shake = Math.max(shake, 1 - d / 0.4); }
     const amp = shake * 0.012 * cam.position.distanceTo(look);
     look.x += Math.sin(t * 61) * amp; look.y += Math.sin(t * 73 + 1) * amp;
     // shift the picture up so the subject sits between the stats and the captions
@@ -801,6 +922,7 @@ export class World {
     cam.lookAt(look);
     // shadows refresh on every second frame and at each cut
     if (Math.round(t * (this.spec.fps || 30)) % 2 === 0 || s !== this.lastShot || Math.abs(t - (this.lastT ?? -9)) > 0.05) { this.aimSun(focus, half); this.renderer.shadowMap.needsUpdate = true; }
+    const cut = s !== this.lastShot;
     this.lastShot = s; this.lastT = t;
     this.clearView(cam.position, look);
     // a building at the lens or in front of the subject would fill the frame
@@ -813,7 +935,9 @@ export class World {
     // nothing small right in front of the lens either
     for (const l of this.lamps) l.visible = Math.hypot(l.position.x - cam.position.x, l.position.z - cam.position.z) > 3;
     for (const ev of this.events) if (ev.stars && ev.stars.visible && ev.building.id !== s.target && half < R) ev.stars.visible = false;
-    this.pip.visible = s.camera === 'pip' || cam.position.distanceTo(this.pip.position) > 3.6;
+    this.pip.visible = s.camera === 'pip' || !joinShot && cam.position.distanceTo(this.pip.position) > 3.6;
+    this.sortClouds();
+    this.placeTags(t, s, cut);
   }
 
   // hide trees that would block the shot (between the camera and what it looks at, or right at the lens)

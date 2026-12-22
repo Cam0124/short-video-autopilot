@@ -71,7 +71,39 @@ def youtube_comments(niche: Niche, video_id: str) -> list[dict]:
         top = item["snippet"]["topLevelComment"]
         out.append({"platform": "youtube", "post_id": video_id, "id": top["id"],
                     "user": top["snippet"].get("authorDisplayName", "").lstrip("@"),
+                    "user_id": top["snippet"].get("authorChannelId", {}).get("value", ""),
+                    "own": top["snippet"].get("authorChannelId", {}).get("value") == item["snippet"].get("channelId"),
                     "text": top["snippet"].get("textDisplay", ""), "likes": top["snippet"].get("likeCount", 0)})
+    return out
+
+
+def subscribers(niche: Niche) -> list[dict] | None:
+    """The channel's subscribers as {id, title, handle}, newest first. None if they can't be read.
+
+    YouTube only names people whose subscriptions are public, and only the latest 1,000."""
+    token = _yt_token(niche)
+    if not token:
+        return None
+    api, headers = "https://www.googleapis.com/youtube/v3", {"Authorization": f"Bearer {token}"}
+    out, page = [], None
+    while True:
+        r = requests.get(f"{api}/subscriptions", headers=headers, timeout=30,
+                         params={"part": "subscriberSnippet", "myRecentSubscribers": "true", "maxResults": 50, "pageToken": page})
+        if r.status_code >= 400:
+            print(f"[direct] subscriber names unavailable: {r.status_code} {r.text[:200]}")
+            return None
+        for item in r.json().get("items", []):
+            who = item.get("subscriberSnippet", {})
+            if who.get("channelId"):
+                out.append({"id": who["channelId"], "title": who.get("title", ""), "handle": ""})
+        page = r.json().get("nextPageToken")
+        if not page or len(out) >= 1000:
+            break
+    for k in range(0, len(out), 50):  # handles are what viewers see next to comments
+        batch = {p["id"]: p for p in out[k:k + 50]}
+        r = requests.get(f"{api}/channels", headers=headers, timeout=30, params={"part": "snippet", "id": ",".join(batch), "maxResults": 50})
+        for item in r.json().get("items", []) if r.ok else []:
+            batch[item["id"]]["handle"] = item["snippet"].get("customUrl", "").lstrip("@")
     return out
 
 

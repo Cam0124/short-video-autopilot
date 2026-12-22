@@ -26,7 +26,8 @@
       "created": "2026-12-22T00:33:09+00:00",
       "post_ids": {
         "youtube": "DtOWggB-2tQ"
-      }
+      },
+      "replied": []
     },
     {
       "id": "20261222-144524",
@@ -36,7 +37,10 @@
       "created": "2026-12-22T15:34:41+00:00",
       "post_ids": {
         "youtube": "Anp9uhFfE5I"
-      }
+      },
+      "replied": [
+        "UgxF6AIKv6xN3BhqlTd4AaABAg"
+      ]
     },
     {
       "id": "20261222-221223",

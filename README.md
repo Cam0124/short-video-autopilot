@@ -8,6 +8,8 @@ Formats: `series` (comments decide what happens next, see `niches/tiny-island.ya
 that is saved in `state/` and grows every episode. The script is ~25 short beats, each one a camera shot plus what happens
 (build, coins, storm, crows...). On top: a game HUD (day, coins, villagers, buildings, kingdom bar), one-word pop captions,
 pop badges, the top comment card and the A/B choice. Every follower becomes a villager.
+Besides the 21 ready-made buildings, each episode can add custom builds (an asparagus house, a toilet castle): the LLM designs them
+from simple 3D shapes (`autopilot/designer.py`) and they stay on the island.
 
 ```
 topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (Gemini Omni clip, Pexels stock, animated cards)
@@ -23,6 +25,19 @@ topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (G
   - `/skip` drops it
 - After `review_until`, videos schedule themselves. GitHub emails you every issue, so you can watch from your phone.
 - `state/<niche>.json` remembers every topic so nothing repeats.
+
+## Is it working?
+
+`.github/workflows/stats.yml` records views, likes, comments and subscribers every day in `state/stats/<niche>.json`
+and prints a verdict in the run summary. Videos count once they are 3 days old:
+
+- **too early**: fewer than 10 videos have counted
+- **keep**: median of 1,000+ views, or one video at 10,000+
+- **change**: 20+ videos, median under 300, none reached 2,000, and views aren't rising
+- **improve**: anything in between; fix hooks and pacing before switching niche
+
+`.github/workflows/research.yml` runs every Monday and saves the most-viewed recent Shorts from similar channels
+in `state/research/<niche>.json`, using the `research_queries` in the niche yaml.
 
 ## One-time setup
 

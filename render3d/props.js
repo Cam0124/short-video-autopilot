@@ -284,7 +284,61 @@ export const CATALOG = {
   palm: [palm, 0.6], pine: [pine, 0.6], bush: [bush, 0.4], rock: [rock, 0.5], flowers: [flowers, 0.7],
 };
 
-export function build(type, rng) {
+// ---------- custom builds ----------
+// A blueprint is {size, parts: [{shape, color, x, y, z, w, h, d, rx, ry, rz, finish, motion}]}, see autopilot/designer.py.
+// [footprint radius, tallest height] per size class
+const CUSTOM_SIZES = { small: [0.9, 2.2], medium: [1.3, 3.4], large: [1.9, 5.2] };
+
+export function radiusOf(b) {
+  if (b.blueprint) return (CUSTOM_SIZES[b.blueprint.size] || CUSTOM_SIZES.medium)[0];
+  return (CATALOG[b.type] || [null, 0.6])[1];
+}
+
+// unit-sized geometry (1 x 1 x 1, centred), stretched to w, h, d
+const UNIT = {
+  box: () => new THREE.BoxGeometry(1, 1, 1),
+  sphere: () => new THREE.SphereGeometry(0.5, 14, 10),
+  cylinder: () => new THREE.CylinderGeometry(0.5, 0.5, 1, 14),
+  cone: () => new THREE.ConeGeometry(0.5, 1, 14),
+  pyramid: () => new THREE.ConeGeometry(Math.SQRT1_2, 1, 4).rotateY(Math.PI / 4),
+  capsule: () => new THREE.CapsuleGeometry(0.25, 0.5, 5, 12).scale(2, 1, 2),
+  dome: () => new THREE.SphereGeometry(0.5, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, -0.25, 0).scale(1, 2, 1),
+  torus: () => new THREE.TorusGeometry(0.36, 0.14, 8, 20).scale(1, 1, 1 / 0.28),
+  ring: () => new THREE.TorusGeometry(0.36, 0.14, 8, 20).rotateX(Math.PI / 2).scale(1, 1 / 0.28, 1),
+};
+const FINISH = {
+  matte: () => ({}),
+  shiny: () => ({ metalness: 0.55, roughness: 0.3 }),
+  glow: (c) => ({ emissive: c, emissiveIntensity: 0.9 }),
+  glass: () => ({ transparent: true, opacity: 0.6, roughness: 0.15 }),
+};
+const MOTION = { spin: 'spinY', sway: 'swing', bob: 'bob' };
+const rad = (d) => ((d || 0) * Math.PI) / 180;
+
+export function custom(bp) {
+  const inner = new THREE.Group();
+  for (const p of bp.parts) {
+    const m = mesh((UNIT[p.shape] || UNIT.box)(), p.color, (FINISH[p.finish] || FINISH.matte)(p.color));
+    m.scale.set(p.w, p.h, p.d);
+    m.rotation.set(rad(p.rx), rad(p.ry), rad(p.rz));
+    const holder = new THREE.Group();
+    holder.position.set(p.x, p.y, p.z);
+    holder.userData.y = p.y;
+    if (MOTION[p.motion]) holder.name = MOTION[p.motion];
+    holder.add(m); inner.add(holder);
+  }
+  // stand it on the ground, centre it and scale it to its size class
+  const [radius, tall] = CUSTOM_SIZES[bp.size] || CUSTOM_SIZES.medium;
+  const box = new THREE.Box3().setFromObject(inner, true), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
+  const k = Math.min((radius * 2) / Math.max(size.x, size.z), tall / size.y);
+  inner.scale.setScalar(k);
+  inner.position.set(-mid.x * k, -box.min.y * k, -mid.z * k);
+  const g = new THREE.Group(); g.add(inner);
+  return g;
+}
+
+export function build(type, rng, blueprint) {
+  if (blueprint) return custom(blueprint);
   const entry = CATALOG[type] || CATALOG.crate;
   return entry[0](rng);
 }

@@ -1,0 +1,38 @@
+name: Research similar channels
+
+on:
+  schedule:
+    - cron: "40 13 * * 1"   # Mondays 6:40 AM Denver, before the weekly report
+  workflow_dispatch:
+  push:
+    paths: [autopilot/rivals.py, .github/workflows/research.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: research-${{ github.ref }}
+
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - name: Find top Shorts
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+        run: |
+          set -o pipefail
+          for f in niches/*.yaml; do
+            python -m autopilot rivals --niche "$(basename "$f" .yaml)" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+      - name: Save history
+        run: |
+          git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
+          git add state/research && git commit -m "state: weekly research" || exit 0
+          for i in 1 2 3; do git pull --rebase -q origin "$GITHUB_REF_NAME" && git push -q && exit 0; sleep 5; done
+          exit 1

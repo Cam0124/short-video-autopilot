@@ -10,7 +10,8 @@ that is saved in `state/` and grows every episode. The script is ~25 short beats
 pop badges, the top comment card and the A/B choice.
 
 Who controls what:
-- The show runs the plot (`autopilot/plot.py`): a threat builds for three episodes, attacks in the fourth and is settled in the fifth.
+- The show runs the plot (`autopilot/plot.py`): a threat builds for six episodes (about three days), attacks in the seventh and is settled in
+  the eighth. The first one is the crow invasion.
   What viewers built against it decides the outcome. A red bar counts down to the attack.
 - Viewers control what gets built (`autopilot/viewers.py`): the A/B vote, and the most liked idea in the comments, which always gets built.
 - Subscribers become villagers with their name overhead. YouTube only names people whose subscriptions are public, so anyone

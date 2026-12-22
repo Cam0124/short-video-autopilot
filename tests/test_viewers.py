@@ -64,12 +64,16 @@ class Plot(unittest.TestCase):
     def test_plot_counts_down_attacks_and_starts_over(self):
         ser, seen = {}, []
         with mock.patch.object(plot.llm, "structured", return_value=plot.Plot(**{k: v for k, v in ARC.items() if k != "defences"})) as made:
-            for _ in range(6):
+            for _ in range(9):
                 ser["plot"] = plot.current(ser, "x", "", "", "")
-                plot.brief(ser["plot"])
+                ser.setdefault("past_plots", []).append("Crow invasion")
+                self.assertNotIn("{", plot.brief(ser["plot"]))
                 seen.append((plot.countdown(ser["plot"]) or ("over",))[0])
-        self.assertEqual(seen, ["Crow invasion in 3 days", "Crow invasion in 2 days", "Crow invasion in 1 day", "Crow invasion is here!", "over",
-                                "Crow invasion in 3 days"])
+        self.assertEqual(seen, [f"Crow invasion in {n} days" for n in (6, 5, 4, 3, 2)] + ["Crow invasion in 1 day", "Crow invasion is here!", "over",
+                                "Crow invasion in 6 days"])
+        first, second = (c.args[1] for c in made.call_args_list)
+        self.assertIn(plot.FIRST_THREAT, first)
+        self.assertNotIn(plot.FIRST_THREAT, second)
         self.assertEqual(made.call_count, 2)
 
 

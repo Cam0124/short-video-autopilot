@@ -1,0 +1,27 @@
+name: Retry failed video run
+
+# Most failures so far were Gemini being busy or timing out. Re-run a failed
+# "Produce videos" run ONCE, a few minutes later. A second failure is left for
+# the scheduled Claude check (or you) to fix, so a real bug can't burn minutes.
+on:
+  workflow_run:
+    workflows: ["Produce videos"]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Wait, then re-run the failed jobs once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        run: |
+          sleep 240
+          gh api -X POST "repos/${{ github.repository }}/actions/runs/$RUN_ID/rerun-failed-jobs"
+          echo "Re-running run $RUN_ID"

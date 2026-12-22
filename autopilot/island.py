@@ -24,7 +24,7 @@ from .config import ROOT, Niche
 from .voice import Word, duration
 
 RENDER3D = ROOT / "render3d"
-FPS = 30
+FPS = 24  # the software renderer draws every frame, so this sets the GitHub minutes used
 
 # footprint radius of each buildable prop, mirrors CATALOG in render3d/props.js
 FOOTPRINT = {
@@ -35,7 +35,7 @@ FOOTPRINT = {
 Buildable = Literal["none", "house", "farm", "windmill", "tower", "market", "well", "lighthouse", "statue", "castle",
                     "rocket", "tent", "campfire", "crate", "fountain", "dock", "blimp", "sign", "wall", "mine", "treehouse", "custom"]
 Shot = Literal["flyin", "establish", "topdown", "closeup", "push", "pip", "crowd", "under", "rival", "pan", "sky"]
-Event = Literal["none", "build", "remove", "coins", "fireworks", "crumble", "storm", "crow_flyby", "cheer"]
+Event = Literal["none", "build", "remove", "coins", "fireworks", "crumble", "storm", "crow_flyby", "visitor", "cheer"]
 KINGDOM_GOAL = 25  # buildings for a full progress bar
 
 
@@ -108,7 +108,9 @@ Rules:
   (Day 1 too: e.g. build a campfire and a tent with the starting coins) and at least 2 coin changes.
   Use "establish" at most 4 times. Prefer closeup/push/pan on the building that is being talked about.
 - Make the choice happen on screen with events: build what was chosen (closeup/push on it), coins flying when money comes in,
-  crumble or storm when things go wrong, crow_flyby when the rivals show up, fireworks for a big win.
+  crumble or storm when things go wrong, crow_flyby when the rivals show up, fireworks for a big win,
+  visitor when a trader or stranger arrives (a blimp floats past). Only describe things the viewer can really see: the buildings,
+  Pip, villagers, crows, coins, rain, the waterfall, the clouds, the crow island.
 - Coins: change them with coins_change and keep them honest (never below 0). Buildings cost about 20 to 80 coins.
 - Mention once per episode: "every new follower becomes a villager on the island".
 - End on a twist, then a real dilemma: second-to-last beat sets it up, last beat says "Comment A to <option A>, B to <option B>, or your own idea."
@@ -132,7 +134,31 @@ def _world(niche: Niche) -> dict:
         start = niche.series.get("start", {})
         w = {"size": start.get("size", 0.35), "coins": start.get("coins", 100), "day": 0,
              "villagers": start.get("villagers", 6), "buildings": [], "next_id": 1}
+    if "water" not in w:
+        w["water"] = _water_angle(w["buildings"])
     return w
+
+
+WATER_FROM, POND_AT = 3.9, 4.5  # the pond and stream start here and run to the edge, see buildWater in render3d/world.js
+
+
+def _in_water(angle: float | None, x: float, z: float, r: float) -> bool:
+    """Would something of radius r at x, z touch the pond (radius 1.5) or the stream (half width 0.7)?"""
+    if angle is None:
+        return False
+    c, s = math.cos(angle), math.sin(angle)
+    along, side = x * c + z * s, abs(z * c - x * s)
+    return math.hypot(along - POND_AT, side) < 1.6 + r or (along > WATER_FROM and side < 0.8 + r)
+
+
+def _water_angle(buildings: list[dict]) -> float | None:
+    """Direction of the waterfall: the free side farthest from existing buildings, or None if the island is full."""
+    free = [a for a in (math.tau * k / 48 for k in range(48)) if not any(_in_water(a, b["x"], b["z"], _footprint(b)) for b in buildings)]
+    if not free:
+        return None
+    gap = lambda a: min((abs(math.remainder(a - math.atan2(b["z"], b["x"]), math.tau)) for b in buildings), default=0)
+    # with no buildings yet, put it across from the sunny side the camera likes
+    return round(max(free, key=gap) if buildings else 3.1, 3)
 
 
 def _footprint(b: dict) -> float:
@@ -150,7 +176,7 @@ def _spot(w: dict, r: float, bid: str) -> tuple[float, float]:
         for _ in range(400):
             a, d = rnd.random() * math.tau, 2.8 + rnd.random() * max(0.1, R - r - 3.4)
             x, z = math.cos(a) * d, math.sin(a) * d
-            if all(math.hypot(x - ox, z - oz) > orr + r + 0.6 for ox, oz, orr in taken):
+            if not _in_water(w.get("water"), x, z, r) and all(math.hypot(x - ox, z - oz) > orr + r + 0.6 for ox, oz, orr in taken):
                 return round(x, 2), round(z, 2)
         w["size"] = round(w["size"] + 0.12, 2)  # no room: the island grows
     return 0.0, 0.0
@@ -280,7 +306,7 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
             events.append({"t": t, "type": "coins"})
         elif b.event == "storm":
             events.append({"t": t, "type": "storm", "dur": max(3.0, z - a + 2)})
-        elif b.event in ("fireworks", "crumble", "crow_flyby", "cheer"):
+        elif b.event in ("fireworks", "crumble", "crow_flyby", "visitor", "cheer"):
             events.append({"t": t, "type": b.event})
         if (shot in ("closeup", "push", "pan") and not target):
             shot = "establish"
@@ -297,7 +323,7 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
     return {
         "seed": seed, "duration": total, "scale": float(os.environ.get("RENDER_SCALE", "0.75")),
         "world": {"size": world["size"], "people": min(400, world["villagers"] + followers),
-                  "time_of_day": ep.time_of_day, "buildings": world["buildings"]},
+                  "time_of_day": ep.time_of_day, "water": world.get("water"), "buildings": world["buildings"]},
         "shots": shots, "events": events,
     }
 
@@ -339,7 +365,7 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
         if text:
             pops.append((a + 0.15, text))
     choice_start = max(0.0, total - 5.5)
-    ass_lines = hud.word_events(words) + hud.pop_events(pops) + hud.choice_events(ep.choice_a, ep.choice_b, choice_start, total, niche.accent_color)
+    ass_lines = hud.word_events(words) + hud.pop_events(pops)
     ass = workdir / "hud.ass"
     ass.write_text("\n".join([
         "[Script Info]", "ScriptType: v4.00+", "PlayResX: 1080", "PlayResY: 1920", "WrapStyle: 2", "",
@@ -366,6 +392,13 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
         inputs += ["-i", str(png)]
         graph.append(f"{cur}[{idx}:v]overlay=0:0:enable='between(t,{a:.2f},{a + 3.2:.2f})'[cc]")
         cur, idx = "[cc]", idx + 1
+    for letter, text, color, y, delay in (("A", ep.choice_a, "#FF7A2F", 900, 0.0), ("B", ep.choice_b, "#2F86FF", 1090, 0.35)):
+        png = workdir / f"choice_{letter}.png"
+        hud.choice_card(letter, text, color, y, png)
+        inputs += ["-loop", "1", "-t", f"{total:.2f}", "-i", str(png)]
+        t0 = choice_start + delay  # slides in from the side
+        graph.append(f"{cur}[{idx}:v]overlay=x='-1080*pow(1-min(1,max(0,(t-{t0:.2f})/0.3)),3)':y=0:enable='gte(t,{t0:.2f})'[ch{letter}]")
+        cur, idx = f"[ch{letter}]", idx + 1
     graph.append(f"{cur}ass={ass.name}:fontsdir={ROOT / 'assets' / 'fonts'}[vid]")
     if music:
         graph.append(f"[1:a]apad=whole_dur={total:.3f}[v];[2:a]volume=0.10[m];[v][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")

@@ -5,4 +5,5 @@ PyYAML>=6.0
 pillow>=10.0
 kokoro-onnx>=0.4
 soundfile>=0.12
+sherpa-onnx>=1.12
 numpy>=1.26

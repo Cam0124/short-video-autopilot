@@ -41,6 +41,8 @@ class Niche:
     visual_style: str = ""  # style bible added to every image prompt (series, find_it)
     series: dict = field(default_factory=dict)  # premise, hero, counter for the series format
     ai_clip_seconds: int = 8
+    research_queries: list[str] = field(default_factory=list)  # YouTube searches that find similar channels
+    rival_channels: list[str] = field(default_factory=list)  # YouTube handles to watch every week
 
 
 def load_niche(slug: str) -> Niche:

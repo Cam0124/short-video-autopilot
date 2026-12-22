@@ -48,7 +48,7 @@ export class World {
     this.buildIsland();
     // buildings with fixed spots (kept between episodes) are reserved before decor is scattered
     const fixed = [...(w.buildings || []), ...(spec.events || []).filter((e) => e.type === 'build' && e.building).map((e) => e.building)];
-    for (const b of fixed) if (b.x !== undefined) this.occupied.push([b.x, b.z, (P.CATALOG[b.type] || [null, 0.6])[1]]);
+    for (const b of fixed) if (b.x !== undefined) this.occupied.push([b.x, b.z, P.radiusOf(b)]);
     this.buildDecor();
     this.buildBuildings(w.buildings || []);
     this.buildPeople(w.people || 0);
@@ -146,8 +146,8 @@ export class World {
   }
 
   addProp(type, opts = {}) {
-    const g = P.build(type, this.rng);
-    const radius = (P.CATALOG[type] || [null, 0.6])[1];
+    const g = P.build(type, this.rng, opts.blueprint);
+    const radius = P.radiusOf({ type, blueprint: opts.blueprint });
     const [x, z] = this.place(radius, opts.x !== undefined ? [opts.x, opts.z] : null);
     g.position.set(x, 0, z);
     g.rotation.y = opts.rot !== undefined ? opts.rot : Math.atan2(-x, -z) + Math.PI + (this.rng() - 0.5) * 0.5;
@@ -340,6 +340,9 @@ export class World {
 
     for (const o of this.animated) {
       if (o.name === 'spin') o.rotation.z = t * 1.6;
+      else if (o.name === 'spinY') o.rotation.y = t * 1.6;
+      else if (o.name === 'swing') o.rotation.z = Math.sin(t * 2.2 + o.id) * 0.12;
+      else if (o.name === 'bob') o.position.y = o.userData.y + Math.sin(t * 2.5 + o.id) * 0.12;
       else if (o.name === 'flag') o.rotation.y = Math.sin(t * 4 + o.id) * 0.25;
       else if (o.name === 'sway') { o.rotation.z = Math.sin(t * 1.3 + o.id) * (0.05 + storm * 0.18); o.rotation.x = Math.cos(t * 1.1 + o.id) * (0.03 + storm * 0.12); }
       else if (o.name === 'flicker') o.scale.set(1 + Math.sin(t * 17) * 0.1, 1 + Math.sin(t * 13 + 1) * 0.2, 1 + Math.cos(t * 11) * 0.1);

@@ -126,7 +126,9 @@ def _backup_models(headers: dict, primary: str) -> list[str]:
         return []
     bad = ("tts", "image", "live", "audio", "embedding", "robotics", "computer")
     names = [n for n in names if "flash" in n and n != primary and not any(b in n for b in bad)]
-    return sorted(names, key=lambda n: ("preview" in n or "exp" in n, "lite" in n, n), reverse=False)[:4]
+    # newest first; "lite" models have their own quota, so they come last as a final resort
+    ver = lambda n: [int(x) for x in __import__("re").findall(r"\d+", n)[:2]]
+    return sorted(names, key=lambda n: ("lite" in n, "preview" in n or "exp" in n, [-v for v in ver(n)]))[:8]
 
 
 _WORKING: str | None = None   # the model that last answered; used first for the rest of the run
@@ -134,9 +136,24 @@ _DEAD: set[str] = set()        # models that answered 404 or used up their daily
 _RETRY = (429, 500, 502, 503, 504)
 
 
+def _quota_ids(r) -> list[str]:
+    """quotaId values from a 429 body, e.g. GenerateRequestsPerDayPerProjectPerModel-FreeTier."""
+    try:
+        details = r.json().get("error", {}).get("details", [])
+        return [v.get("quotaId", "") for d in details for v in d.get("violations", []) if v.get("quotaId")]
+    except Exception:
+        return []
+
+
 def _quota_gone(r) -> bool:
-    """A 429 that says the daily free quota is used up: waiting won't help today."""
-    return r.status_code == 429 and "quota" in (getattr(r, "text", "") or "").lower()
+    """A 429 for a DAILY quota: waiting won't help today, so switch model. Per-minute limits are just busy."""
+    if r.status_code != 429 or "quota" not in (getattr(r, "text", "") or "").lower():
+        return False
+    ids = _quota_ids(r)
+    if ids:
+        print(f"[llm] quota hit: {', '.join(ids)}")
+        return any("PerDay" in q for q in ids)
+    return True
 
 
 def _gemini_raw(system: str, user: str, schema: dict | None) -> str:

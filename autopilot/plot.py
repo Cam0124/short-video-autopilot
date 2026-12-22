@@ -11,21 +11,21 @@ ATTACK_STEP = 7          # episodes until the attack: about three real days at t
 LAST_STEP = ATTACK_STEP + 1
 FIRST_THREAT = "This first plot is the crow invasion: the crows of the gloomy neighbour island are coming for ours. Work out why and how."
 _BUILD_UP = ("GETTING READY. Today belongs to the viewers: what they chose and suggested goes up, and we see what it could do in the battle. "
-             "The threat only shows itself once, in today's sign. {hint} The final choice is what to add next to the defence.")
+             "The threat only shows itself once, in today's sign. {hint} The final question is what to add next to the defence.")
 _HINTS = ("Show one new hint about the weakness, clearer than the last, without explaining it.", "Test one thing the viewers built: it works, or shows a funny flaw.")
 STEPS = {
     1: "THE FIRST SIGN. Something is wrong, and by the end we know what is coming and that it strikes in {left} days. "
-       "The final choice is the first step of the defence.",
+       "The final question is how to start defending.",
     2: "THE CLUE. The threat gets closer and does a little damage. Pip discovers a hint about its weakness. Show the hint, "
-       "don't explain it: viewers should work it out in the comments. The final choice is about how to defend, and one option fits the weakness better.",
+       "don't explain it: viewers should work it out in the comments. The final question is how to defend.",
     **{k: _BUILD_UP.replace("{hint}", _HINTS[k % 2]) for k in range(3, ATTACK_STEP - 1)},
-    ATTACK_STEP - 1: "THE LAST DAY. It is nearly here. Test the defences the viewers built and show one gap. The final choice closes the gap: "
-       "one option fits the weakness, the other is tempting but risky.",
+    ATTACK_STEP - 1: "THE LAST DAY. It is nearly here. Test the defences the viewers built and show one gap. The final question is how to "
+       "close the gap.",
     ATTACK_STEP: "THE ATTACK. It strikes from the first beat; use the attack event at least twice. The defences viewers chose work or fail on screen, "
-       "honestly, by how well they fit the weakness. Stop at the most desperate moment. The final choice is the last move that decides the battle.",
+       "honestly, by how well they fit the weakness. Stop at the most desperate moment. The final question is what our last move should be.",
     LAST_STEP: "THE OUTCOME. Play the viewers' last move first. If their defences and last move fit the weakness, the island wins: use the shield event, "
        "fireworks and the reward. If not, they lose something real (remove a building, lose coins), but the island survives. "
-       "Then calm, and one small strange hint that something new is out there. The final choice is what to do with the peace.",
+       "Then calm, and one small strange hint that something new is out there. The final question is what to do with the peace.",
 }
 
 

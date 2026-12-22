@@ -61,13 +61,19 @@ def youtube_comments(niche: Niche, video_id: str) -> list[dict]:
     token = _yt_token(niche)
     if not token:
         return []
-    r = requests.get("https://www.googleapis.com/youtube/v3/commentThreads", timeout=30,
-                     headers={"Authorization": f"Bearer {token}"},
-                     params={"part": "snippet", "videoId": video_id, "order": "relevance", "maxResults": 100, "textFormat": "plainText"})
-    if r.status_code >= 400:
-        return []
+    items, page = [], None
+    for _ in range(10):  # YouTube can't sort by likes, so read up to 1,000 comments and sort them ourselves
+        r = requests.get("https://www.googleapis.com/youtube/v3/commentThreads", timeout=30,
+                         headers={"Authorization": f"Bearer {token}"},
+                         params={"part": "snippet", "videoId": video_id, "order": "relevance", "maxResults": 100, "textFormat": "plainText", "pageToken": page})
+        if r.status_code >= 400:
+            break
+        items += r.json().get("items", [])
+        page = r.json().get("nextPageToken")
+        if not page:
+            break
     out = []
-    for item in r.json().get("items", []):
+    for item in items:
         top = item["snippet"]["topLevelComment"]
         out.append({"platform": "youtube", "post_id": video_id, "id": top["id"],
                     "user": top["snippet"].get("authorDisplayName", "").lstrip("@"),

@@ -18,7 +18,9 @@ lines = [
     "",
     "### Script",
 ]
-if script.get("choice_a"):
+if script.get("question"):
+    lines.insert(1, f"Counter: **{script['counter']}** | Question: **{script['question']}**")
+elif script.get("choice_a"):
     lines.insert(1, f"Counter: **{script['counter']}** | Choice: **A: {script['choice_a']}** or **B: {script['choice_b']}**")
 for i, s in enumerate(script["scenes"], 1):
     how = s.get("visual") or " ".join(x for x in (s.get("shot"), s.get("event") if s.get("event") not in (None, "none") else "") if x)

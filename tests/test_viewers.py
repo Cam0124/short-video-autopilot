@@ -78,8 +78,8 @@ class Plot(unittest.TestCase):
 
 
 class Episode(unittest.TestCase):
-    def write(self, scenes, ideas, new=()):
-        ep = island.WorldEpisode(scenes=scenes, title="t", description="d", hashtags=[], pinned_comment="", choice_a="Wall", choice_b="Fan", summary="s")
+    def write(self, scenes, ideas, new=(), question="How do we stop the crows?"):
+        ep = island.WorldEpisode(scenes=scenes, title="t", description="d", hashtags=[], question=question, summary="s")
         crowd = {"votes": [comment(9, "B")], "ideas": ideas, "people": {n: {"name": n, "raw": n, "via": "subscriber"} for n in new}, "new": list(new)}
         blueprint = island.designer.Blueprint(name="thing", size="small", parts=[])
         with mock.patch.object(island.state, "load", return_value={"videos": [], "series": {"episode": 2, "choice": ["Wall", "Fan"], "plot": {**ARC, "step": 1}}}), \
@@ -98,11 +98,30 @@ class Episode(unittest.TestCase):
     def test_rules_and_welcome_come_before_the_dilemma(self):
         ep = self.write(self.scenes(from_comment=0), [comment(1, "a house")], ["Maple"])
         said = [b.narration for b in ep.scenes]
-        self.assertEqual(said[-6], "Welcome to the village, Maple!")
-        self.assertEqual(said[-5:-2], island.RULES[0])
+        self.assertEqual(said[-7], "Welcome to the village, Maple!")
+        self.assertEqual(said[-6:-3], island.RULES[0])
         world = {"size": 0.5, "coins": 5, "day": 0, "villagers": 6, "buildings": [], "next_id": 1, "water": None}
         after, _ = island._apply(world, ep)
-        self.assertEqual((ep.scenes[-5].target, after["buildings"][0]["by"]), ("b1", "Fox"))
+        self.assertEqual((ep.scenes[-6].target, after["buildings"][0]["by"]), ("b1", "Fox"))
+
+    def test_every_text_asks_the_same_open_question(self):
+        ep = self.write(self.scenes(), [])
+        for text in (ep.scenes[-1].narration, ep.description, ep.pinned_comment):
+            self.assertIn("How do we stop the crows?", text)
+
+    def test_a_or_b_is_never_offered(self):
+        for q in ("Should we build a wall or a fan?", "Do we fight?", "A: wall, B: fan?", ""):
+            self.assertEqual(self.write(self.scenes(), [], question=q).question, island.FALLBACK_QUESTION)
+
+    def test_most_liked_comes_first_across_pages(self):
+        def thread(i, likes):
+            return {"snippet": {"channelId": "me", "topLevelComment": {"id": f"c{i}", "snippet": {"textDisplay": f"idea {i}", "likeCount": likes}}}}
+        pages = [{"items": [thread(1, 2), thread(2, 0)], "nextPageToken": "n"}, {"items": [thread(3, 9)]}]
+        answers = [mock.Mock(status_code=200, json=mock.Mock(return_value=p)) for p in pages]
+        with mock.patch.object(viewers.direct, "_yt_token", return_value="t"), mock.patch.object(viewers.direct.requests, "get", side_effect=answers), \
+             mock.patch.object(viewers.engage, "env", return_value=None):
+            got = viewers.engage.comments(None, {"post_ids": {"youtube": "v"}})
+        self.assertEqual([c["id"] for c in got], ["c3", "c1", "c2"])
 
     def test_votes_count_as_defences(self):
         self.assertIn("Fan", self.write(self.scenes(), []).plot["defences"])

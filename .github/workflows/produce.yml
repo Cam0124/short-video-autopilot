@@ -75,13 +75,8 @@ jobs:
           SECRETS_JSON: ${{ toJSON(secrets) }}
         run: |
           set -o pipefail
-          python -m autopilot produce --niche "${{ matrix.niche }}" | tee run.log
+          python -u -m autopilot produce --niche "${{ matrix.niche }}" | tee run.log
           tail -n1 run.log > meta.json
-      - name: Reply to new comments
-        continue-on-error: true
-        env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
-        run: python -m autopilot engage --niche "${{ matrix.niche }}"
       - name: Send for review
         env:
           GH_TOKEN: ${{ github.token }}
@@ -102,3 +97,11 @@ jobs:
           git add state/
           git commit -m "state: ${{ matrix.niche }} video" || exit 0
           for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+      - name: Reply to new comments
+        # last, and capped: a slow Gemini must never cost the episode or the minutes
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          LLM_PATIENCE: short
+        run: python -m autopilot engage --niche "${{ matrix.niche }}"

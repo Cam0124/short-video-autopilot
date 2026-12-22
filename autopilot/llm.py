@@ -141,18 +141,19 @@ def _gemini_raw(system: str, user: str, schema: dict | None) -> str:
     headers = {"x-goog-api-key": env("GEMINI_API_KEY"), "Content-Type": "application/json"}
     # Gemini often answers 503 (overloaded) or 429 (busy): wait and retry, then try another flash model
     r = None
-    for wait in (0, 15, 30, 60):
+    for wait in (0, 20, 45, 90, 180, 300):  # Gemini outages often last a few minutes
         time.sleep(wait)
         r = _gemini_post(model, body, headers)
         if r.status_code not in (429, 500, 502, 503, 504):
             break
         print(f"[llm] {model} answered {r.status_code}, retrying")
     if r.status_code in (429, 500, 502, 503, 504):
-        for alt in _backup_models(headers, model):
+        for alt in _backup_models(headers, model) + [model]:
             print(f"[llm] trying {alt}")
             r = _gemini_post(alt, body, headers)
             if r.ok:
                 break
+            time.sleep(30)
     r.raise_for_status()
     parts = r.json()["candidates"][0]["content"]["parts"]
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))

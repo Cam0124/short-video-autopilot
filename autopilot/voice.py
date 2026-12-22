@@ -272,7 +272,7 @@ def synthesize(text: str, voice_id: str, out_mp3: Path, kokoro_voice: str = "am_
         try:
             words = kokoro(text, kokoro_voice, out_mp3, kokoro_speed)
             try:
-                master(out_mp3.with_suffix(".wav"), out_mp3)
+                master(out_mp3.with_suffix(".wav"), out_mp3, max_seconds)
                 words = align(out_mp3, text)
             except Exception as exc:  # the estimated timings still fit the unmastered file
                 print(f"[voice] word timing failed ({exc}), using estimates")

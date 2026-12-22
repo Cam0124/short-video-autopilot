@@ -22,8 +22,8 @@ topic_feeds: []
 topic_keywords: []
 voice_id: CHANGE_ME
 gemini_voice: Puck         # Cameron picked this one (voice 4 of the Dec 22 samples); free Gemini key. Delete the line to go back to Kokoro
-kokoro_voice: am_michael   # the backup when Gemini is down
-kokoro_speed: 1.1
+kokoro_voice: am_fenrir    # the backup when Gemini is down: closest free match to Puck (Cameron, Dec 22)
+kokoro_speed: 1.0
 upload_post_profile: tiny-island
 platforms: [youtube]   # Instagram later (Meta signup blocked)
 caption_color: "#FFE14D"

@@ -17,6 +17,9 @@ on:
         description: "Set by the scheduled starter: do nothing if this slot's episode is already made"
         type: boolean
         default: false
+      script:
+        description: "Ready script from autopilot/writer.py (packed). Blank: Gemini writes it"
+        required: false
 
 permissions:
   contents: write
@@ -88,9 +91,12 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
           SECRETS_JSON: ${{ toJSON(secrets) }}
+          SCRIPT: ${{ inputs.script }}
         run: |
           set -o pipefail
-          python -u -m autopilot produce --niche "${{ matrix.niche }}" | tee run.log
+          ready=""
+          if [ -n "$SCRIPT" ]; then printf %s "$SCRIPT" | base64 -d | gunzip > ready.json && ready="--script-file ready.json --backup"; fi
+          python -u -m autopilot produce --niche "${{ matrix.niche }}" $ready | tee run.log
           tail -n1 run.log > meta.json
       - name: Send for review
         env:
@@ -119,4 +125,9 @@ jobs:
         env:
           SECRETS_JSON: ${{ toJSON(secrets) }}
           LLM_PATIENCE: short
-        run: python -m autopilot engage --niche "${{ matrix.niche }}"
+        run: |
+          python -m autopilot engage --niche "${{ matrix.niche }}" $([ -s ready.json ] && echo --drafts ready.json)
+          # remember who was answered, or the next run answers them again
+          git add state/
+          git commit -qm "state: comment replies" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done

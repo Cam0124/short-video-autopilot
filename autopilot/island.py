@@ -283,6 +283,10 @@ def _force_top_comment(ep: WorldEpisode, idea: dict) -> None:
                              custom_name="viewer's idea", custom_look=f"What this viewer asked for: {idea['text'][:200]}", pop="Most liked", from_comment=0))
 
 
+def next_day(niche: Niche) -> str:
+    return f"Day {_world(niche)['day'] + 1}"
+
+
 def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     st = state.load(niche.slug)
     ser = st.get("series") or {"episode": 0, "story": [], "choice": None}
@@ -327,6 +331,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         print(f"[island] rewriting: {problems}")
         ep = llm.structured(system, f"{ask}\n\nYour last draft broke the rules: {'; '.join(problems)}.", WorldEpisode)
         _repair(ep)
+        if left := _problems(ep, ideas):
+            print(f"[island] still not right: {left}")
     for b in ep.scenes:
         if not 0 <= b.from_comment < len(ideas):
             b.from_comment = -1

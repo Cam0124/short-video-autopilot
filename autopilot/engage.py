@@ -118,8 +118,26 @@ def draft_replies(niche: Niche, title: str, items: list[dict]) -> dict[str, str]
         return {}
 
 
-def reply_round(niche: Niche, days: int = 3) -> int:
-    """Answer new comments on this niche's recent videos. Returns replies sent."""
+def _waiting(niche: Niche, video: dict) -> list[dict]:
+    """New comments on this video that could get a reply, or none if it already has enough replies."""
+    done = set(video.get("replied", []))
+    if video.get("status") not in ("scheduled", "posted") or len(done) >= MAX_REPLIES_PER_VIDEO:
+        return []
+    return [c for c in comments(niche, video) if c["id"] and c["id"] not in done and not c.get("own")][:40]
+
+
+def draft_all(niche: Niche, videos: list[dict], days: int = 3) -> dict[str, str]:
+    """Replies for every recent video, {comment id: reply}, for reply_round to send later."""
+    out = {}
+    for video in videos[-days * 2:]:
+        fresh = _waiting(niche, video)
+        if fresh:
+            out |= draft_replies(niche, video["title"], fresh)
+    return out
+
+
+def reply_round(niche: Niche, days: int = 3, drafts: dict[str, str] | None = None) -> int:
+    """Answer new comments on this niche's recent videos, with ready drafts if given. Returns replies sent."""
     st = state.load(niche.slug)
     sent = 0
     for video in st["videos"][-days * 2:]:
@@ -127,12 +145,12 @@ def reply_round(niche: Niche, days: int = 3) -> int:
             continue
         video["post_ids"] = post_ids(video)
         done = set(video.get("replied", []))
-        if len(done) >= MAX_REPLIES_PER_VIDEO:
-            continue
-        fresh = [c for c in comments(niche, video) if c["id"] and c["id"] not in done][:40]
+        fresh = _waiting(niche, video)
         if not fresh:
             continue
-        for cid, msg in draft_replies(niche, video["title"], fresh).items():
+        ready = draft_replies(niche, video["title"], fresh) if drafts is None else \
+            {c["id"]: drafts[c["id"]] for c in fresh if c["id"] in drafts}
+        for cid, msg in ready.items():
             if len(done) >= MAX_REPLIES_PER_VIDEO:
                 break
             c = next(c for c in fresh if c["id"] == cid)

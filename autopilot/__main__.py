@@ -58,12 +58,20 @@ def produce(args) -> int:
 
 
 def produce_world(args, niche, video_id, workdir) -> int:
-    comments = None
+    ep = comments = None
     if args.script_file:
-        raw = json.loads(Path(args.script_file).read_text())
-        comments = raw.pop("_demo_comments", None)
-        ep = island.DesignedEpisode.model_validate(raw)
-    else:
+        try:
+            raw = json.loads(Path(args.script_file).read_text())
+            comments = raw.pop("_demo_comments", None)
+            ep = island.DesignedEpisode.model_validate({k: v for k, v in raw.items() if not k.startswith("_")})
+            if args.backup and ep.topic != island.next_day(niche):
+                raise ValueError(f"it is for {ep.topic}, not {island.next_day(niche)}")
+        except ValueError as exc:
+            if not args.backup:
+                raise
+            print(f"[produce] can't use the ready script: {exc}")
+            ep = None
+    if ep is None:
         ep, comments = island.write_episode(niche)
     print(f"[produce] episode: {ep.title}")
     words = voice.synthesize(scriptmod.full_narration(ep), niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed,
@@ -136,6 +144,7 @@ def main(argv=None) -> int:
     a.add_argument("--niche", required=True, choices=all_niches())
     a.add_argument("--script-file")
     a.add_argument("--no-publish", action="store_true", help="render only")
+    a.add_argument("--backup", action="store_true", help="write a new episode if the ready script is for another day")
     a.add_argument("--auto-post", action="store_true", help="skip the review period")
     b = sub.add_parser("publish")
     b.add_argument("--niche", required=True, choices=all_niches())
@@ -145,6 +154,7 @@ def main(argv=None) -> int:
     b.add_argument("--now", action="store_true")
     e = sub.add_parser("engage", help="reply to new comments")
     e.add_argument("--niche", required=True, choices=all_niches())
+    e.add_argument("--drafts", help="ready script whose _replies are sent instead of writing new ones")
     s = sub.add_parser("stats", help="record video performance and print a report")
     s.add_argument("--niche", required=True, choices=all_niches())
     r = sub.add_parser("rivals", help="find the best recent Shorts from similar channels")
@@ -159,7 +169,8 @@ def main(argv=None) -> int:
         print(stats.report(niche, stats.collect(niche)))
         return 0
     if args.cmd == "engage":
-        print(f"[engage] sent {engage.reply_round(load_niche(args.niche))} replies")
+        drafts = json.loads(Path(args.drafts).read_text()).get("_replies") if args.drafts else None
+        print(f"[engage] sent {engage.reply_round(load_niche(args.niche), drafts=drafts)} replies")
         return 0
     return produce(args) if args.cmd == "produce" else do_publish(args)
 

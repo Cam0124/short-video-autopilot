@@ -117,17 +117,40 @@ STYLE = ("Energetic, playful storyteller recapping a wild game to a friend. Big 
          "real excitement on surprises, a conspiratorial hush before twists. Never a flat announcer read.")
 
 
+def _tts_models() -> list[str]:
+    """The usual voice model, then the others this key can use: the same voice exists on all of them, so they beat another narrator."""
+    first = env("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts")
+    try:
+        r = requests.get("https://generativelanguage.googleapis.com/v1beta/models", timeout=30, params={"pageSize": 200},
+                         headers={"x-goog-api-key": env("GEMINI_API_KEY")})
+        names = [m["name"].split("/")[-1] for m in r.json().get("models", [])]
+    except (requests.RequestException, ValueError):
+        names = []
+    return [first] + sorted((n for n in names if "tts" in n and n != first), reverse=True)[:3]
+
+
 def gemini(text: str, voice: str, out_wav: Path, style: str = STYLE) -> None:
-    """Google's expressive voices, on the same free key that writes the scripts."""
+    """Google's expressive voices, on the free key."""
+    problem = ""
+    for k, model in enumerate(_tts_models()):
+        try:
+            return _gemini_once(model, text, voice, out_wav, style, (0, 20, 60, 120) if k == 0 else (0, 30))
+        except RuntimeError as exc:
+            problem = str(exc)
+            print(f"[voice] {model}: {exc}")
+    raise RuntimeError(problem)
+
+
+def _gemini_once(model: str, text: str, voice: str, out_wav: Path, style: str, waits: tuple[int, ...]) -> None:
     body = {
-        "model": env("GEMINI_TTS_MODEL", "gemini-3.8-flash-tts"),
+        "model": model,
         "input": [{"type": "user_input", "content": [
             {"type": "text", "text": text, "annotations": [{"type": "speech_metadata", "style": style}]}]}],
         "response_format": {"type": "audio"},
         "generation_config": {"speech_config": [{"voice": voice}]},
     }
     problem = ""
-    for wait in (0, 20, 60, 120):
+    for wait in waits:
         time.sleep(wait)
         try:
             r = requests.post(GEMINI_TTS_URL, headers={"x-goog-api-key": env("GEMINI_API_KEY")}, json=body, timeout=240)

@@ -1,0 +1,27 @@
+name: Comments for the writer
+
+# Saves the latest comments and subscribers to state/brief/, for the Claude session that writes the next episode (WRITING.md).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  brief:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q "pydantic>=2.7" "requests>=2.32" "PyYAML>=6.0"
+      - env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+        run: for n in niches/*.yaml; do python -m autopilot.brief "$(basename "$n" .yaml)"; done
+      - run: |
+          git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
+          git add state/brief
+          git commit -qm "state: comments for the writer" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1

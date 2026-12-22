@@ -4,6 +4,8 @@ on:
   schedule:
     # Made about 2.5 hours before each posting time (11 AM and 6 PM Denver, in the niche file), so the previous episode has
     # been public for hours and its most liked comment can go in, with time left to review.
+    # GitHub often starts these 3 to 5 hours late, so a Claude scheduled task starts the run on time (with on_time=true) and
+    # these are only the backup. Whichever comes second finds the episode already made and stops.
     - cron: "20 15 * * *"
     - cron: "20 22 * * *"
   workflow_dispatch:
@@ -11,6 +13,10 @@ on:
       niche:
         description: "One niche slug, or blank for all"
         required: false
+      on_time:
+        description: "Set by the scheduled starter: do nothing if this slot's episode is already made"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -28,7 +34,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - id: n
+        env:
+          GUARD: ${{ github.event_name == 'schedule' || inputs.on_time }}
         run: |
+          if [ "$GUARD" = "true" ]; then
+            # read the newest history: this checkout can be older than an episode that was just made
+            git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- state/
+            due=$(python3 scripts/due_niches.py state)
+            echo "Still to make: $due"; echo "niches=$due" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           if [ -n "${{ github.event.inputs.niche }}" ]; then
             echo "niches=[\"${{ github.event.inputs.niche }}\"]" >> "$GITHUB_OUTPUT"
           else
@@ -37,6 +51,7 @@ jobs:
 
   produce:
     needs: list
+    if: needs.list.outputs.niches != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     strategy:

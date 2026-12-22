@@ -32,8 +32,11 @@
       "id": "20261222-144524",
       "topic": "Day 3",
       "title": "A glowing egg cracked open inside our new lighthouse (you decide what's next)",
-      "status": "pending_review",
-      "created": "2026-12-22T15:34:41+00:00"
+      "status": "scheduled",
+      "created": "2026-12-22T15:34:41+00:00",
+      "post_ids": {
+        "youtube": "Anp9uhFfE5I"
+      }
     }
   ],
   "series": {

@@ -155,7 +155,7 @@ export function tinted(parts) {
   return mergeGeometries(parts.map(([geo, color]) => {
     const g = geo.index ? geo.toNonIndexed() : geo, c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.deleteAttribute('uv');
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv');
     return g;
   }));
 }
@@ -471,6 +471,37 @@ export function custom(bp) {
   inner.position.set(-mid.x * k, -box.min.y * k, -mid.z * k);
   const g = new THREE.Group(); g.add(inner);
   return g;
+}
+
+// Merges the plain clay parts of a model into one vertex-coloured mesh per rigid (separately animated) section.
+export function compact(root) {
+  const sections = [root]; root.traverse((o) => { if (o !== root && o.name) sections.push(o); });
+  root.updateMatrixWorld(true);
+  for (const sec of sections) {
+    const inv = sec.matrixWorld.clone().invert(), buckets = new Map();
+    const walk = (o) => {
+      for (const c of [...o.children]) {
+        if (c.name) continue;
+        const m = c.material;
+        if (c.isMesh && m.isMeshLambertMaterial && !m.transparent && !m.vertexColors && m.emissive.getHex() === 0 && !c.children.length) {
+          const key = `${m.flatShading}|${m.side}|${m.customProgramCacheKey()}`;
+          if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(c);
+        } else walk(c);
+      }
+    };
+    walk(sec);
+    for (const [key, list] of buckets) {
+      if (list.length < 2) continue;
+      const [flat, side, prog] = key.split('|'), geo = tinted(list.map((c) => {
+        const g = c.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld));
+        for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+        return [g, c.material.color];
+      }));
+      const m = new THREE.Mesh(geo, mat('#ffffff', { vertexColors: true, flatShading: flat === 'true', side: Number(side), ground: prog[4] === '1' }));
+      m.castShadow = m.receiveShadow = true;
+      list.forEach((c) => c.removeFromParent()); sec.add(m);
+    }
+  }
 }
 
 export function build(type, rng, blueprint) {

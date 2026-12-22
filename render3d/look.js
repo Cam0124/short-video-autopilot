@@ -1,6 +1,15 @@
 // The shared "look": soft clay materials with a rim light, ground contact shading, water, clouds, sky and glow sprites.
 import * as THREE from 'three';
 
+// Soft shadows cost most of the frame in software rendering: swap three's 1-sample "basic" lookup
+// for a 4-sample smooth one (its own soft mode takes 16).
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /shadow = texture2DCompare\( shadowMap, shadowCoord\.xy, shadowCoord\.z \);/, `
+    vec2 sp = shadowCoord.xy * shadowMapSize - 0.5, sf = fract( sp ), st = ( floor( sp ) + 0.5 ) / shadowMapSize, sx = vec2( 1.0 / shadowMapSize.x, 0.0 );
+    sf = smoothstep( 0.0, 1.0, sf );
+    shadow = mix( mix( texture2DCompare( shadowMap, st, shadowCoord.z ), texture2DCompare( shadowMap, st + sx.xy, shadowCoord.z ), sf.x ),
+      mix( texture2DCompare( shadowMap, st + sx.yx, shadowCoord.z ), texture2DCompare( shadowMap, st + sx.xx, shadowCoord.z ), sf.x ), sf.y );`);
+
 export const U = {               // uniforms every material shares; World.animate() updates them
   time: { value: 0 },
   wind: { value: 1 },

@@ -20,7 +20,8 @@ series:
 topic_feeds: []
 topic_keywords: []
 voice_id: CHANGE_ME
-kokoro_voice: am_michael   # Cameron picked "voice 4" (Dec 16)
+gemini_voice: Sadachbia    # expressive voice on the free Gemini key; delete this line to go back to Kokoro
+kokoro_voice: am_michael   # the backup when Gemini is down. Cameron picked "voice 4" (Dec 16)
 kokoro_speed: 1.1
 upload_post_profile: tiny-island
 platforms: [youtube]   # Instagram later (Meta signup blocked)

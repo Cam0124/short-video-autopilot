@@ -24,7 +24,7 @@ from .config import ROOT, Niche
 from .voice import Word, duration
 
 RENDER3D = ROOT / "render3d"
-FPS = 30
+FPS = 24  # the software renderer draws every frame, so this sets the GitHub minutes used
 
 # footprint radius of each buildable prop, mirrors CATALOG in render3d/props.js
 FOOTPRINT = {

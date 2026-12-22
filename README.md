@@ -8,6 +8,9 @@ Formats: `series` (comments decide what happens next, see `niches/tiny-island.ya
 that is saved in `state/` and grows every episode. The script is ~25 short beats, each one a camera shot plus what happens
 (build, coins, storm, crows...). On top: a game HUD (day, coins, villagers, buildings, kingdom bar), one-word pop captions,
 pop badges, the top comment card and the A/B choice. Every follower becomes a villager.
+The look lives in `render3d/`: `look.js` (light, sky, water, clouds, materials), `props.js` (models), `world.js` (island, characters, events, cameras).
+The narrator is a Gemini voice (`gemini_voice` in the niche yaml, free tier) with Kokoro as the backup; a small speech recognizer times
+every word so captions land on the voice.
 Besides the 21 ready-made buildings, each episode can add custom builds (an asparagus house, a toilet castle): the LLM designs them
 from simple 3D shapes (`autopilot/designer.py`) and they stay on the island.
 
@@ -72,7 +75,7 @@ cd render3d && npm ci && cd ..   # once, for the 3D island
 python -m autopilot produce --niche tiny-island --script-file tests/sample_world_episode.json --no-publish
 ```
 
-The 3D render takes about 9 minutes per minute of video on a 4-core machine (set `CHROME_PATH` if Playwright's own Chromium isn't installed).
+The 3D render takes about 6 minutes per minute of video on a 4-core machine (set `CHROME_PATH` if Playwright's own Chromium isn't installed).
 
 Without keys it still renders: silent placeholder voice and text cards instead of footage.
 

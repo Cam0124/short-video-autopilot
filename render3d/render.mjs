@@ -14,6 +14,7 @@ const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[
 const fps = Number(opt('--fps', 30));
 const stills = args.includes('--stills') ? opt('--stills', '').split(',').map(Number) : null;
 const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
+spec.fps = fps;
 
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html' };
 const server = http.createServer((req, res) => {

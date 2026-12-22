@@ -33,7 +33,7 @@ export class World {
     this.renderer.setSize(Math.round(W * k / 2) * 2, Math.round(H * k / 2) * 2);
     this.renderer.setPixelRatio(1);
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.BasicShadowMap;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -46,6 +46,7 @@ export class World {
     P.setScene({ env: pm.fromScene(new RoomEnvironment(), 0.04).texture, isNight: w.time_of_day === 'night' });
     this.byId = {};
     this.animated = [];
+    this.hidden = [];
     this.buildSky();
     this.buildLights();
     this.occupied = [[0, 0, 2.3]];
@@ -60,7 +61,10 @@ export class World {
     this.buildCharacters();
     this.buildRival();
     this.buildAir();
+    // merge what never moves inside each model: far fewer draw calls, same picture
+    for (const g of [...this.decor, ...Object.values(this.byId)]) P.compact(g);
     this.buildEvents(spec.events || []);
+    this.renderer.shadowMap.autoUpdate = false;
   }
 
   // ---------------- environment ----------------
@@ -81,11 +85,11 @@ export class World {
       }
     };
     const floor = -this.R * 1.9;
-    for (let i = 0; i < 130; i++) {
+    for (let i = 0; i < 75; i++) {
       const a = this.rng() * 6.283, d = 8 + Math.pow(this.rng(), 0.8) * 190;
-      add(Math.cos(a) * d, floor - this.rng() * 5 - d * 0.04, Math.sin(a) * d, 6 + this.rng() * 6 + d * 0.05, 0.62);
+      add(Math.cos(a) * d, floor - this.rng() * 5 - d * 0.04, Math.sin(a) * d, 7.5 + this.rng() * 6 + d * 0.06, 0.6);
     }
-    for (let i = 0; i < 26; i++) {
+    for (let i = 0; i < 20; i++) {
       const a = this.rng() * 6.283, d = 38 + this.rng() * 110;
       add(Math.cos(a) * d, 2 + this.rng() * 34, Math.sin(a) * d, 3.5 + this.rng() * 5, 0.72);
     }
@@ -93,7 +97,7 @@ export class World {
       const a = i * 0.9 + this.rng(), d = this.R * 1.55 + this.rng() * 5;
       add(Math.cos(a) * d, -this.R * 0.55 - this.rng() * 5, Math.sin(a) * d, 1.4 + this.rng() * 1.2, 0.72);
     }
-    this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 3), this.cloudMat, blobs.length);
+    this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), this.cloudMat, blobs.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion();
     blobs.forEach(([x, y, z, r, f], i) => this.clouds.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(r, r * f, r))));
     this.clouds.frustumCulled = false;
@@ -251,7 +255,7 @@ export class World {
       for (const [w, c] of [[1.0, 'rgba(70,140,50,0.5)'], [0.84, '#c79a5e'], [0.68, '#e3c083']]) {
         g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); g.moveTo(X(x0), X(z0)); g.quadraticCurveTo(X(mx), X(mz), X(x1), X(z1)); g.stroke();
       }
-      for (let i = 0; i < 26; i++) { const u = rng(), v = 1 - u, x = v * v * x0 + 2 * u * v * mx + u * u * x1, z = v * v * z0 + 2 * u * v * mz + u * u * z1;
+      for (let i = 0; i < 20; i++) { const u = rng(), v = 1 - u, x = v * v * x0 + 2 * u * v * mx + u * u * x1, z = v * v * z0 + 2 * u * v * mz + u * u * z1;
         g.fillStyle = i % 2 ? 'rgba(180,136,84,0.7)' : 'rgba(250,226,176,0.8)'; g.beginPath(); g.ellipse(X(x + (rng() - 0.5) * 0.5), X(z + (rng() - 0.5) * 0.5), 5 + rng() * 6, 4 + rng() * 4, rng() * 3, 0, 7); g.fill(); }
     };
     for (const b of this.spec.world?.buildings || []) if (b.x !== undefined) { const d = Math.hypot(b.x, b.z) || 1; path((b.x / d) * 1.9, (b.z / d) * 1.9, b.x * (1 - 0.35 / d), b.z * (1 - 0.35 / d)); }
@@ -568,6 +572,8 @@ export class World {
   }
 
   animate(t) {
+    for (const o of this.hidden) o.visible = true;
+    this.hidden = [];
     const storm = this.storminess(t);
     U.time.value = t; U.wind.value = 0.35 + storm * 0.8;
     // sky + light blend towards storm
@@ -610,7 +616,9 @@ export class World {
         const a = pp.phase + t * pp.speed * pp.dir / Math.max(0.35, pp.loop), step = t * 9 + pp.phase * 3;
         const hop = Math.abs(Math.sin(t * 7 + pp.phase)) * 0.45 * cheer * (pp.jump > 0.25 ? 1 : 0.35);
         const x = pp.x + Math.cos(a) * pp.loop, z = pp.z + Math.sin(a) * pp.loop, walk = 1 - Math.min(1, cheer * 1.5);
-        const face = Math.atan2(-Math.sin(a) * pp.dir, Math.cos(a) * pp.dir);
+        // cheering or filmed up close, they turn to the audience
+        const face = cheer > 0.05 || this.shotAt(t).camera === 'crowd' ? Math.atan2(Math.cos(this.stage), Math.sin(this.stage)) + Math.sin(pp.phase * 5) * 0.7
+          : Math.atan2(-Math.sin(a) * pp.dir, Math.cos(a) * pp.dir);
         const squash = 1 + (cheer > 0.05 ? (hop > 0.04 ? 0.08 : -0.1) * cheer : 0);
         q.setFromEuler(e3.set(0, face, Math.sin(step) * 0.11 * walk));
         p.set(x, Math.abs(Math.sin(step)) * 0.035 * walk + hop, z); sc.set(pp.size / Math.sqrt(squash), pp.size * squash, pp.size / Math.sqrt(squash));
@@ -751,8 +759,9 @@ export class World {
       case 'pip': {
         const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), d = lerp(4.9, 3.9, e);
         // film from whichever side has nothing standing in front of the lens
-        const room = (q) => Math.min(9, ...this.occupied.slice(1).map(([x, z, r]) => Math.hypot(stand.x + Math.sin(q) * 4.4 - x, stand.z + Math.cos(q) * 4.4 - z) - r));
-        const side = [0.35, -0.35, 0.8, -0.8].map((o) => 0.45 + o).reduce((best, q) => (room(q) > room(best) + 0.2 ? q : best));
+        const room = (q) => Math.min(3, ...this.occupied.slice(1).flatMap(([x, z, r]) => [1.6, 2.6, 3.6, 4.6, 5.4].map((d1) => Math.hypot(stand.x + Math.sin(q) * d1 - x, stand.z + Math.cos(q) * d1 - z) - r)));
+        const side = [0.3, -0.3, 0.9, -0.9, 1.5, -1.5, 2.1, -2.1].map((o) => 0.45 + o).reduce((best, q) => (room(q) > room(best) + 0.15 && room(best) < 1.5 ? q : best));
+        this.pip.rotation.y = side + Math.sin(t * 0.9) * 0.3;
         const a = side + turn * lerp(0.2, -0.1, e);
         cam.position.set(stand.x + Math.sin(a) * d, lerp(1.15, 0.85, e), stand.z + Math.cos(a) * d); look = stand.clone().add(new THREE.Vector3(0, 0.2, 0)); cam.fov = 36; half = 6; focus = stand; lift = 0.1; break;
       }
@@ -789,8 +798,17 @@ export class World {
     // shift the picture up so the subject sits between the stats and the captions
     cam.setViewOffset(W, H, 0, H * lift * -1 + H * 0.13, W, H);
     cam.lookAt(look);
-    this.aimSun(focus, half);
+    // shadows refresh on every second frame and at each cut
+    if (Math.round(t * (this.spec.fps || 30)) % 2 === 0 || s !== this.lastShot || Math.abs(t - (this.lastT ?? -9)) > 0.05) { this.aimSun(focus, half); this.renderer.shadowMap.needsUpdate = true; }
+    this.lastShot = s; this.lastT = t;
     this.clearView(cam.position, look);
+    // a building at the lens or in front of the subject would fill the frame
+    const line = new THREE.Line3(cam.position, look), q = new THREE.Vector3(), c = new THREE.Vector3();
+    if (half < R) for (const [id, o] of Object.entries(this.byId)) {
+      if (id === s.target || !o.visible) continue;
+      c.copy(o.position).setY(0.7); line.closestPointToPoint(c, true, q);
+      if (q.distanceTo(c) < 1.35 && q.distanceTo(look) > 0.6) { o.visible = false; this.hidden.push(o); }
+    }
     this.pip.visible = s.camera === 'pip' || cam.position.distanceTo(this.pip.position) > 3.6;
   }
 

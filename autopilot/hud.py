@@ -139,23 +139,41 @@ def stats_bar(stats: list[tuple[str, str]], progress: tuple[str, float] | None, 
     out.save(out_png)
 
 
-def choice_card(letter: str, text: str, color: str, y: int, out_png: Path) -> None:
-    """A big A or B button for the final question."""
-    h = 150
-    img = Image.new("RGBA", (W * SS, (h + 20) * SS), (0, 0, 0, 0))
+def _heart(d: ImageDraw.ImageDraw, x: float, y: float, s: float, fill) -> None:
+    """A heart of half-width s around x, y. Drawn, because the fonts have none."""
+    d.ellipse((x - s, y - .75 * s, x + .05 * s, y + .3 * s), fill=fill)
+    d.ellipse((x - .05 * s, y - .75 * s, x + s, y + .3 * s), fill=fill)
+    d.polygon([(x - .92 * s, y + .1 * s), (x + .92 * s, y + .1 * s), (x, y + 1.15 * s)], fill=fill)
+
+
+def question_card(question: str, out_png: Path) -> None:
+    """The open question at the end, with what happens to the best answer."""
+    img = Image.new("RGBA", (W * SS, 560 * SS), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     box = lambda x0, y0, x1, y1: tuple(v * SS for v in (x0, y0, x1, y1))
-    dark = tuple(int(int(color[i:i + 2], 16) * .62) for i in (1, 3, 5))
-    d.rounded_rectangle(box(90, 14, W - 90, h + 14), radius=44 * SS, fill=dark)
-    d.rounded_rectangle(box(90, 0, W - 90, h), radius=44 * SS, fill=color, outline="white", width=7 * SS)
-    d.ellipse(box(114, 24, 216, 126), fill="white")
-    d.text((165 * SS, 80 * SS), letter, font=_font(DISPLAY, 84 * SS), fill=color, anchor="mm")
-    text, size = text.upper(), 74
-    while d.textlength(text, font=_font(DISPLAY, size * SS)) > (W - 90 - 270) * SS and size > 30:
-        size -= 2
-    d.text((((236 + W - 110) / 2) * SS, 80 * SS), text, font=_font(DISPLAY, size * SS), fill="white", anchor="mm", stroke_width=4 * SS, stroke_fill=dark)
+    size = 84
+    while True:  # as big as fits on three lines
+        lines, line = [], ""
+        for word in question.upper().split():
+            if line and d.textlength(f"{line} {word}", font=_font(DISPLAY, size * SS)) > (W - 220) * SS:
+                lines, line = lines + [line], word
+            else:
+                line = f"{line} {word}".strip()
+        lines.append(line)
+        if len(lines) <= 3 or size <= 44:
+            break
+        size -= 4
+    step, h = size * 1.12, 70 + size * 1.12 * len(lines) + 110
+    d.rounded_rectangle(box(60, 14, W - 60, h + 14), radius=48 * SS, fill="#1c4f9e")
+    d.rounded_rectangle(box(60, 0, W - 60, h), radius=48 * SS, fill="#2F86FF", outline="white", width=7 * SS)
+    for k, text in enumerate(lines):
+        d.text((W / 2 * SS, (44 + step * (k + .5)) * SS), text, font=_font(DISPLAY, size * SS), fill="white", anchor="mm", stroke_width=4 * SS, stroke_fill="#1c4f9e")
+    y = h - 66
+    d.rounded_rectangle(box(100, y - 38, W - 100, y + 38), radius=38 * SS, fill="white")
+    _heart(d, 158 * SS, (y - 3) * SS, 24 * SS, (255, 40, 80))
+    d.text(((W + 66) / 2 * SS, (y + 2) * SS), "MOST LIKED COMMENT GETS BUILT", font=_font(DISPLAY, 42 * SS), fill=(38, 32, 64), anchor="mm")
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    out.paste(img.resize((W, h + 20), Image.LANCZOS), (0, y))
+    out.paste(img.resize((W, 560), Image.LANCZOS), (0, 760))
     out.save(out_png)
 
 
@@ -172,7 +190,7 @@ def comment_card(platform: str, username: str, text: str, likes: int, out_png: P
     d.rounded_rectangle((x0 + 10, y0 + 14, x1 + 10, y1 + 14), radius=34, fill=(0, 0, 0, 120))
     d.rounded_rectangle((x0, y0, x1, y1), radius=34, fill=(255, 255, 255, 255), outline=(30, 30, 30), width=5)
     badge_color = {"youtube": (255, 40, 40), "instagram": (225, 48, 108), "tiktok": (20, 20, 20)}.get(platform, (80, 80, 255))
-    tag = f" TOP COMMENT · {platform.upper()} "
+    tag = f" MOST LIKED COMMENT · {platform.upper()} "
     tf = _font(DISPLAY, 34)
     tw = d.textlength(tag, font=tf)
     d.rounded_rectangle((x0 + 30, y0 - 26, x0 + 30 + tw + 10, y0 + 28), radius=14, fill=badge_color)
@@ -183,10 +201,7 @@ def comment_card(platform: str, username: str, text: str, likes: int, out_png: P
         d.text((x0 + 40, y), line, font=body, fill=(15, 15, 20))
         y += 62
     heart = _font(DISPLAY, 46)
-    hx, hy = x1 - 128, y0 + 62  # drawn, because the fonts have no heart
-    d.ellipse((hx - 22, hy - 16, hx + 1, hy + 7), fill=(255, 40, 80))
-    d.ellipse((hx - 1, hy - 16, hx + 22, hy + 7), fill=(255, 40, 80))
-    d.polygon([(hx - 20, hy + 2), (hx + 20, hy + 2), (hx, hy + 26)], fill=(255, 40, 80))
+    _heart(d, x1 - 128, y0 + 62, 22, (255, 40, 80))
     d.text((x1 - 100, y0 + 52), _short(likes), font=heart, fill=(60, 60, 70))
     img.save(out_png)
 

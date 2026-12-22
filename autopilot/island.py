@@ -401,7 +401,7 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
     named = named[:400]
     seed = int(hashlib.md5(niche.slug.encode()).hexdigest()[:6], 16)  # same decor every episode
     return {
-        "seed": seed, "duration": total, "scale": float(os.environ.get("RENDER_SCALE", "0.75")),
+        "seed": seed, "duration": total, "scale": float(os.environ.get("RENDER_SCALE", "0.667")),
         "world": {"size": world["size"], "people": min(400, max(len(named), world["villagers"] + followers)), "named": named,
                   "time_of_day": ep.time_of_day, "water": world.get("water"), "buildings": world["buildings"]},
         "shots": shots, "events": events,

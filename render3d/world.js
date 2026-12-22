@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import * as P from './props.js';
 import { U, SKIES, WATER_TINT, soften, skyMaterial, cloudMaterial, waterMaterial, glowSprite } from './look.js';
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const W = 1080, H = 1920;
@@ -73,6 +74,7 @@ export class World {
   buildSky() {
     this.skyMat = skyMaterial();
     this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), this.skyMat);
+    this.skyMesh.renderOrder = 100;   // drawn after everything solid, so hidden sky costs nothing
     this.scene.add(this.skyMesh);
     this.scene.fog = new THREE.Fog(this.sky.horizon, 70, 330);
 
@@ -99,9 +101,9 @@ export class World {
       const a = i * 0.9 + this.rng(), d = this.R * 1.55 + this.rng() * 5;
       add(Math.cos(a) * d, -this.R * 0.55 - this.rng() * 5, Math.sin(a) * d, 1.4 + this.rng() * 1.2, 0.72);
     }
-    this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), this.cloudMat, blobs.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion();
-    blobs.forEach(([x, y, z, r, f], i) => this.clouds.setMatrixAt(i, m.compose(new THREE.Vector3(x, y, z), q, new THREE.Vector3(r, r * f, r))));
+    this.clouds = new THREE.InstancedMesh(mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('uv')), this.cloudMat, blobs.length);
+    this.blobs = blobs.map(([x, y, z, r, f]) => ({ at: new THREE.Vector3(x, y, z), r, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(r, r * f, r)) }));
+    this.clouds.renderOrder = 90;
     this.clouds.frustumCulled = false;
     this.scene.add(this.clouds);
   }
@@ -508,6 +510,16 @@ export class World {
       this.scene.add(s); this.fireflies.push(s);
     }
     this.trader = P.build('blimp', this.rng); this.trader.visible = false; this.trader.scale.setScalar(1.05); this.scene.add(this.trader);
+  }
+
+  // only the clouds in view, nearest first, so the ones behind are skipped early
+  sortClouds() {
+    const cam = this.camera; cam.updateMatrixWorld(); this.clouds.updateMatrixWorld();
+    const f = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), ball = new THREE.Sphere();
+    const seen = [];
+    for (const b of this.blobs) { ball.center.copy(b.at).applyMatrix4(this.clouds.matrixWorld); ball.radius = b.r; if (f.intersectsSphere(ball)) { b.d = ball.center.distanceTo(cam.position) - b.r; seen.push(b); } }
+    seen.sort((a, b) => a.d - b.d).forEach((b, i) => this.clouds.setMatrixAt(i, b.m));
+    this.clouds.count = seen.length; this.clouds.instanceMatrix.needsUpdate = true;
   }
 
   // ---------------- events ----------------
@@ -924,6 +936,7 @@ export class World {
     for (const l of this.lamps) l.visible = Math.hypot(l.position.x - cam.position.x, l.position.z - cam.position.z) > 3;
     for (const ev of this.events) if (ev.stars && ev.stars.visible && ev.building.id !== s.target && half < R) ev.stars.visible = false;
     this.pip.visible = s.camera === 'pip' || !joinShot && cam.position.distanceTo(this.pip.position) > 3.6;
+    this.sortClouds();
     this.placeTags(t, s, cut);
   }
 

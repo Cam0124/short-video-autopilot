@@ -2,6 +2,7 @@
 top-comment cards, like the reference channels."""
 from __future__ import annotations
 
+import math
 import re
 import textwrap
 from pathlib import Path
@@ -36,10 +37,9 @@ def _clean(s: str) -> str:
 
 
 ASS_STYLES = [
-    # one-word captions: huge, thick outline, soft shadow, centered a little below middle
-    "Style: Word,Luckiest Guy,150,&H00FFFFFF,&H00FFFFFF,&H00101010,&H96000000,0,0,0,0,100,100,2,0,1,11,5,5,60,60,0,1",
-    "Style: Pop,Luckiest Guy,92,&H00FFFFFF,&H00FFFFFF,&H00101010,&H00000000,0,0,0,0,100,100,1,0,3,22,0,5,60,60,0,1",
-    "Style: Choice,Luckiest Guy,100,&H00FFFFFF,&H00FFFFFF,&H00101010,&HC8000000,0,0,0,0,100,100,1,0,3,28,0,5,60,60,0,1",
+    # one-word captions: huge, thick outline, soft shadow, in the lower third so they don't cover the action
+    "Style: Word,Luckiest Guy,138,&H00FFFFFF,&H00FFFFFF,&H002B1608,&H8C000000,0,0,0,0,100,100,2,0,1,12,6,5,60,60,0,1",
+    "Style: Pop,Luckiest Guy,84,&H00FFFFFF,&H00FFFFFF,&H00101010,&H00000000,0,0,0,0,100,100,1,0,3,22,0,5,60,60,0,1",
 ]
 
 
@@ -55,7 +55,7 @@ def word_events(words, emphasis_every: int = 5) -> list[str]:
         color = _ass(POP_COLORS[i % len(POP_COLORS)]) if hot else "&H00FFFFFF"
         events.append(
             f"Dialogue: 5,{_ts(w.start)},{_ts(max(end, w.start + 0.12))},Word,,0,0,0,,"
-            f"{{\\an5\\pos(540,1180)\\c{color}\\fscx125\\fscy125\\t(0,90,\\fscx100\\fscy100)}}{text}"
+            f"{{\\an5\\pos(540,1345)\\c{color}\\fscx125\\fscy125\\t(0,90,\\fscx100\\fscy100)}}{text}"
         )
     return events
 
@@ -68,48 +68,94 @@ def pop_events(pops: list[tuple[float, str]]) -> list[str]:
         angle = -8 if k % 2 == 0 else 7
         out.append(
             f"Dialogue: 6,{_ts(t)},{_ts(t + 1.6)},Pop,,0,0,0,,"
-            f"{{\\an5\\pos(540,820)\\frz{angle}\\3c{color}\\fscx40\\fscy40\\t(0,120,\\fscx115\\fscy115)\\t(120,220,\\fscx100\\fscy100)\\fad(0,200)}}"
+            f"{{\\an5\\pos(540,455)\\frz{angle}\\3c{color}\\fscx40\\fscy40\\t(0,120,\\fscx115\\fscy115)\\t(120,220,\\fscx100\\fscy100)\\fad(0,200)}}"
             f"{_clean(text.upper())}"
         )
     return out
 
 
-def choice_events(a: str, b: str, start: float, end: float, accent: str) -> list[str]:
-    acc = _ass(accent)
-    return [
-        f"Dialogue: 7,{_ts(start)},{_ts(end)},Choice,,0,0,0,,{{\\an5\\pos(540,760)\\fscx60\\fscy60\\t(0,150,\\fscx100\\fscy100)}}{{\\c{acc}}}A{{\\c&H00FFFFFF&}}  {_clean(a.upper())}",
-        f"Dialogue: 7,{_ts(start + 0.35)},{_ts(end)},Choice,,0,0,0,,{{\\an5\\pos(540,960)\\fscx60\\fscy60\\t(0,150,\\fscx100\\fscy100)}}{{\\c{acc}}}B{{\\c&H00FFFFFF&}}  {_clean(b.upper())}",
-    ]
-
-
 # ---------------- PNG overlays ----------------
 
-def _pill(d: ImageDraw.ImageDraw, box, label: str, value: str, accent: str) -> None:
-    x0, y0, x1, y1 = box
-    d.rounded_rectangle(box, radius=22, fill=(255, 255, 255, 240), outline=accent, width=6)
-    d.text((x0 + 26, y0 + 14), label.upper(), font=_font(ROUND, 30), fill=(120, 120, 130))
-    d.text((x0 + 26, y0 + 44), value, font=_font(DISPLAY, 58), fill=(20, 20, 28))
+SS = 3  # draw at 3x and shrink, for smooth edges
+
+
+def _icon(d: ImageDraw.ImageDraw, kind: str, x: float, y: float, s: float) -> None:
+    """Small game icons drawn in a box of size s: sun, coin, person, house."""
+    if kind == "day":
+        d.ellipse((x + s * .25, y + s * .25, x + s * .75, y + s * .75), fill="#FFC21F")
+        for k in range(8):
+            a = math.tau * k / 8
+            cx, cy = x + s / 2 + math.cos(a) * s * .4, y + s / 2 + math.sin(a) * s * .4
+            d.ellipse((cx - s * .07, cy - s * .07, cx + s * .07, cy + s * .07), fill="#FFC21F")
+    elif kind == "coins":
+        d.ellipse((x + s * .06, y + s * .1, x + s * .94, y + s * .98), fill="#C98300")
+        d.ellipse((x + s * .06, y + s * .02, x + s * .94, y + s * .9), fill="#FFC21F")
+        d.ellipse((x + s * .2, y + s * .16, x + s * .8, y + s * .76), fill="#FFE27A")
+        d.rounded_rectangle((x + s * .44, y + s * .28, x + s * .56, y + s * .64), radius=s * .05, fill="#C98300")
+    elif kind == "villagers":
+        d.rounded_rectangle((x + s * .16, y + s * .54, x + s * .84, y + s * 1.2), radius=s * .3, fill="#3F8BF0")
+        d.rectangle((x, y + s * .98, x + s, y + s * 1.25), fill="#FFFFFF")
+        d.ellipse((x + s * .25, y + s * .06, x + s * .75, y + s * .56), fill="#F0B27E")
+        d.pieslice((x + s * .22, y + s * .02, x + s * .78, y + s * .56), 180, 360, fill="#5A3420")
+    elif kind == "buildings":
+        d.rectangle((x + s * .2, y + s * .45, x + s * .8, y + s * .95), fill="#FFDFB0")
+        d.polygon([(x + s * .02, y + s * .52), (x + s * .5, y + s * .04), (x + s * .98, y + s * .52)], fill="#F0544F")
+        d.rectangle((x + s * .41, y + s * .62, x + s * .59, y + s * .95), fill="#8A4F2B")
 
 
 def stats_bar(stats: list[tuple[str, str]], progress: tuple[str, float] | None, accent: str, out_png: Path) -> None:
-    """Up to 4 stat pills in a 2x2 grid plus an optional progress bar, at the top of the frame."""
-    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    """One slim row of stat pills with icons plus a progress bar, so the island stays in view."""
+    top, bar_h = 178, 158
+    img = Image.new("RGBA", (W * SS, bar_h * SS), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    pad, gap, pw, ph = 40, 20, (W - 80 - 20) // 2, 120
-    for i, (label, value) in enumerate(stats[:4]):
-        col, row = i % 2, i // 2
-        x, y = pad + col * (pw + gap), 210 + row * (ph + gap)
-        _pill(d, (x, y, x + pw, y + ph), label, value, accent)
+    f = lambda path, size: _font(path, size * SS)
+    box = lambda x0, y0, x1, y1: tuple(v * SS for v in (x0, y0, x1, y1))
+    texts = [f"DAY {v}" if k == "Day" else v for k, v in stats[:4]]
+    size = 44
+    while True:  # shrink until the row fits
+        widths = [16 + size * 1.15 + 10 + d.textlength(t, font=f(DISPLAY, size)) / SS + 22 for t in texts]
+        if sum(widths) + 14 * (len(widths) - 1) <= W - 80 or size < 26:
+            break
+        size -= 2
+    x = (W - sum(widths) - 14 * (len(widths) - 1)) / 2
+    for (label, _), text, w in zip(stats, texts, widths):
+        d.rounded_rectangle(box(x, 8, x + w, 86), radius=39 * SS, fill=(20, 24, 56, 90))
+        d.rounded_rectangle(box(x, 0, x + w, 78), radius=39 * SS, fill=(255, 255, 255, 255))
+        _icon(d, label.lower(), (x + 16) * SS, (39 - size * .56) * SS, size * 1.12 * SS)
+        d.text(((x + 16 + size * 1.15 + 10) * SS, 42 * SS), text, font=f(DISPLAY, size), fill=(38, 32, 64), anchor="lm")
+        x += w + 14
     if progress:
         label, pct = progress
-        y = 210 + ((min(len(stats), 4) + 1) // 2) * (ph + gap)
-        d.rounded_rectangle((pad, y, W - pad, y + 70), radius=35, fill=(255, 255, 255, 235), outline=accent, width=6)
-        d.text((pad + 28, y + 14), label.upper(), font=_font(ROUND, 38), fill=(30, 30, 40))
-        bx0, bx1 = W // 2 - 20, W - pad - 24
-        d.rounded_rectangle((bx0, y + 20, bx1, y + 50), radius=15, fill=(225, 225, 232))
-        fill_to = bx0 + int((bx1 - bx0) * max(0.03, min(1.0, pct / 100)))
-        d.rounded_rectangle((bx0, y + 20, fill_to, y + 50), radius=15, fill=accent)
-    img.save(out_png)
+        x0, x1, y0 = 150, W - 150, 104
+        d.rounded_rectangle(box(x0, y0, x1, y0 + 40), radius=20 * SS, fill=(24, 28, 64, 175))
+        fill_to = x0 + 5 + (x1 - x0 - 10) * max(0.05, min(1.0, pct / 100))
+        d.rounded_rectangle(box(x0 + 5, y0 + 5, fill_to, y0 + 35), radius=15 * SS, fill=accent)
+        d.rounded_rectangle(box(x0 + 14, y0 + 9, fill_to - 9, y0 + 16), radius=4 * SS, fill=(255, 255, 255, 130))
+        d.text((W / 2 * SS, (y0 + 21) * SS), f"{label.upper()}  {min(100, pct):.0f}%", font=f(DISPLAY, 24), fill="white", anchor="mm",
+               stroke_width=3 * SS, stroke_fill=(24, 28, 64))
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    out.paste(img.resize((W, bar_h), Image.LANCZOS), (0, top))
+    out.save(out_png)
+
+
+def choice_card(letter: str, text: str, color: str, y: int, out_png: Path) -> None:
+    """A big A or B button for the final question."""
+    h = 150
+    img = Image.new("RGBA", (W * SS, (h + 20) * SS), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    box = lambda x0, y0, x1, y1: tuple(v * SS for v in (x0, y0, x1, y1))
+    dark = tuple(int(int(color[i:i + 2], 16) * .62) for i in (1, 3, 5))
+    d.rounded_rectangle(box(90, 14, W - 90, h + 14), radius=44 * SS, fill=dark)
+    d.rounded_rectangle(box(90, 0, W - 90, h), radius=44 * SS, fill=color, outline="white", width=7 * SS)
+    d.ellipse(box(114, 24, 216, 126), fill="white")
+    d.text((165 * SS, 80 * SS), letter, font=_font(DISPLAY, 84 * SS), fill=color, anchor="mm")
+    text, size = text.upper(), 74
+    while d.textlength(text, font=_font(DISPLAY, size * SS)) > (W - 90 - 270) * SS and size > 30:
+        size -= 2
+    d.text((((236 + W - 110) / 2) * SS, 80 * SS), text, font=_font(DISPLAY, size * SS), fill="white", anchor="mm", stroke_width=4 * SS, stroke_fill=dark)
+    out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    out.paste(img.resize((W, h + 20), Image.LANCZOS), (0, y))
+    out.save(out_png)
 
 
 def comment_card(platform: str, username: str, text: str, likes: int, out_png: Path) -> None:
@@ -119,7 +165,7 @@ def comment_card(platform: str, username: str, text: str, likes: int, out_png: P
     body = _font(ROUND, 50)
     lines = textwrap.wrap(text.strip(), width=30)[:4]
     x0, x1 = 70, W - 70
-    y0 = 640
+    y0 = 440
     y1 = y0 + 150 + 62 * len(lines)
     d.rounded_rectangle((x0 + 10, y0 + 14, x1 + 10, y1 + 14), radius=34, fill=(0, 0, 0, 120))
     d.rounded_rectangle((x0, y0, x1, y1), radius=34, fill=(255, 255, 255, 255), outline=(30, 30, 30), width=5)

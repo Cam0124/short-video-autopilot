@@ -1,7 +1,7 @@
 // Renders a world spec to a silent 1080x1920 MP4.
 //   node render.mjs spec.json out.mp4 [--fps 30] [--still 12.5 out.jpg]
 import { chromium } from 'playwright';
-import { spawn } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
 import http from 'http';
 import path from 'path';
@@ -33,15 +33,22 @@ await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
 await page.waitForFunction('window.ready === true', null, { timeout: 60000 });
 await page.evaluate((s) => window.buildWorld(s), spec);
 
+// Finishing pass in ffmpeg (cheaper here than in the software GPU): highlights glow, colours lift a little, corners darken.
+const k = spec.scale || 1, [gw, gh] = [1080, 1920].map((v) => Math.round(v * k / 2) * 2);
+const GRADE = "[0:v]format=gbrp,split[a][b];[b]scale=iw/4:ih/4:flags=fast_bilinear,curves=all='0/0 0.62/0 0.85/0.45 1/1',gblur=sigma=7,scale=" + `${gw}:${gh}` + ":flags=bilinear[g];"
+  + "[a][g]blend=all_mode=screen:all_opacity=0.38,curves=all='0/0 0.25/0.235 0.75/0.775 1/1',format=yuv420p,vignette=angle=PI/14[out]";
+
 const grab = async (t) => Buffer.from((await page.evaluate((x) => window.renderAt(x), t)).split(',')[1], 'base64');
 
 if (stills) {
   for (let i = 0; i < stills.length; i++) {
-    fs.writeFileSync(outPath.replace(/(\.\w+)?$/, `_${i}.jpg`), await grab(stills[i]));
+    const f = outPath.replace(/(\.\w+)?$/, `_${i}.jpg`);
+    const p = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'mjpeg', '-i', '-', '-filter_complex', GRADE, '-map', '[out]', '-q:v', '2', '-frames:v', '1', f], { input: await grab(stills[i]) });
+    if (p.status) console.error(String(p.stderr));
   }
 } else {
   const frames = Math.ceil(spec.duration * fps);
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(fps), '-i', '-',
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(fps), '-i', '-', '-filter_complex', GRADE, '-map', '[out]',
     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', outPath], { stdio: ['pipe', 'inherit', 'inherit'] });
   const started = Date.now();
   for (let i = 0; i < frames; i++) {

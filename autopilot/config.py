@@ -37,6 +37,7 @@ class Niche:
     target_seconds: int = 65
     kokoro_voice: str = "am_michael"  # free voice: am_adam, am_eric, am_liam, am_onyx, af_heart, af_bella, af_nova...
     kokoro_speed: float = 1.0
+    gemini_voice: str = ""  # expressive Gemini voice (free tier of the same key): Puck, Fenrir, Sadachbia, Laomedeia...; Kokoro is the backup
     format: str = "explainer"  # explainer | series | find_it
     visual_style: str = ""  # style bible added to every image prompt (series, find_it)
     series: dict = field(default_factory=dict)  # premise, hero, counter for the series format

@@ -1,0 +1,32 @@
+name: Voice samples and render speed (temporary)
+on:
+  push:
+    branches: [claude/project-thread-onlys5]
+    paths: [.github/workflows/tmp-samples.yml]
+permissions:
+  contents: read
+jobs:
+  voices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q requests pyyaml && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
+      - env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PYTHONPATH: .
+        run: python tests/tmp/voices.py
+      - uses: actions/upload-artifact@v4
+        with: { name: voices, path: samples }
+  speed:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; cd render3d && npm ci --no-audit --no-fund
+      - env: { CHROME_PATH: /usr/bin/google-chrome }
+        run: cd render3d && nproc && time node render.mjs ../tests/tmp/bench.json out.mp4

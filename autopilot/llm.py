@@ -129,8 +129,19 @@ def _backup_models(headers: dict, primary: str) -> list[str]:
     return sorted(names, key=lambda n: ("preview" in n or "exp" in n, "lite" in n, n), reverse=False)[:4]
 
 
+_WORKING: str | None = None   # the model that last answered; used first for the rest of the run
+_DEAD: set[str] = set()        # models that answered 404 or used up their daily quota this run
+_RETRY = (429, 500, 502, 503, 504)
+
+
+def _quota_gone(r) -> bool:
+    """A 429 that says the daily free quota is used up: waiting won't help today."""
+    return r.status_code == 429 and "quota" in (getattr(r, "text", "") or "").lower()
+
+
 def _gemini_raw(system: str, user: str, schema: dict | None) -> str:
-    model = env("GEMINI_TEXT_MODEL", "gemini-3.8-flash")
+    global _WORKING
+    primary = env("GEMINI_TEXT_MODEL", "gemini-3.8-flash")
     body = {
         "systemInstruction": {"parts": [{"text": system}]},
         "contents": [{"role": "user", "parts": [{"text": user}]}],
@@ -139,25 +150,44 @@ def _gemini_raw(system: str, user: str, schema: dict | None) -> str:
     if schema:
         body["generationConfig"]["responseFormat"] = {"text": {"mimeType": "APPLICATION_JSON", "schema": schema}}
     headers = {"x-goog-api-key": env("GEMINI_API_KEY"), "Content-Type": "application/json"}
-    # Gemini often answers 503 (overloaded) or 429 (busy): wait and retry, then try another flash model
+    short = env("LLM_PATIENCE") == "short"
+    # Busy (503, or 429 without "quota"): wait and retry, about 6 minutes at most (1 for comment replies).
+    # Daily quota used up (429 "quota") or missing model (404): skip straight to another flash model.
+    waits = (0, 20, 40) if short else (0, 30, 60, 120, 150)
+    model = _WORKING or primary
     r = None
-    # about 6 minutes of patience per call; a failed run is retried later anyway, and long waits burn
-    # GitHub minutes. LLM_PATIENCE=short (comment replies) gives up after about a minute.
-    waits = (0, 20, 40) if env("LLM_PATIENCE") == "short" else (0, 30, 60, 120, 150)
-    for wait in waits:
-        time.sleep(wait)
-        r = _gemini_post(model, body, headers)
-        if r.status_code not in (429, 500, 502, 503, 504):
-            break
-        print(f"[llm] {model} answered {r.status_code}, retrying")
-    if r.status_code in (429, 500, 502, 503, 504) and env("LLM_PATIENCE") != "short":
-        for alt in _backup_models(headers, model):
-            print(f"[llm] trying {alt}")
-            r = _gemini_post(alt, body, headers)
+    if model not in _DEAD:
+        for wait in waits:
+            time.sleep(wait)
+            r = _gemini_post(model, body, headers)
             if r.ok:
+                _WORKING = model
                 break
-            print(f"[llm] {alt} answered {r.status_code}: {getattr(r, 'text', '')[:200]}")
-            time.sleep(10)
+            if _quota_gone(r) or r.status_code == 404:
+                _DEAD.add(model)
+                print(f"[llm] {model} answered {r.status_code} (daily quota or missing): switching model")
+                break
+            if r.status_code not in _RETRY:
+                break
+            print(f"[llm] {model} answered {r.status_code}, retrying")
+    if r is None or (r.status_code in _RETRY + (404,) and not r.ok):
+        for rnd in range(1 if short else 3):  # a few passes over the backups, a minute apart
+            for alt in [m for m in [primary] + _backup_models(headers, primary) if m not in _DEAD and m != model or rnd]:
+                if alt in _DEAD:
+                    continue
+                print(f"[llm] trying {alt}")
+                r = _gemini_post(alt, body, headers)
+                if r.ok:
+                    _WORKING = alt
+                    break
+                print(f"[llm] {alt} answered {r.status_code}: {(getattr(r, 'text', '') or '')[:160]}")
+                if _quota_gone(r) or r.status_code == 404:
+                    _DEAD.add(alt)
+            if r is not None and r.ok:
+                break
+            time.sleep(60)
+    if r is None:
+        raise RuntimeError("Every Gemini model is out of quota for today")
     r.raise_for_status()
     parts = r.json()["candidates"][0]["content"]["parts"]
     return "".join(p.get("text", "") for p in parts if not p.get("thought"))

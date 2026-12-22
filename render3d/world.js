@@ -437,7 +437,7 @@ export class World {
       const s = glowSprite('#fff08a', 0.32, 0.9); s.userData = { x: (this.rng() - 0.5) * this.R * 1.7, z: (this.rng() - 0.5) * this.R * 1.7, y: 0.5 + this.rng() * 1.8, p: this.rng() * 6.28 };
       this.scene.add(s); this.fireflies.push(s);
     }
-    this.trader = P.build('blimp', this.rng); this.trader.visible = false; this.trader.scale.setScalar(1.25); this.scene.add(this.trader);
+    this.trader = P.build('blimp', this.rng); this.trader.visible = false; this.trader.scale.setScalar(1.05); this.scene.add(this.trader);
   }
 
   // ---------------- events ----------------
@@ -517,7 +517,7 @@ export class World {
 
   makePuffs(at, radius, n, color) {
     const m = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.3, 2), P.mat(color, { ground: false, emissive: color, emissiveIntensity: 0.35 }), n);
-    m.userData.p = Array.from({ length: n }, (_, i) => [(i / n) * 6.283 + this.rng() * 0.3, radius * (0.8 + this.rng() * 0.3), 0.25 + this.rng() * 1.0, 0.45 + this.rng() * 1.0]);
+    m.userData.p = Array.from({ length: n }, (_, i) => [(i / n) * 6.283 + this.rng() * 0.3, radius * (0.8 + this.rng() * 0.3), 0.25 + this.rng() * 1.0, (0.45 + this.rng() * 0.9) * Math.min(1, 0.45 + radius * 0.3)]);
     m.position.copy(at); m.visible = false; m.frustumCulled = false; this.island.add(m); return m;
   }
 
@@ -669,13 +669,13 @@ export class World {
       } else if (e.type === 'visitor') {
         // a trader blimp glides past the island
         const u = d / 6; this.trader.visible = u >= 0 && u < 1;
-        if (this.trader.visible) { const a = -0.9 + u * 1.9 + this.stage, r = this.R * 1.02; this.trader.position.set(Math.cos(a) * r, 4.6 + Math.sin(t * 1.4) * 0.25, Math.sin(a) * r); this.trader.rotation.set(0, -a - Math.PI / 2, Math.sin(t) * 0.05); }
+        if (this.trader.visible) { const a = -0.9 + u * 1.9 + this.stage, r = this.R * 0.7; this.trader.position.set(Math.cos(a) * r, 5.0 + Math.sin(t * 1.4) * 0.25, Math.sin(a) * r); this.trader.rotation.set(0, -a - Math.PI / 2, Math.sin(t) * 0.05); }
       } else if (e.type === 'crow_flyby') {
         // the flock swoops around the island, close enough to see in any shot
         this.crows.forEach((cr, k) => {
           const dd = d - k * 0.16; cr.visible = dd >= 0 && dd < 4.6;
           if (!cr.visible) return;
-          const at = (q) => { const a = this.stage - 1.1 + q * 0.62 + k * 0.27, r = this.R * (0.62 + 0.22 * Math.sin(q * 0.9 + k * 1.3)) + 14 * Math.max(0, 0.5 - q) + 16 * Math.max(0, q - 4); return new THREE.Vector3(Math.cos(a) * r, 3.6 + (k % 3) * 0.7 + Math.sin(q * 1.7 + k) * 0.8 + Math.max(0, q - 4) * 6, Math.sin(a) * r); };
+          const at = (q) => { const a = this.stage - 1.1 + q * 0.62 + k * 0.42, r = this.R * (0.62 + 0.22 * Math.sin(q * 0.9 + k * 1.3)) + 14 * Math.max(0, 0.5 - q) + 16 * Math.max(0, q - 4); return new THREE.Vector3(Math.cos(a) * r, 3.6 + (k % 3) * 0.7 + Math.sin(q * 1.7 + k) * 0.8 + Math.max(0, q - 4) * 6, Math.sin(a) * r); };
           cr.position.copy(at(dd)); cr.lookAt(at(dd + 0.08));
           const f = Math.sin(dd * 15 + k); cr.children.forEach((c) => { if (c.name === 'wingL') c.rotation.z = f * 0.75; if (c.name === 'wingR') c.rotation.z = -f * 0.75; });
           cr.scale.setScalar(1.7);
@@ -749,7 +749,11 @@ export class World {
         cam.position.set(target.x + Math.cos(a) * d, target.y + size * 0.28 + (close ? 0.75 : lerp(2.0, 0.9, easeOut(u))), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6; break;
       }
       case 'pip': {
-        const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), a = this.pip.rotation.y + turn * lerp(0.55, 0.15, e), d = lerp(4.9, 3.9, e);
+        const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), d = lerp(4.9, 3.9, e);
+        // film from whichever side has nothing standing in front of the lens
+        const room = (q) => Math.min(9, ...this.occupied.slice(1).map(([x, z, r]) => Math.hypot(stand.x + Math.sin(q) * 4.4 - x, stand.z + Math.cos(q) * 4.4 - z) - r));
+        const side = [0.35, -0.35, 0.8, -0.8].map((o) => 0.45 + o).reduce((best, q) => (room(q) > room(best) + 0.2 ? q : best));
+        const a = side + turn * lerp(0.2, -0.1, e);
         cam.position.set(stand.x + Math.sin(a) * d, lerp(1.15, 0.85, e), stand.z + Math.cos(a) * d); look = stand.clone().add(new THREE.Vector3(0, 0.2, 0)); cam.fov = 36; half = 6; focus = stand; lift = 0.1; break;
       }
       case 'crowd': {

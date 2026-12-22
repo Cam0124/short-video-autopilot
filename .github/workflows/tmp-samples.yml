@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: pip install -q requests pyyaml && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
+      - run: pip install -q requests pyyaml && sudo rm -f /var/lib/man-db/auto-update; sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null
       - env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PYTHONPATH: .
@@ -27,6 +27,6 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - run: sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; cd render3d && npm ci --no-audit --no-fund
+      - run: sudo rm -f /var/lib/man-db/auto-update; sudo apt-get update -qq; sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; cd render3d && npm ci --no-audit --no-fund
       - env: { CHROME_PATH: /usr/bin/google-chrome }
         run: cd render3d && nproc && time node render.mjs ../tests/tmp/bench.json out.mp4

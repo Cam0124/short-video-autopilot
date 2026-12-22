@@ -507,14 +507,14 @@ export function chick() {
 
 export function crow() {
   const g = new THREE.Group(), c = { ground: false };
-  const b = mesh(new THREE.SphereGeometry(0.25, 8, 6), '#34304a', c); b.scale.set(0.85, 0.75, 1.4); g.add(b);
-  g.add(at(mesh(new THREE.SphereGeometry(0.19, 8, 6), '#3b3654', c), 0, 0.14, 0.33));
+  const b = mesh(new THREE.SphereGeometry(0.25, 8, 6), '#4a4470', c); b.scale.set(0.85, 0.75, 1.4); g.add(b);
+  g.add(at(mesh(new THREE.SphereGeometry(0.19, 8, 6), '#544d80', c), 0, 0.14, 0.33));
   const beak = mesh(new THREE.ConeGeometry(0.07, 0.24, 8), '#ffb52e', c); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.11, 0.58); g.add(beak);
   for (const x of [-0.1, 0.1]) g.add(at(mesh(new THREE.SphereGeometry(0.045, 6, 5), '#fff36b', { emissive: '#ffe14d' }), x, 0.2, 0.47));
   const tail = mesh(new THREE.BoxGeometry(0.24, 0.05, 0.34), '#2a2740', c); tail.position.set(0, 0.02, -0.45); g.add(tail);
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); pivot.name = s < 0 ? 'wingL' : 'wingR';
-    for (let i = 0; i < 3; i++) { const f = mesh(new THREE.BoxGeometry(0.62 - i * 0.12, 0.04, 0.17), i % 2 ? '#2a2740' : '#453f63', c); f.position.set(s * (0.42 - i * 0.05), 0, 0.13 - i * 0.14); f.rotation.y = s * i * 0.16; pivot.add(f); }
+    for (let i = 0; i < 3; i++) { const f = mesh(new THREE.BoxGeometry(0.62 - i * 0.12, 0.04, 0.17), i % 2 ? '#3d3763' : '#5d5590', c); f.position.set(s * (0.42 - i * 0.05), 0, 0.13 - i * 0.14); f.rotation.y = s * i * 0.16; pivot.add(f); }
     g.add(pivot);
   }
   return g;

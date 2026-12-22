@@ -49,7 +49,7 @@ def produce(args) -> int:
     print(f"[produce] script: {vs.title}")
 
     narration = scriptmod.full_narration(vs)
-    words = voice.synthesize(narration, niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed)
+    words = voice.synthesize(narration, niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed, niche.gemini_voice)
     final = assemble.build_video(niche, vs, words, workdir / "voice.mp3", workdir, overlays)
     if niche.format == "series":
         series.commit_episode(niche, vs)
@@ -66,7 +66,8 @@ def produce_world(args, niche, video_id, workdir) -> int:
     else:
         ep, comments = island.write_episode(niche)
     print(f"[produce] episode: {ep.title}")
-    words = voice.synthesize(scriptmod.full_narration(ep), niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed)
+    words = voice.synthesize(scriptmod.full_narration(ep), niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed,
+                             niche.gemini_voice, max_seconds=70)
     final, world_after = island.produce(niche, ep, words, workdir / "voice.mp3", workdir, comments,
                                         followers=0 if args.no_publish else None)
     scriptmod.save(ep, workdir / "script.json")

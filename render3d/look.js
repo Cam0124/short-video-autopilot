@@ -94,16 +94,14 @@ export function cloudMaterial() {
     toneMapped: false,
     uniforms: { light: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, far: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, flash: { value: 0 } },
-    vertexShader: `varying vec3 vN; varying float vD;
-      void main(){ mat4 mm = modelMatrix * instanceMatrix; vN = normalize(mat3(mm) * (normal / vec3(1.0, 0.6, 1.0)));
-        vec4 mv = viewMatrix * mm * vec4(position, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv; }`,
-    fragmentShader: `uniform vec3 light, dark, far, sunDir; uniform float flash; varying vec3 vN; varying float vD;
-      void main(){ vec3 n = normalize(vN);
+    // worked out per corner, not per pixel: the shading is soft anyway and clouds fill much of the frame
+    vertexShader: `uniform vec3 light, dark, far, sunDir; uniform float flash; varying vec3 vC;
+      void main(){ mat4 mm = modelMatrix * instanceMatrix; vec3 n = normalize(mat3(mm) * (normal / vec3(1.0, 0.6, 1.0)));
+        vec4 mv = viewMatrix * mm * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
         float k = smoothstep(-0.55, 0.75, n.y * 0.75 + dot(n, sunDir) * 0.45);
-        vec3 c = mix(dark, light, k);
-        c = mix(c, far, smoothstep(45.0, 190.0, vD) * 0.85);
-        c = mix(c, vec3(1.0), flash * 0.35);
-        gl_FragColor = vec4(c, 1.0);
+        vC = mix(mix(mix(dark, light, k), far, smoothstep(45.0, 190.0, -mv.z) * 0.85), vec3(1.0), flash * 0.35); }`,
+    fragmentShader: `varying vec3 vC;
+      void main(){ gl_FragColor = vec4(vC, 1.0);
         #include <colorspace_fragment>
       }`,
   });

@@ -18,8 +18,9 @@ spec.fps = fps;
 
 const types = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.html': 'text/html' };
 const server = http.createServer((req, res) => {
-  const p = path.join(root, decodeURIComponent(req.url.split('?')[0]));
-  if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
+  const url = decodeURIComponent(req.url.split('?')[0]), base = url.startsWith('/assets/') ? path.dirname(root) : root;
+  const p = path.join(base, url);
+  if (!p.startsWith(url.startsWith('/assets/') ? path.join(base, 'assets') : root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'Content-Type': types[path.extname(p)] || 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
 }).listen(0, '127.0.0.1');

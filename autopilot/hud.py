@@ -103,9 +103,9 @@ def _icon(d: ImageDraw.ImageDraw, kind: str, x: float, y: float, s: float) -> No
         d.rectangle((x + s * .41, y + s * .62, x + s * .59, y + s * .95), fill="#8A4F2B")
 
 
-def stats_bar(stats: list[tuple[str, str]], progress: tuple[str, float] | None, accent: str, out_png: Path) -> None:
+def stats_bar(stats: list[tuple[str, str]], progress: tuple[str, float] | None, accent: str, out_png: Path, show_percent: bool = True) -> None:
     """One slim row of stat pills with icons plus a progress bar, so the island stays in view."""
-    top, bar_h = 178, 158
+    top, bar_h = 178, 180
     img = Image.new("RGBA", (W * SS, bar_h * SS), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     f = lambda path, size: _font(path, size * SS)
@@ -126,13 +126,14 @@ def stats_bar(stats: list[tuple[str, str]], progress: tuple[str, float] | None, 
         x += w + 14
     if progress:
         label, pct = progress
-        x0, x1, y0 = 150, W - 150, 104
-        d.rounded_rectangle(box(x0, y0, x1, y0 + 40), radius=20 * SS, fill=(24, 28, 64, 175))
+        x0, x1, y0, h, size = (150, W - 150, 104, 40, 24) if show_percent else (90, W - 90, 102, 64, 40)  # a countdown must be readable
+        r = h / 2
+        d.rounded_rectangle(box(x0, y0, x1, y0 + h), radius=r * SS, fill=(24, 28, 64, 175))
         fill_to = x0 + 5 + (x1 - x0 - 10) * max(0.05, min(1.0, pct / 100))
-        d.rounded_rectangle(box(x0 + 5, y0 + 5, fill_to, y0 + 35), radius=15 * SS, fill=accent)
+        d.rounded_rectangle(box(x0 + 5, y0 + 5, fill_to, y0 + h - 5), radius=(r - 5) * SS, fill=accent)
         d.rounded_rectangle(box(x0 + 14, y0 + 9, fill_to - 9, y0 + 16), radius=4 * SS, fill=(255, 255, 255, 130))
-        d.text((W / 2 * SS, (y0 + 21) * SS), f"{label.upper()}  {min(100, pct):.0f}%", font=f(DISPLAY, 24), fill="white", anchor="mm",
-               stroke_width=3 * SS, stroke_fill=(24, 28, 64))
+        d.text((W / 2 * SS, (y0 + r + 1) * SS), label.upper() + (f"  {min(100, pct):.0f}%" if show_percent else ""), font=f(DISPLAY, size), fill="white",
+               anchor="mm", stroke_width=round(size / 8) * SS, stroke_fill=(24, 28, 64))
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     out.paste(img.resize((W, bar_h), Image.LANCZOS), (0, top))
     out.save(out_png)
@@ -163,6 +164,7 @@ def comment_card(platform: str, username: str, text: str, likes: int, out_png: P
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     body = _font(ROUND, 50)
+    text = re.sub("[\u2190-\u2bff\ufe0f\U00010000-\U0010ffff]", "", text)  # the font has no emoji
     lines = textwrap.wrap(text.strip(), width=30)[:4]
     x0, x1 = 70, W - 70
     y0 = 440
@@ -181,7 +183,10 @@ def comment_card(platform: str, username: str, text: str, likes: int, out_png: P
         d.text((x0 + 40, y), line, font=body, fill=(15, 15, 20))
         y += 62
     heart = _font(DISPLAY, 46)
-    d.text((x1 - 150, y0 + 46), "♥", font=_font(ROUND, 52), fill=(255, 40, 80))
+    hx, hy = x1 - 128, y0 + 62  # drawn, because the fonts have no heart
+    d.ellipse((hx - 22, hy - 16, hx + 1, hy + 7), fill=(255, 40, 80))
+    d.ellipse((hx - 1, hy - 16, hx + 22, hy + 7), fill=(255, 40, 80))
+    d.polygon([(hx - 20, hy + 2), (hx + 20, hy + 2), (hx, hy + 26)], fill=(255, 40, 80))
     d.text((x1 - 100, y0 + 52), _short(likes), font=heart, fill=(60, 60, 70))
     img.save(out_png)
 

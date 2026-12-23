@@ -15,13 +15,13 @@ videos = lambda *times: {"videos": [{"created": t.isoformat()} for t in times]}
 
 class Slots(unittest.TestCase):
     def test_late_backup_start_finds_the_episode_made(self):
-        self.assertTrue(due_niches.made(videos(at(23, 16)), at(23, 20, 30)))   # morning slot, 5 hours late
-        self.assertTrue(due_niches.made(videos(at(23, 23)), at(24, 3, 30)))    # evening slot, after midnight
+        self.assertTrue(due_niches.made(videos(at(23, 15)), at(23, 18, 30)))   # morning slot, 4 hours late
+        self.assertTrue(due_niches.made(videos(at(23, 20)), at(24, 1, 30)))    # evening slot, after midnight
 
     def test_the_next_slot_is_not_blocked_by_the_last_episode(self):
-        self.assertFalse(due_niches.made(videos(at(23, 17, 30)), at(23, 22, 20)))
-        self.assertFalse(due_niches.made(videos(at(23, 17, 30)), at(23, 22, 15)))  # a few minutes early
-        self.assertFalse(due_niches.made(videos(at(23, 23, 50)), at(24, 15, 20)))
+        self.assertFalse(due_niches.made(videos(at(23, 15, 30)), at(23, 19, 20)))
+        self.assertFalse(due_niches.made(videos(at(23, 15, 30)), at(23, 19, 15)))  # a few minutes early
+        self.assertFalse(due_niches.made(videos(at(23, 20, 50)), at(24, 14, 20)))
 
     def test_a_failed_first_start_leaves_the_slot_open(self):
         self.assertFalse(due_niches.made({}, at(23, 20)))

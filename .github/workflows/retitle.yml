@@ -1,0 +1,21 @@
+name: Retitle videos
+
+on:
+  workflow_dispatch:
+    inputs:
+      videos:
+        description: "VIDEO_ID=day pairs, space separated, e.g. Anp9uhFfE5I=3"
+        required: true
+
+jobs:
+  retitle:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VIDEOS: ${{ inputs.videos }}
+        run: PYTHONPATH=. python scripts/retitle.py tiny-island $VIDEOS

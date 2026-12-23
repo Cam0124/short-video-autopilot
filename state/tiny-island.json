@@ -61,8 +61,11 @@
       "id": "20261223-151138",
       "topic": "Day 5",
       "title": "A crow traded a sack of stolen coins for one shiny coin",
-      "status": "pending_review",
-      "created": "2026-12-23T15:35:35+00:00"
+      "status": "scheduled",
+      "created": "2026-12-23T15:35:35+00:00",
+      "post_ids": {
+        "youtube": "m0BUKicIXrU"
+      }
     }
   ],
   "series": {

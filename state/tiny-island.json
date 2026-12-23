@@ -46,8 +46,11 @@
       "id": "20261222-221223",
       "topic": "Day 4",
       "title": "Someone wished for 1,000 years of sushi, so we built a sushi volcano",
-      "status": "pending_review",
-      "created": "2026-12-22T22:39:51+00:00"
+      "status": "scheduled",
+      "created": "2026-12-22T22:39:51+00:00",
+      "post_ids": {
+        "youtube": "8f8PL1UTZ2E"
+      }
     }
   ],
   "series": {

@@ -51,21 +51,29 @@
       "post_ids": {
         "youtube": "8f8PL1UTZ2E"
       }
+    },
+    {
+      "id": "20261223-151138",
+      "topic": "Day 5",
+      "title": "A crow traded a sack of stolen coins for one shiny coin",
+      "status": "pending_review",
+      "created": "2026-12-23T15:35:35+00:00"
     }
   ],
   "series": {
-    "episode": 4,
+    "episode": 5,
     "story": [
       "You wake up on a floating island with 100 coins and meet Pip the chick. After building a campfire and tent, rival crows appear from a nearby island just as the island edge begins to shake.",
       "We constructed a protective stone wall and planted a farm using coins dropped by passing crows. A sky storm struck the island and damaged our crops, leaving us forty coins and an urgent choice between water and navigation.",
       "We constructed a lighthouse that brought in blimp trade and saved the farm, then fended off a crow attack with a giant toaster and perfume cannon. The lighthouse beacon cracked open to reveal a mysterious ticking egg.",
-      "A sushi volcano and a wishing rainbow went up for Desiree Smith's wish, and the egg hatched into a baby crow with a golden crown. He is the Crow King's only son, the Crow King thinks we stole him, and the crow invasion strikes in six days."
+      "A sushi volcano and a wishing rainbow went up for Desiree Smith's wish, and the egg hatched into a baby crow with a golden crown. He is the Crow King's only son, the Crow King thinks we stole him, and the crow invasion strikes in six days.",
+      "A crow raid scattered our coins and broke the island's edge, but one scout dropped twelve stolen coins to grab a single shiny one. Pip built a disco ball tower, and the Crow King's army strikes in five days."
     ],
     "choice": null,
     "world": {
-      "size": 0.86,
-      "coins": 10,
-      "day": 4,
+      "size": 0.89,
+      "coins": 4,
+      "day": 5,
       "villagers": 11,
       "buildings": [
         {
@@ -1911,13 +1919,316 @@
           "x": -7.17,
           "z": 3.93,
           "rot": 5.214
+        },
+        {
+          "id": "b10",
+          "type": "custom",
+          "name": "disco ball tower",
+          "blueprint": {
+            "size": "medium",
+            "parts": [
+              {
+                "shape": "box",
+                "color": "#5b2a86",
+                "x": 0.0,
+                "y": 0.3,
+                "z": 0.0,
+                "w": 2.2,
+                "h": 0.6,
+                "d": 2.2
+              },
+              {
+                "shape": "cylinder",
+                "color": "#8e44d6",
+                "x": 0.0,
+                "y": 2.6,
+                "z": 0.0,
+                "w": 1.6,
+                "h": 4.0,
+                "d": 1.6
+              },
+              {
+                "shape": "ring",
+                "color": "#f2c14e",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.0,
+                "w": 1.75,
+                "h": 0.15,
+                "d": 1.75,
+                "finish": "shiny"
+              },
+              {
+                "shape": "ring",
+                "color": "#f2c14e",
+                "x": 0.0,
+                "y": 3.4,
+                "z": 0.0,
+                "w": 1.75,
+                "h": 0.15,
+                "d": 1.75,
+                "finish": "shiny"
+              },
+              {
+                "shape": "cylinder",
+                "color": "#5b2a86",
+                "x": 0.0,
+                "y": 4.7,
+                "z": 0.0,
+                "w": 2.2,
+                "h": 0.2,
+                "d": 2.2
+              },
+              {
+                "shape": "cylinder",
+                "color": "#c0c0c8",
+                "x": 0.0,
+                "y": 5.0,
+                "z": 0.0,
+                "w": 0.4,
+                "h": 0.5,
+                "d": 0.4,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#dfe6f0",
+                "x": 0.0,
+                "y": 6.2,
+                "z": 0.0,
+                "w": 2.4,
+                "h": 2.4,
+                "d": 2.4,
+                "finish": "shiny"
+              },
+              {
+                "shape": "box",
+                "color": "#ff4fa3",
+                "x": 0.0,
+                "y": 6.2,
+                "z": 1.2,
+                "w": 0.38,
+                "h": 0.38,
+                "d": 0.08,
+                "finish": "glow"
+              },
+              {
+                "shape": "box",
+                "color": "#4de1ff",
+                "x": 0.6,
+                "y": 6.7,
+                "z": 1.02,
+                "w": 0.34,
+                "h": 0.34,
+                "d": 0.08,
+                "ry": 25.0,
+                "finish": "glow"
+              },
+              {
+                "shape": "box",
+                "color": "#ffe14d",
+                "x": -0.6,
+                "y": 6.7,
+                "z": 1.02,
+                "w": 0.34,
+                "h": 0.34,
+                "d": 0.08,
+                "ry": -25.0,
+                "finish": "glow"
+              },
+              {
+                "shape": "box",
+                "color": "#4de1ff",
+                "x": -0.6,
+                "y": 5.7,
+                "z": 1.02,
+                "w": 0.34,
+                "h": 0.34,
+                "d": 0.08,
+                "ry": -25.0,
+                "finish": "glow"
+              },
+              {
+                "shape": "box",
+                "color": "#ff4fa3",
+                "x": 0.6,
+                "y": 5.7,
+                "z": 1.02,
+                "w": 0.34,
+                "h": 0.34,
+                "d": 0.08,
+                "ry": 25.0,
+                "finish": "glow"
+              },
+              {
+                "shape": "box",
+                "color": "#ffffff",
+                "x": 0.0,
+                "y": 6.92,
+                "z": 0.98,
+                "w": 0.32,
+                "h": 0.32,
+                "d": 0.08,
+                "rx": -35.0,
+                "finish": "glow"
+              },
+              {
+                "shape": "box",
+                "color": "#3b1a5c",
+                "x": 0.0,
+                "y": 1.15,
+                "z": 0.82,
+                "w": 0.6,
+                "h": 1.1,
+                "d": 0.1
+              },
+              {
+                "shape": "sphere",
+                "color": "#f2c14e",
+                "x": 0.18,
+                "y": 1.15,
+                "z": 0.89,
+                "w": 0.09,
+                "h": 0.09,
+                "d": 0.09,
+                "finish": "shiny"
+              },
+              {
+                "shape": "box",
+                "color": "#7fd8ff",
+                "x": 0.0,
+                "y": 3.0,
+                "z": 0.82,
+                "w": 0.45,
+                "h": 0.45,
+                "d": 0.08,
+                "finish": "glass"
+              },
+              {
+                "shape": "box",
+                "color": "#7fd8ff",
+                "x": 0.0,
+                "y": 4.0,
+                "z": 0.82,
+                "w": 0.45,
+                "h": 0.45,
+                "d": 0.08,
+                "finish": "glass"
+              },
+              {
+                "shape": "box",
+                "color": "#8b5a2b",
+                "x": 0.86,
+                "y": 2.6,
+                "z": 0.25,
+                "w": 0.1,
+                "h": 4.0,
+                "d": 0.08
+              },
+              {
+                "shape": "box",
+                "color": "#8b5a2b",
+                "x": 0.86,
+                "y": 2.6,
+                "z": -0.25,
+                "w": 0.1,
+                "h": 4.0,
+                "d": 0.08
+              },
+              {
+                "shape": "box",
+                "color": "#c98a4b",
+                "x": 0.86,
+                "y": 1.0,
+                "z": 0.0,
+                "w": 0.08,
+                "h": 0.06,
+                "d": 0.5
+              },
+              {
+                "shape": "box",
+                "color": "#c98a4b",
+                "x": 0.86,
+                "y": 1.6,
+                "z": 0.0,
+                "w": 0.08,
+                "h": 0.06,
+                "d": 0.5
+              },
+              {
+                "shape": "box",
+                "color": "#c98a4b",
+                "x": 0.86,
+                "y": 2.2,
+                "z": 0.0,
+                "w": 0.08,
+                "h": 0.06,
+                "d": 0.5
+              },
+              {
+                "shape": "box",
+                "color": "#c98a4b",
+                "x": 0.86,
+                "y": 2.8,
+                "z": 0.0,
+                "w": 0.08,
+                "h": 0.06,
+                "d": 0.5
+              },
+              {
+                "shape": "box",
+                "color": "#c98a4b",
+                "x": 0.86,
+                "y": 3.4,
+                "z": 0.0,
+                "w": 0.08,
+                "h": 0.06,
+                "d": 0.5
+              },
+              {
+                "shape": "box",
+                "color": "#c98a4b",
+                "x": 0.86,
+                "y": 4.0,
+                "z": 0.0,
+                "w": 0.08,
+                "h": 0.06,
+                "d": 0.5
+              },
+              {
+                "shape": "cone",
+                "color": "#ff4fa3",
+                "x": 0.8,
+                "y": 4.95,
+                "z": 0.6,
+                "w": 0.25,
+                "h": 0.3,
+                "d": 0.25,
+                "finish": "glow"
+              },
+              {
+                "shape": "cone",
+                "color": "#4de1ff",
+                "x": -0.8,
+                "y": 4.95,
+                "z": 0.6,
+                "w": 0.25,
+                "h": 0.3,
+                "d": 0.25,
+                "finish": "glow"
+              }
+            ]
+          },
+          "x": -2.05,
+          "z": 7.38,
+          "rot": 6.012
         }
       ],
-      "next_id": 10,
+      "next_id": 11,
       "water": 3.403
     },
-    "counter": "DAY 4 | 10 COINS",
-    "question": "How do we stop the crow army?",
+    "counter": "DAY 5 | 4 COINS",
+    "question": "How do we defend the island from the crows?",
     "past_plots": [
       "Crow invasion"
     ],
@@ -1935,12 +2246,13 @@
       "weakness": "Crows can't resist anything shiny. They forget their orders and fight each other over it, so a big sparkling decoy, or anything that dazzles, beats a wall.",
       "stakes": "The Crow King takes the lighthouse, half our coins and turns the island into his summer nest.",
       "reward": "The Crow King's glittering treasure, and his island as our second island.",
-      "step": 1,
+      "step": 2,
       "defences": [
         "Hatch the egg",
         "sushi volcano",
         "wishing rainbow",
-        "crow prince"
+        "crow prince",
+        "disco ball tower"
       ]
     },
     "people": {},

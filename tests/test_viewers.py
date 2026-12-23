@@ -104,14 +104,29 @@ class Episode(unittest.TestCase):
         self.assertTrue(any(b.from_comment == 0 and b.event == "build" and b.by == "Fox" for b in ep.scenes))
         self.assertEqual(ep.used_comments, ["c1"])
 
-    def test_rules_and_welcome_come_before_the_dilemma(self):
+    def test_welcome_comes_early_and_the_question_last(self):
         ep = self.write(self.scenes(from_comment=0), [comment(1, "a house")], ["Maple"])
         said = [b.narration for b in ep.scenes]
-        self.assertEqual(said[-7], "Welcome to the village, Maple!")
-        self.assertEqual(said[-6:-3], island.RULES[0])
+        built, join = island.RULES[0]
+        self.assertEqual(said[said.index(join) - 1], "Welcome to the village, Maple!")
+        self.assertLess(said.index(join), said.index(built))
+        self.assertEqual(said.index(built), len(said) - 4)
         world = {"size": 0.5, "coins": 5, "day": 0, "villagers": 6, "buildings": [], "next_id": 1, "water": None}
         after, _ = island._apply(world, ep)
-        self.assertEqual((ep.scenes[-6].target, after["buildings"][0]["by"]), ("b1", "Fox"))
+        self.assertEqual((ep.scenes[-4].target, after["buildings"][0]["by"]), ("b1", "Fox"))
+
+    def test_weak_openings_are_sent_back(self):
+        def problems(*said, **first):
+            beats = [dict(narration=n, shot="pan", event="build", build="house") for n in said]
+            beats[0] |= first
+            ep = island.WorldEpisode(scenes=beats, title="t", description="d", hashtags=[], question="What should scare the crows?", summary="s")
+            return " ".join(island._problems(ep, []))
+        good = ["The toaster just sneezed.", "On this island, toast is money.", "Pip buys a boat."]
+        self.assertEqual(problems(*good * 2, shot="push"), "")
+        self.assertIn("beat 1", problems(*good * 2, shot="flyin"))
+        self.assertIn("beat 1", problems(*good * 2, shot="push", event="none"))
+        self.assertIn("strange rule", problems(*good[:1] * 6, shot="push"))
+        self.assertIn("nobody", problems(*good * 2, "Nobody sent an idea yesterday.", shot="push"))
 
     def test_every_text_asks_the_same_open_question(self):
         ep = self.write(self.scenes(), [])

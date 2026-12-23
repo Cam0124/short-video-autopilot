@@ -426,7 +426,7 @@ export class World {
     cam.updateMatrixWorld();
     const close = !['flyin', 'establish', 'topdown', 'under', 'sky', 'rival'].includes(shot.camera), px = close ? 66 : 46;
     const put = (g) => {
-      if (g.person) { if (!g.person.at || (g.person.joinAt !== undefined && t < g.person.joinAt + 0.15)) return false; v.copy(g.person.at); }
+      if (g.person) { if (!g.person.at || this.blocking.has(this.people.indexOf(g.person)) || (g.person.joinAt !== undefined && t < g.person.joinAt + 0.15)) return false; v.copy(g.person.at); }
       else { const o = this.byId[g.building]; if (!o.visible) return false; box.setFromObject(o); box.getCenter(v); v.y = box.max.y + 0.15; }
       this.island.localToWorld(v);
       const h = px * perPixel * Math.max(1, -v.clone().applyMatrix4(cam.matrixWorldInverse).z);
@@ -847,8 +847,49 @@ export class World {
     return shots[shots.length - 1] || { start: 0, end: 1e9, camera: 'establish' };
   }
 
-  placeCamera(t) {
-    const s = this.shotAt(t);
+  // how much of the frame a big building fills behind the subject: 0 is open sky, 1 is a wall
+  backdrop(from, to, target) {
+    const f = new THREE.Vector2(to.x - from.x, to.z - from.z).normalize();
+    let most = 0;
+    for (const [id, o] of Object.entries(this.byId)) {
+      if (id === target || !o.visible) continue;
+      if (!o.userData.span) {
+        const was = o.scale.x; o.scale.setScalar(Math.max(was, 1));
+        o.userData.span = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); o.scale.setScalar(was);
+      }
+      const { x, y, z } = o.userData.span, dx = o.position.x - from.x, dz = o.position.z - from.z, r = (x + z) / 4;
+      const ahead = dx * f.x + dz * f.y, side = dx * -f.y + dz * f.x;
+      if (ahead < 0.5) continue;
+      const seen = ahead * 0.21;   // half the width of the picture at that distance
+      const wide = Math.max(0, Math.min(side + r, seen) - Math.max(side - r, -seen)) / (2 * seen);
+      most = Math.max(most, wide * Math.min(1, y / (ahead * 0.75)));
+    }
+    return most;
+  }
+
+  // the angle with the least building in the background, close to the preferred one
+  openAngle(preferred, offsets, cost) {
+    return offsets.map((o) => preferred + o).reduce((best, a) => { const c = cost(a) + 0.08 * Math.abs(a - preferred); return c < best.c ? { a, c } : best; }, { a: preferred, c: Infinity }).a;
+  }
+
+  // villagers who would stand at the lens or in front of the subject at any point of this shot
+  crowdBlocking(s) {
+    const out = new Set(), last = Math.max(s.start, s.end - 0.05);
+    if (!this.crowd || !['closeup', 'push', 'pan', 'pip', 'crowd'].includes(s.camera)) return out;
+    for (const t of [s.start, (s.start + last) / 2, last]) {
+      const { look } = this.pose(t, s), c = this.camera.position, dx = look.x - c.x, dz = look.z - c.z, len = Math.hypot(dx, dz) || 1;
+      const subject = s.camera === 'pip' ? len : s.camera === 'crowd' ? 0 : len * 0.75;
+      this.people.forEach((pp, i) => {
+        if (pp.joinAt !== undefined && pp.joinAt >= s.start - 0.1 && pp.joinAt < s.end) return;
+        const x = pp.x - c.x, z = pp.z - c.z, ahead = (x * dx + z * dz) / len, side = Math.abs(x * -dz + z * dx) / len;
+        if (Math.hypot(x, z) - pp.loop < 2.4 || (ahead > 0 && ahead < subject && side - pp.loop < 0.75)) out.add(i);
+      });
+    }
+    return out;
+  }
+
+  // moves the camera for shot s at time t; returns where it looks and what the shadows should cover
+  pose(t, s) {
     const u = clamp((t - s.start) / Math.max(0.01, s.end - s.start), 0, 1);
     const e = smooth(u), R = this.R, lerp = THREE.MathUtils.lerp;
     const target = this.targetPos(s.target);
@@ -877,7 +918,12 @@ export class World {
         const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), d = lerp(4.9, 3.9, e);
         // film from whichever side has nothing standing in front of the lens
         const room = (q) => Math.min(3, ...this.occupied.slice(1).flatMap(([x, z, r]) => [1.6, 2.6, 3.6, 4.6, 5.4].map((d1) => Math.hypot(stand.x + Math.sin(q) * d1 - x, stand.z + Math.cos(q) * d1 - z) - r)));
-        const side = [0.3, -0.3, 0.9, -0.9, 1.5, -1.5, 2.1, -2.1].map((o) => 0.45 + o).reduce((best, q) => (room(q) > room(best) + 0.15 && room(best) < 1.5 ? q : best));
+        if (s !== this.pipShot) {
+          this.pipShot = s;
+          this.pipSide = this.openAngle(0.45, [0.3, -0.3, 0.9, -0.9, 1.5, -1.5, 2.1, -2.1], (q) =>
+            Math.max(0, 1.5 - room(q)) * 2 + this.backdrop(new THREE.Vector3(stand.x + Math.sin(q) * 4.4, 1, stand.z + Math.cos(q) * 4.4), stand));
+        }
+        const side = this.pipSide;
         this.pip.rotation.y = side + Math.sin(t * 0.9) * 0.3;
         const a = side + turn * lerp(0.2, -0.1, e);
         cam.position.set(stand.x + Math.sin(a) * d, lerp(1.15, 0.85, e), stand.z + Math.cos(a) * d); look = stand.clone().add(new THREE.Vector3(0, 0.2, 0)); cam.fov = 36; half = 6; focus = stand; lift = 0.1; break;
@@ -888,7 +934,13 @@ export class World {
           orbit(this.stage + turn * lerp(0.16, 0, e), lerp(8.9, 8.1, e), 1.7); look = new THREE.Vector3(Math.cos(this.stage) * 2.7, 0.7, Math.sin(this.stage) * 2.7); cam.fov = 44; joinShot = true; half = 7; focus = look.clone(); break;
         }
         // low shot past a few villagers toward the village square
-        orbit(seed + turn * e * 0.35, this.peopleCount > 30 ? R * 0.75 : lerp(5.3, 4.5, e), 1.05); look = new THREE.Vector3(0, 0.75, 0); cam.fov = 40; half = 8; focus = new THREE.Vector3(0, 0, 0); break;
+        const far = this.peopleCount > 30 ? R * 0.75 : lerp(5.3, 4.5, e);
+        if (s !== this.crowdShot) {
+          this.crowdShot = s;
+          const from = (a) => new THREE.Vector3(Math.cos(a) * far, 1, Math.sin(a) * far), square = new THREE.Vector3(0, 1, 0);
+          this.crowdSide = this.openAngle(seed, [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6], (a) => Math.max(...[0, 0.35].map((k) => this.backdrop(from(a + turn * k), square))));
+        }
+        orbit(this.crowdSide + turn * e * 0.35, far, 1.05); look = new THREE.Vector3(0, 0.75, 0); cam.fov = 40; half = 8; focus = new THREE.Vector3(0, 0, 0); break;
       }
       case 'under': {
         const a = (this.water ?? seed) + turn * lerp(0.6, 0.22, e); orbit(a, R * 3.0, lerp(-R * 0.75, -R * 0.25, e)); look = new THREE.Vector3(0, -R * 0.3, 0); cam.fov = 48; wide(); break;
@@ -910,6 +962,14 @@ export class World {
         orbit(seed + turn * e * 0.4, lerp(R * 3.1, R * 2.85, e), R * lerp(1.35, 1.15, e)); look = new THREE.Vector3(0, -0.3, 0); cam.fov = 42; wide();
       }
     }
+    return { look, half, lift, focus, joinShot };
+  }
+
+  placeCamera(t) {
+    const s = this.shotAt(t), R = this.R, cam = this.camera;
+    if (s !== this.lastShot) this.blocking = this.crowdBlocking(s);
+    const { look, half, lift, focus, joinShot } = this.pose(t, s);
+    if (this.blocking.size) { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const i of this.blocking) for (const layer of this.crowd) layer.setMatrixAt(i, none); }
     // handheld drift, plus a thump when a building lands or the ground breaks
     cam.position.x += Math.sin(t * 1.7) * 0.05; cam.position.y += Math.sin(t * 2.3) * 0.04;
     let shake = 0;
@@ -933,8 +993,11 @@ export class World {
       if (q.distanceTo(c) < 1.35 && q.distanceTo(look) > 0.6) { o.visible = false; this.hidden.push(o); }
     }
     // nothing small right in front of the lens either
-    for (const l of this.lamps) l.visible = Math.hypot(l.position.x - cam.position.x, l.position.z - cam.position.z) > 3;
-    for (const ev of this.events) if (ev.stars && ev.stars.visible && ev.building.id !== s.target && half < R) ev.stars.visible = false;
+    for (const l of this.lamps) {
+      c.copy(l.position).setY(look.y); line.closestPointToPoint(c, true, q);
+      l.visible = Math.hypot(l.position.x - cam.position.x, l.position.z - cam.position.z) > 3 && (half >= R || s.camera === 'crowd' || Math.hypot(q.x - c.x, q.z - c.z) > 0.8 || q.distanceTo(look) < 0.6);
+    }
+    for (const ev of this.events) if (ev.stars && ev.building.id !== s.target && half < R) { ev.stars.visible = false; ev.dust.visible = false; }
     this.pip.visible = s.camera === 'pip' || !joinShot && cam.position.distanceTo(this.pip.position) > 3.6;
     this.sortClouds();
     this.placeTags(t, s, cut);

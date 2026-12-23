@@ -227,6 +227,9 @@ def publish(niche: Niche, video: Path, script, caption: str, when: datetime | No
     (run the workflow at posting time); YouTube schedules itself with publishAt."""
     results = {}
     title = script.title
+    day = getattr(script, "topic", "") or ""
+    if day.startswith("Day ") and not title.lower().startswith(day.lower()):
+        title = f"{day}: {title}"  # Cameron wants the day count on every episode; the writer leaves it out on purpose
     for platform, fn in (
         ("youtube", lambda: youtube(niche, video, f"{title[:90]} #shorts", caption, script.hashtags, when)),
         ("instagram", lambda: instagram(niche, video, caption)),

@@ -40,7 +40,7 @@ Instagram only allows posting through its API for Professional accounts linked t
 2. Open **Produce videos > Run workflow** to make the first episode now.
 3. It shows up under **Issues** with the script and a link to the video. Comment `/approve` to post it, or `/skip`.
 
-After the review period (`review_until` in `niches/tiny-island.yaml`) episodes post on their own at 11 AM and 6 PM Denver time.
+After the review period (`review_until` in `niches/tiny-island.yaml`) episodes post on their own at 12 PM and 5 PM Eastern (10 AM and 3 PM Denver).
 
 ## Changing the series
 

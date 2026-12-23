@@ -2,12 +2,12 @@ name: Produce videos
 
 on:
   schedule:
-    # Made about 2.5 hours before each posting time (11 AM and 6 PM Denver, in the niche file), so the previous episode has
-    # been public for hours and its most liked comment can go in, with time left to review.
+    # Made about 2.5 hours before each posting time (12 PM and 5 PM Eastern = 10 AM and 3 PM Denver, in the niche file), so the
+    # previous episode has been public for hours and its most liked comment can go in, with time left to review.
     # GitHub often starts these 3 to 5 hours late, so a Claude scheduled task starts the run on time (with on_time=true) and
     # these are only the backup. Whichever comes second finds the episode already made and stops.
-    - cron: "20 15 * * *"
-    - cron: "20 22 * * *"
+    - cron: "20 14 * * *"
+    - cron: "20 19 * * *"
   workflow_dispatch:
     inputs:
       niche:

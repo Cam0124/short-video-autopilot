@@ -7,7 +7,7 @@ import sys
 from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 
-SLOTS = (time(15, 20), time(22, 20))  # UTC
+SLOTS = (time(14, 20), time(19, 20))  # UTC
 EARLY = timedelta(minutes=10)         # a start this much before the slot still belongs to it
 
 

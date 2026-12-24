@@ -275,7 +275,7 @@ def _add_rules(ep: DesignedEpisode, day: int) -> None:
     ep.scenes[spot:spot] = block
     ep.scenes.append(Beat(narration=f"{ep.question} One word is enough!", shot="establish"))
     ep.description = f"{ep.description}\n\n{ep.question} The most liked comment gets built.\n\n{RULES_TEXT}"
-    ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built!"
+    ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! Subscribed but your name isn't in the village? Comment 'add me'."
 
 
 def _problems(ep: WorldEpisode, ideas: list[dict]) -> list[str]:

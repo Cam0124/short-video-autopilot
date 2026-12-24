@@ -74,8 +74,11 @@
       "id": "20261223-221111",
       "topic": "Day 6",
       "title": "On this island, crows pay for anything that sparkles",
-      "status": "pending_review",
-      "created": "2026-12-23T22:28:23+00:00"
+      "status": "scheduled",
+      "created": "2026-12-23T22:28:23+00:00",
+      "post_ids": {
+        "youtube": "2bfDpWi17hY"
+      }
     }
   ],
   "series": {

@@ -79,23 +79,34 @@
       "post_ids": {
         "youtube": "2bfDpWi17hY"
       }
+    },
+    {
+      "post_ids": {
+        "youtube": "YsHSAn85vYQ"
+      },
+      "id": "20261224-141110",
+      "topic": "Day 7",
+      "title": "We built an anti crow laser and it turned crows into glitter",
+      "status": "scheduled",
+      "created": "2026-12-24T14:36:36+00:00"
     }
   ],
   "series": {
-    "episode": 6,
+    "episode": 7,
     "story": [
       "You wake up on a floating island with 100 coins and meet Pip the chick. After building a campfire and tent, rival crows appear from a nearby island just as the island edge begins to shake.",
       "We constructed a protective stone wall and planted a farm using coins dropped by passing crows. A sky storm struck the island and damaged our crops, leaving us forty coins and an urgent choice between water and navigation.",
       "We constructed a lighthouse that brought in blimp trade and saved the farm, then fended off a crow attack with a giant toaster and perfume cannon. The lighthouse beacon cracked open to reveal a mysterious ticking egg.",
       "A sushi volcano and a wishing rainbow went up for Desiree Smith's wish, and the egg hatched into a baby crow with a golden crown. He is the Crow King's only son, the Crow King thinks we stole him, and the crow invasion strikes in six days.",
       "A crow raid scattered our coins and broke the island's edge, but one scout dropped twelve stolen coins to grab a single shiny one. Pip built a disco ball tower, and the Crow King's army strikes in five days.",
-      "Pip built a giant shiny spoon and crows started paying coins for anything that sparkled, and the disco ball tower froze a whole flock mid-air. The crow island drifted closer, glittering with stolen junk, and our giant spoon was stolen onto their roof as the army strikes in four days."
+      "Pip built a giant shiny spoon and crows started paying coins for anything that sparkled, and the disco ball tower froze a whole flock mid-air. The crow island drifted closer, glittering with stolen junk, and our giant spoon was stolen onto their roof as the army strikes in four days.",
+      "Nuggetmaster's anti crow laser zapped crows into glitter, Spencer Davidson's bird feeder was ignored, and Desiree Smith's glass dome held the crows off. The crows stole only our disco ball, the laser also made the crow prince glitter, its battery ran out, and the army strikes in three days."
     ],
     "choice": null,
     "world": {
-      "size": 1.16,
-      "coins": 44,
-      "day": 6,
+      "size": 1.25,
+      "coins": 6,
+      "day": 7,
       "villagers": 11,
       "buildings": [
         {
@@ -2244,13 +2255,613 @@
           "x": -2.05,
           "z": 7.38,
           "rot": 6.012
+        },
+        {
+          "id": "b12",
+          "type": "custom",
+          "by": "Nuggetmaster132",
+          "name": "anti crow laser",
+          "blueprint": {
+            "size": "medium",
+            "parts": [
+              {
+                "shape": "cylinder",
+                "color": "#5b6270",
+                "x": 0.0,
+                "y": 0.25,
+                "z": 0.0,
+                "w": 2.2,
+                "h": 0.5,
+                "d": 2.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "dome",
+                "color": "#e8323c",
+                "x": 0.0,
+                "y": 0.95,
+                "z": 0.0,
+                "w": 1.8,
+                "h": 0.9,
+                "d": 1.8,
+                "finish": "shiny"
+              },
+              {
+                "shape": "box",
+                "color": "#3d424c",
+                "x": -0.6,
+                "y": 1.1,
+                "z": 0.2,
+                "w": 0.2,
+                "h": 1.0,
+                "d": 0.4
+              },
+              {
+                "shape": "box",
+                "color": "#3d424c",
+                "x": 0.6,
+                "y": 1.1,
+                "z": 0.2,
+                "w": 0.2,
+                "h": 1.0,
+                "d": 0.4
+              },
+              {
+                "shape": "capsule",
+                "color": "#f4f4f4",
+                "x": 0.0,
+                "y": 1.9,
+                "z": 0.5,
+                "w": 1.0,
+                "h": 2.6,
+                "d": 1.0,
+                "rx": 50.0,
+                "finish": "shiny"
+              },
+              {
+                "shape": "cylinder",
+                "color": "#e8323c",
+                "x": 0.0,
+                "y": 2.16,
+                "z": 0.81,
+                "w": 1.06,
+                "h": 0.35,
+                "d": 1.06,
+                "rx": 50.0,
+                "finish": "shiny"
+              },
+              {
+                "shape": "cylinder",
+                "color": "#e8323c",
+                "x": 0.0,
+                "y": 1.58,
+                "z": 0.12,
+                "w": 1.06,
+                "h": 0.25,
+                "d": 1.06,
+                "rx": 50.0,
+                "finish": "shiny"
+              },
+              {
+                "shape": "cylinder",
+                "color": "#7a808c",
+                "x": 0.0,
+                "y": 2.93,
+                "z": 1.73,
+                "w": 0.6,
+                "h": 1.0,
+                "d": 0.6,
+                "rx": 50.0,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ff5fd2",
+                "x": 0.0,
+                "y": 3.28,
+                "z": 2.15,
+                "w": 0.85,
+                "h": 0.85,
+                "d": 0.85,
+                "finish": "glow",
+                "motion": "bob"
+              },
+              {
+                "shape": "cylinder",
+                "color": "#ffffff",
+                "x": 0.5,
+                "y": 1.9,
+                "z": 0.5,
+                "w": 0.55,
+                "h": 0.08,
+                "d": 0.55,
+                "rz": 90.0
+              },
+              {
+                "shape": "cylinder",
+                "color": "#ff2a2a",
+                "x": 0.56,
+                "y": 1.9,
+                "z": 0.5,
+                "w": 0.4,
+                "h": 0.12,
+                "d": 0.4,
+                "rz": 90.0,
+                "finish": "glow"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": 1.0,
+                "y": 0.5,
+                "z": 0.0,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": -1.0,
+                "y": 0.5,
+                "z": 0.0,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 0.5,
+                "z": 1.0,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 0.5,
+                "z": -1.0,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#fff2fb",
+                "x": 0.35,
+                "y": 3.73,
+                "z": 2.35,
+                "w": 0.15,
+                "h": 0.15,
+                "d": 0.15,
+                "finish": "glow",
+                "motion": "spin"
+              }
+            ]
+          },
+          "x": 2.57,
+          "z": 9.23,
+          "rot": 0.272
+        },
+        {
+          "id": "b13",
+          "type": "custom",
+          "by": "spencerdavidson1111",
+          "name": "giant bird feeder",
+          "blueprint": {
+            "size": "medium",
+            "parts": [
+              {
+                "shape": "cylinder",
+                "color": "#7a4a24",
+                "x": 0.0,
+                "y": 0.1,
+                "z": 0.0,
+                "w": 1.2,
+                "h": 0.2,
+                "d": 1.2
+              },
+              {
+                "shape": "cylinder",
+                "color": "#8b5a2b",
+                "x": 0.0,
+                "y": 1.6,
+                "z": 0.0,
+                "w": 0.3,
+                "h": 3.0,
+                "d": 0.3
+              },
+              {
+                "shape": "box",
+                "color": "#d9a66b",
+                "x": 0.0,
+                "y": 3.15,
+                "z": 0.0,
+                "w": 2.0,
+                "h": 0.2,
+                "d": 2.0
+              },
+              {
+                "shape": "box",
+                "color": "#7a4a24",
+                "x": 0.0,
+                "y": 3.3,
+                "z": 0.95,
+                "w": 2.0,
+                "h": 0.15,
+                "d": 0.1
+              },
+              {
+                "shape": "box",
+                "color": "#7a4a24",
+                "x": 0.0,
+                "y": 3.3,
+                "z": -0.95,
+                "w": 2.0,
+                "h": 0.15,
+                "d": 0.1
+              },
+              {
+                "shape": "box",
+                "color": "#7a4a24",
+                "x": 0.95,
+                "y": 3.3,
+                "z": 0.0,
+                "w": 0.1,
+                "h": 0.15,
+                "d": 2.0
+              },
+              {
+                "shape": "box",
+                "color": "#7a4a24",
+                "x": -0.95,
+                "y": 3.3,
+                "z": 0.0,
+                "w": 0.1,
+                "h": 0.15,
+                "d": 2.0
+              },
+              {
+                "shape": "dome",
+                "color": "#f5c518",
+                "x": 0.0,
+                "y": 3.45,
+                "z": 0.0,
+                "w": 1.7,
+                "h": 0.5,
+                "d": 1.7
+              },
+              {
+                "shape": "box",
+                "color": "#fff1d6",
+                "x": 0.0,
+                "y": 3.95,
+                "z": -0.15,
+                "w": 1.2,
+                "h": 1.0,
+                "d": 1.0
+              },
+              {
+                "shape": "pyramid",
+                "color": "#e8323c",
+                "x": 0.0,
+                "y": 4.9,
+                "z": -0.15,
+                "w": 1.7,
+                "h": 0.9,
+                "d": 1.5
+              },
+              {
+                "shape": "box",
+                "color": "#5a3518",
+                "x": 0.0,
+                "y": 3.75,
+                "z": 0.36,
+                "w": 0.35,
+                "h": 0.55,
+                "d": 0.05
+              },
+              {
+                "shape": "box",
+                "color": "#9fd8ff",
+                "x": -0.4,
+                "y": 4.1,
+                "z": 0.36,
+                "w": 0.25,
+                "h": 0.25,
+                "d": 0.05,
+                "finish": "glass"
+              },
+              {
+                "shape": "box",
+                "color": "#9fd8ff",
+                "x": 0.4,
+                "y": 4.1,
+                "z": 0.36,
+                "w": 0.25,
+                "h": 0.25,
+                "d": 0.05,
+                "finish": "glass"
+              },
+              {
+                "shape": "box",
+                "color": "#ff7fb0",
+                "x": 0.0,
+                "y": 3.27,
+                "z": 0.6,
+                "w": 0.5,
+                "h": 0.03,
+                "d": 0.3
+              },
+              {
+                "shape": "sphere",
+                "color": "#f5c518",
+                "x": 0.7,
+                "y": 3.35,
+                "z": 0.7,
+                "w": 0.18,
+                "h": 0.18,
+                "d": 0.18
+              },
+              {
+                "shape": "sphere",
+                "color": "#f5c518",
+                "x": -0.6,
+                "y": 3.35,
+                "z": -0.7,
+                "w": 0.18,
+                "h": 0.18,
+                "d": 0.18
+              },
+              {
+                "shape": "sphere",
+                "color": "#f5c518",
+                "x": 0.75,
+                "y": 3.35,
+                "z": -0.5,
+                "w": 0.18,
+                "h": 0.18,
+                "d": 0.18
+              },
+              {
+                "shape": "cylinder",
+                "color": "#8b5a2b",
+                "x": 0.0,
+                "y": 3.2,
+                "z": 1.1,
+                "w": 0.08,
+                "h": 1.6,
+                "d": 0.08,
+                "rz": 90.0
+              }
+            ]
+          },
+          "x": 4.57,
+          "z": -6.27,
+          "rot": 2.512
+        },
+        {
+          "id": "b14",
+          "type": "custom",
+          "by": "DesireeSmith",
+          "name": "growing glass dome",
+          "blueprint": {
+            "size": "large",
+            "parts": [
+              {
+                "shape": "cylinder",
+                "color": "#8d8f94",
+                "x": 0.0,
+                "y": 0.3,
+                "z": 0.0,
+                "w": 2.0,
+                "h": 0.6,
+                "d": 2.0
+              },
+              {
+                "shape": "cylinder",
+                "color": "#a4a6ab",
+                "x": 0.0,
+                "y": 0.9,
+                "z": 0.0,
+                "w": 1.6,
+                "h": 0.6,
+                "d": 1.6
+              },
+              {
+                "shape": "cylinder",
+                "color": "#c9a23a",
+                "x": 0.0,
+                "y": 1.35,
+                "z": 0.0,
+                "w": 2.6,
+                "h": 0.3,
+                "d": 2.6,
+                "finish": "shiny"
+              },
+              {
+                "shape": "dome",
+                "color": "#bfe9ff",
+                "x": 0.0,
+                "y": 3.0,
+                "z": 0.0,
+                "w": 5.0,
+                "h": 3.0,
+                "d": 5.0,
+                "finish": "glass"
+              },
+              {
+                "shape": "ring",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 1.55,
+                "z": 0.0,
+                "w": 5.0,
+                "h": 0.15,
+                "d": 5.0,
+                "finish": "shiny"
+              },
+              {
+                "shape": "ring",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 3.3,
+                "z": 0.0,
+                "w": 4.3,
+                "h": 0.12,
+                "d": 4.3,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 4.6,
+                "z": 0.0,
+                "w": 0.6,
+                "h": 0.6,
+                "d": 0.6,
+                "finish": "shiny"
+              },
+              {
+                "shape": "cone",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 5.1,
+                "z": 0.0,
+                "w": 0.3,
+                "h": 0.6,
+                "d": 0.3,
+                "finish": "shiny"
+              },
+              {
+                "shape": "box",
+                "color": "#7d7f84",
+                "x": 1.1,
+                "y": 0.25,
+                "z": 0.4,
+                "w": 0.6,
+                "h": 0.5,
+                "d": 0.5,
+                "ry": 20.0
+              },
+              {
+                "shape": "box",
+                "color": "#6f7176",
+                "x": -1.0,
+                "y": 0.2,
+                "z": 0.6,
+                "w": 0.5,
+                "h": 0.4,
+                "d": 0.5,
+                "ry": -15.0
+              },
+              {
+                "shape": "box",
+                "color": "#7d7f84",
+                "x": 0.4,
+                "y": 0.2,
+                "z": -1.1,
+                "w": 0.5,
+                "h": 0.4,
+                "d": 0.6
+              },
+              {
+                "shape": "box",
+                "color": "#6f7176",
+                "x": -0.6,
+                "y": 0.2,
+                "z": -1.0,
+                "w": 0.5,
+                "h": 0.4,
+                "d": 0.5
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": 1.25,
+                "y": 1.5,
+                "z": 0.0,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": -1.25,
+                "y": 1.5,
+                "z": 0.0,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 1.5,
+                "z": 1.25,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 1.5,
+                "z": -1.25,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.2,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffffff",
+                "x": 0.9,
+                "y": 3.9,
+                "z": 1.75,
+                "w": 0.2,
+                "h": 0.2,
+                "d": 0.1,
+                "finish": "glow"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ffffff",
+                "x": -1.2,
+                "y": 3.4,
+                "z": 1.9,
+                "w": 0.15,
+                "h": 0.15,
+                "d": 0.1,
+                "finish": "glow"
+              }
+            ]
+          },
+          "x": 5.94,
+          "z": 6.78,
+          "rot": 0.719
         }
       ],
-      "next_id": 12,
+      "next_id": 15,
       "water": 3.403
     },
-    "counter": "DAY 6 | 44 COINS",
-    "question": "What should we build before the crows attack?",
+    "counter": "DAY 7 | 6 COINS",
+    "question": "What should we add to our defences next?",
     "past_plots": [
       "Crow invasion"
     ],
@@ -2268,19 +2879,36 @@
       "weakness": "Crows can't resist anything shiny. They forget their orders and fight each other over it, so a big sparkling decoy, or anything that dazzles, beats a wall.",
       "stakes": "The Crow King takes the lighthouse, half our coins and turns the island into his summer nest.",
       "reward": "The Crow King's glittering treasure, and his island as our second island.",
-      "step": 3,
+      "step": 4,
       "defences": [
         "Hatch the egg",
         "sushi volcano",
         "wishing rainbow",
         "crow prince",
         "disco ball tower",
-        "giant shiny spoon"
+        "giant shiny spoon",
+        "anti crow laser",
+        "giant bird feeder",
+        "growing glass dome"
       ]
     },
-    "people": {},
+    "people": {
+      "UCnBH0sCT05pWil6IBZUc__A": {
+        "name": "DesireeSmith",
+        "raw": "DesireeSmith-k3m",
+        "via": "comment"
+      },
+      "UCQ065j7UvaKWx1oICqg_I5g": {
+        "name": "Ferdinandpoke",
+        "raw": "Ferdinandpoke",
+        "via": "comment"
+      }
+    },
     "used_comments": [
-      "UgxF6AIKv6xN3BhqlTd4AaABAg"
+      "UgxF6AIKv6xN3BhqlTd4AaABAg",
+      "Ugy8u2vGn3-UtfKBult4AaABAg",
+      "UgyDLV2XNzKNApj34id4AaABAg",
+      "UgxEKbAoa0EOnCJyzhl4AaABAg"
     ]
   }
 }

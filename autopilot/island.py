@@ -244,10 +244,10 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
 # ---------------- writing ----------------
 
 # (how ideas get in, how to get a villager): the second one costs a viewer two words, so it comes early, while most people are still watching
-RULES = [
-    ("Your ideas fight back: the most liked comment gets built.", "Subscribe, comment add me, and a villager gets your name."),
-    ("We bring the danger. The most liked comment gets built.", "Want your name here? Subscribe and comment add me."),
-    ("Your comments build this island. The most liked goes next.", "Subscribe and comment add me to join the village."),
+RULES = [  # the owner: always say plainly that subscribing adds you to the village
+    ("Your ideas fight back: the most liked comment gets built.", "Subscribe and you join the village, with your name overhead."),
+    ("We bring the danger. The most liked comment gets built.", "Subscribe and you become a villager here, name and all."),
+    ("Your comments build this island. The most liked goes next.", "Subscribe to join the village. Your name floats above you."),
 ]
 RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built, and subscribers join "
               "the village with their name overhead. Subscriptions private? Comment 'add me'. (Rude or private stuff is skipped.)")
@@ -266,7 +266,7 @@ def _add_rules(ep: DesignedEpisode, day: int) -> None:
     has_build = any(ep.scenes[i].event == "build" and ep.scenes[i].build != "none" for i in top)
     ep.scenes.insert(-2, Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
                               pop="The rules"))
-    block = [Beat(narration=join, shot="crowd", pop="Comment ADD ME")]
+    block = [Beat(narration=join, shot="crowd", pop="SUBSCRIBE = VILLAGER")]
     if ep.newcomers:
         block.insert(0, Beat(narration=viewers.welcome(ep.newcomers), shot="crowd", event="join", pop=f"+{len(ep.newcomers)} villager{'s' * (len(ep.newcomers) > 1)}"))
     # right after the top comment came to life and got its reaction, or a bit past halfway

@@ -1,0 +1,48 @@
+name: Instagram and Facebook
+
+# Without a tag: lists the accounts connected in Zernio and posts nothing.
+# With the tag of a review release: posts that episode now to the accounts named in the niche file.
+on:
+  workflow_dispatch:
+    inputs:
+      niche:
+        default: tiny-island
+        required: true
+      tag:
+        description: "Review release to post, e.g. review-tiny-island-20261223-221111. Blank: only check the accounts"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: meta
+
+jobs:
+  meta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      SECRETS_JSON: ${{ toJSON(secrets) }}
+      NICHE: ${{ inputs.niche }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - run: python -m autopilot.zernio "$NICHE"
+      - if: inputs.tag != ''
+        run: sudo rm -f /var/lib/man-db/auto-update; command -v ffprobe || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; }
+      - if: inputs.tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dl && gh release download "$TAG" -D dl
+          PYTHONPATH=. python scripts/post_meta.py "$NICHE" dl/final.mp4 dl/script.json "${TAG#review-$NICHE-}"
+      - if: always() && inputs.tag != ''
+        run: |
+          git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
+          git add state/ && git commit -qm "state: posted to Instagram and Facebook" || exit 0
+          for i in 1 2 3; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1

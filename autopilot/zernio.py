@@ -1,0 +1,139 @@
+"""Instagram and Facebook through Zernio (https://docs.zernio.com), free for two connected accounts.
+
+Used instead of Meta's own API, which needs a developer account behind an SMS check that never arrived.
+Secret: ZERNIO_API_KEY. The niche yaml names the account to use per platform (`zernio_accounts`), so an
+episode can never land on a personal account that happens to be connected too.
+"""
+from __future__ import annotations
+
+import hashlib
+from datetime import datetime
+from pathlib import Path
+
+import requests
+
+from .config import Niche, niche_env
+
+API = "https://zernio.com/api/v1"
+PLATFORMS = ("instagram", "facebook")
+REEL_SECONDS = 90  # Facebook's limit for a Reel; anything longer goes out as a normal Page video
+
+
+def enabled(niche: Niche) -> bool:
+    return bool(niche_env("ZERNIO_API_KEY", niche))
+
+
+def _call(niche: Niche, method: str, path: str, timeout: int = 60, **kw) -> requests.Response:
+    headers = {"Authorization": f"Bearer {niche_env('ZERNIO_API_KEY', niche)}", **kw.pop("headers", {})}
+    return requests.request(method, f"{API}{path}", headers=headers, timeout=timeout, **kw)
+
+
+def _json(r: requests.Response) -> dict:
+    if not r.ok:
+        raise RuntimeError(f"Zernio error {r.status_code}: {r.text[:250]}")
+    return r.json()
+
+
+def accounts(niche: Niche) -> list[dict]:
+    return [a for a in _json(_call(niche, "GET", "/accounts")).get("accounts", []) if a.get("platform") in PLATFORMS]
+
+
+def _plain(name: str) -> str:
+    return name.lstrip("@").strip().lower()
+
+
+def account_id(niche: Niche, platform: str) -> str:
+    """The id of the connected account that the niche names for this platform."""
+    want = niche.zernio_accounts.get(platform)
+    if not want:
+        raise RuntimeError(f"zernio_accounts in the niche file names no {platform} account")
+    found = [a for a in accounts(niche) if a["platform"] == platform]
+    for a in found:
+        if _plain(want) in (_plain(a.get("username") or ""), _plain(a.get("displayName") or "")):
+            if a.get("isActive") is False:
+                raise RuntimeError(f"{platform} account {want} needs to be reconnected in Zernio")
+            return a["_id"]
+    raise RuntimeError(f"{platform} account {want!r} isn't connected in Zernio")
+
+
+def _upload(niche: Niche, video: Path) -> str:
+    slot = _json(_call(niche, "POST", "/media/presign",
+                       json={"filename": video.name, "contentType": "video/mp4", "size": video.stat().st_size}))
+    with video.open("rb") as fh:
+        r = requests.put(slot["uploadUrl"], data=fh, headers={"Content-Type": "video/mp4"}, timeout=900)
+    r.raise_for_status()
+    return slot["publicUrl"]
+
+
+def post(niche: Niche, platform: str, video: Path, title: str, caption: str, first_comment: str,
+         when: datetime | None, seconds: float) -> dict:
+    """One post per platform, so a problem on one never holds up the other and each has its own comments."""
+    account = account_id(niche, platform)
+    options = {"firstComment": first_comment, "isAiGenerated": True}
+    if platform == "facebook" and seconds <= REEL_SECONDS:
+        options |= {"contentType": "reel", "title": title[:100]}
+    body = {"content": caption[:2200], "mediaItems": [{"type": "video", "url": _upload(niche, video)}],
+            "platforms": [{"platform": platform, "accountId": account, "platformSpecificData": options}]}
+    if when:
+        body["scheduledFor"] = when.isoformat(timespec="seconds")
+    else:
+        body["publishNow"] = True
+    # the same episode sent twice within a day (a restarted run) returns the first post instead of making a second
+    key = hashlib.sha256(f"{niche.slug}|{platform}|{title}".encode()).hexdigest()
+    r = _call(niche, "POST", "/posts", json=body, headers={"Idempotency-Key": key}, timeout=600)
+    if r.status_code == 409 and "existingPostId" in r.text:
+        got = r.json()
+        return {"platform": platform, "post_id": got.get("existingPostId") or got["details"]["existingPostId"]}
+    made = _json(r)["post"]
+    if made.get("status") in ("failed", "partial"):
+        raise RuntimeError(f"Zernio could not post to {platform}: {str(made.get('platforms'))[:250]}")
+    return {"platform": platform, "post_id": made["_id"], "publish_at": body.get("scheduledFor")}
+
+
+def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
+    try:
+        r = _call(niche, "GET", f"/inbox/comments/{post_id}", params={"accountId": account_id(niche, platform), "limit": 100})
+        found = _json(r).get("comments", [])
+    except Exception as exc:
+        print(f"[zernio] {platform} comments failed: {exc}")
+        return []
+    out = []
+    for c in found:
+        who = c.get("from") or {}
+        name = who.get("username") or who.get("name") or ""
+        if platform == "facebook":
+            name = name.split()[0] if name.split() else ""  # Facebook gives real full names: show only the first one
+        ident = who.get("id") or who.get("username")
+        out.append({"platform": platform, "post_id": post_id, "id": c["id"], "user": name,
+                    "user_id": f"{platform}:{ident}" if ident else "", "own": bool(who.get("isOwner")),
+                    "text": c.get("message") or "", "likes": c.get("likeCount") or 0})
+    return out
+
+
+def reply(niche: Niche, c: dict, message: str) -> bool:
+    try:
+        _json(_call(niche, "POST", f"/inbox/comments/{c['post_id']}", headers={"Idempotency-Key": f"reply-{c['id']}"},
+                    json={"accountId": account_id(niche, c["platform"]), "commentId": c["id"], "message": message}))
+        return True
+    except Exception as exc:
+        print(f"[zernio] reply failed on {c['platform']}: {exc}")
+        return False
+
+
+def followers(niche: Niche) -> int:
+    ids = [account_id(niche, p) for p in PLATFORMS if p in niche.platforms]
+    if not ids:
+        return 0
+    got = _json(_call(niche, "GET", "/accounts/follower-stats", params={"accountIds": ",".join(ids)}))
+    return sum(int(a.get("currentFollowers") or 0) for a in got.get("accounts", []))
+
+
+if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connected, without posting anything
+    import sys
+
+    from .config import load_niche
+    n = load_niche(sys.argv[1])
+    if not enabled(n):
+        sys.exit("ZERNIO_API_KEY is not set")
+    for a in accounts(n):
+        print(f"{a['platform']}: username={a.get('username')!r} name={a.get('displayName')!r} active={a.get('isActive')}")

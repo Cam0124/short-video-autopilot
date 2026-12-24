@@ -40,6 +40,7 @@ class Niche:
     gemini_voice: str = ""  # expressive Gemini voice (free tier of the same key): Puck, Fenrir, Sadachbia, Laomedeia...; Kokoro is the backup
     format: str = "explainer"  # explainer | series | find_it
     visual_style: str = ""  # style bible added to every image prompt (series, find_it)
+    zernio_accounts: dict = field(default_factory=dict)  # {instagram: username, facebook: Page name} for autopilot/zernio.py
     series: dict = field(default_factory=dict)  # premise, hero, counter for the series format
     ai_clip_seconds: int = 8
     research_queries: list[str] = field(default_factory=list)  # YouTube searches that find similar channels

@@ -3,6 +3,7 @@
 YouTube: Data API v3 resumable upload, scheduled with publishAt.
 Instagram: Graph API Reels with resumable upload.
 Facebook: Page Reels API.
+Both go through Zernio (zernio.py) instead when ZERNIO_API_KEY is set, which can also schedule them.
 TikTok: only audited apps may post publicly, so TikTok videos go to a manual
 queue (a GitHub issue with the file and caption) instead.
 
@@ -12,12 +13,14 @@ YT_REFRESH_TOKEN. See README for how to get them.
 from __future__ import annotations
 
 import json
+import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
 
+from . import zernio
 from .config import Niche, niche_env
 
 GRAPH = "https://graph.facebook.com/{v}"
@@ -187,7 +190,7 @@ def meta_comments(niche: Niche, platform: str, media_id: str) -> list[dict]:
 
 
 def follower_count(niche: Niche) -> int | None:
-    """YouTube subscribers + Instagram followers, for the 'every follower adds...' mechanic."""
+    """YouTube subscribers + Instagram (and, through Zernio, Facebook) followers, for the 'every follower adds...' mechanic."""
     total, found = 0, False
     try:
         token = _yt_token(niche)
@@ -200,6 +203,12 @@ def follower_count(niche: Niche) -> int | None:
                 found = True
     except Exception as exc:
         print(f"[direct] YouTube follower count failed: {exc}")
+    if zernio.enabled(niche):
+        try:
+            return total + zernio.followers(niche)
+        except Exception as exc:
+            print(f"[direct] Instagram and Facebook follower counts failed: {exc}")
+            return total if found else None
     try:
         base, token = _graph(niche)
         ig_user = niche_env("IG_USER_ID", niche)
@@ -222,18 +231,33 @@ def meta_reply(niche: Niche, platform: str, comment_id: str, message: str) -> bo
 
 # ---------------- all platforms ----------------
 
+def _for_meta(text: str) -> str:
+    """Instagram and Facebook have followers, not subscribers, and don't say who they are: "add me" is the only way in."""
+    from .island import ADD_ME_PINNED, RULES_TEXT  # not at the top: island loads the whole renderer
+    return text.replace(RULES_TEXT, "How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built. "
+                                    "Comment 'add me' to join the village with your name overhead. (Rude or private stuff is skipped.)") \
+               .replace(ADD_ME_PINNED, "Want your name in the village? Comment 'add me'.")
+
+
 def publish(niche: Niche, video: Path, script, caption: str, when: datetime | None) -> dict:
     """Posts to every free platform the niche lists. Instagram and Facebook post now
-    (run the workflow at posting time); YouTube schedules itself with publishAt."""
+    (run the workflow at posting time) unless Zernio schedules them; YouTube schedules itself with publishAt."""
     results = {}
     title = script.title
     day = getattr(script, "topic", "") or ""
     if day.startswith("Day ") and not title.lower().startswith(day.lower()):
         title = f"{day}: {title}"  # the owner wants the day count on every episode; the writer leaves it out on purpose
+
+    def meta(platform: str, own_api):
+        if not zernio.enabled(niche):
+            return own_api(niche, video, caption)
+        from .voice import duration
+        return zernio.post(niche, platform, video, title, f"{title}\n\n{_for_meta(caption)}", _for_meta(script.pinned_comment), when, duration(video))
+
     for platform, fn in (
         ("youtube", lambda: youtube(niche, video, f"{title[:90]} #shorts", caption, script.hashtags, when)),
-        ("instagram", lambda: instagram(niche, video, caption)),
-        ("facebook", lambda: facebook(niche, video, caption)),
+        ("instagram", lambda: meta("instagram", instagram)),
+        ("facebook", lambda: meta("facebook", facebook)),
     ):
         if platform not in niche.platforms:
             continue
@@ -241,6 +265,7 @@ def publish(niche: Niche, video: Path, script, caption: str, when: datetime | No
             results[platform] = fn()
         except Exception as exc:  # one platform failing must not block the others
             results[platform] = {"error": str(exc)[:300]}
+            print(f"::error::{platform} post failed: {str(exc)[:300]}", file=sys.stderr)  # shows on the run's page
     if "tiktok" in niche.platforms:
         results["tiktok"] = {"manual": True}
     return results

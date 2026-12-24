@@ -1,4 +1,4 @@
-# Setup: free version, Instagram + YouTube Shorts
+# Setup: free version, YouTube Shorts + Instagram + Facebook
 
 About 30-45 minutes, once. Every key goes in GitHub: repo **Settings > Secrets and variables > Actions > New repository secret**.
 
@@ -19,20 +19,17 @@ About 30-45 minutes, once. Every key goes in GitHub: repo **Settings > Secrets a
 6. In the scope box type `https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl`, click **Authorize APIs**, sign in with the channel's account, then **Exchange authorization code for tokens**.
 7. Save three secrets: `YT_CLIENT_ID`, `YT_CLIENT_SECRET`, `YT_REFRESH_TOKEN` (the refresh token from the playground).
 
-## 3. Instagram (optional, skip for now)
+## 3. Instagram and Facebook
 
-The series posts to YouTube only until this is done. To add Instagram later, finish these steps and put `instagram` back in `platforms` in `niches/tiny-island.yaml`.
-
-Instagram only allows posting through its API for Professional accounts linked to a Facebook Page.
+Posted through [Zernio](https://zernio.com), which is free for two connected accounts and needs no Meta developer account.
 
 1. Create the Instagram account, then **Settings > Account type and tools > Switch to professional account** (Creator is fine).
-2. Create a Facebook Page with the series name and link the Instagram account to it (Page settings > Linked accounts).
-3. Go to https://developers.facebook.com/apps, **Create app**, type **Business**.
-4. Open https://developers.facebook.com/tools/explorer, pick your app, and under **User or Page** choose **Get User Access Token** with these permissions: `instagram_basic`, `instagram_content_publish`, `instagram_manage_comments`, `pages_show_list`, `pages_read_engagement`, `business_management`.
-5. Click the blue **i** next to the token > **Open in Access Token Tool** > **Extend Access Token**. Copy the long-lived token back into the Explorer.
-6. In the Explorer run `me/accounts`. Copy your Page's `access_token` (this one does not expire) and its `id`.
-7. Run `<page id>?fields=instagram_business_account`. Copy the `id` inside.
-8. Save secrets: `META_PAGE_TOKEN` (the page token) and `IG_USER_ID` (the instagram_business_account id).
+2. Create a Facebook Page with the series name. Personal profiles can't be posted to.
+3. Sign up at https://zernio.com, connect the Instagram account and the Page, and create an API key.
+4. Save it as secret `ZERNIO_API_KEY`.
+5. Run **Actions > Instagram and Facebook** with the niche. It lists the connected accounts and posts nothing.
+6. In `niches/tiny-island.yaml`, put those names under `zernio_accounts` and add `instagram` and `facebook` to `platforms`.
+   To send an episode that is already on YouTube, run the same workflow with its review release tag.
 
 ## 4. Turn it on
 

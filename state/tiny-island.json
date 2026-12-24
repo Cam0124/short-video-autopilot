@@ -57,7 +57,12 @@
       "created": "2026-12-22T22:39:51+00:00",
       "post_ids": {
         "youtube": "8f8PL1UTZ2E"
-      }
+      },
+      "replied": [
+        "UgwGqy6FdxdnWcXG69l4AaABAg",
+        "UgxVm5IiNTbMoiTiq2d4AaABAg",
+        "UgyaWYtQdaueO4djL_14AaABAg"
+      ]
     },
     {
       "id": "20261223-151138",
@@ -68,7 +73,11 @@
       "post_ids": {
         "youtube": "m0BUKicIXrU"
       },
-      "replied": []
+      "replied": [
+        "UgxEKbAoa0EOnCJyzhl4AaABAg",
+        "Ugy8u2vGn3-UtfKBult4AaABAg",
+        "UgyDLV2XNzKNApj34id4AaABAg"
+      ]
     },
     {
       "id": "20261223-221111",
@@ -78,7 +87,10 @@
       "created": "2026-12-23T22:28:23+00:00",
       "post_ids": {
         "youtube": "2bfDpWi17hY"
-      }
+      },
+      "replied": [
+        "UgzW8lKS8JQpccXU1i14AaABAg"
+      ]
     },
     {
       "post_ids": {

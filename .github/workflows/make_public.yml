@@ -1,0 +1,21 @@
+name: Make videos public now
+
+on:
+  workflow_dispatch:
+    inputs:
+      videos:
+        description: "YouTube video ids, space separated"
+        required: true
+
+jobs:
+  public:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -q -r requirements.txt
+      - env:
+          SECRETS_JSON: ${{ toJSON(secrets) }}
+          VIDEOS: ${{ inputs.videos }}
+        run: PYTHONPATH=. python scripts/make_public.py tiny-island $VIDEOS

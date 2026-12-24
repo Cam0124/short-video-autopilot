@@ -32,7 +32,7 @@ accent_color: "#5AD1FF"
 background: ["#0E1A3A", "#3A6EA5"]
 hashtags: [commentsdecide, story, island, gaming]
 banned_topics: [gore, real people, politics]
-review_until: "2026-12-29"
+review_until: "2026-12-23"   # Cameron ended approvals on Dec 24: episodes post on their own
 posting_times: ["10:00", "15:00"]   # America/Denver = 12 PM and 5 PM Eastern, near Shorts peak hours (Cameron, Dec 23)
 timezone: America/Denver
 research_queries:

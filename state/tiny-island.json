@@ -101,10 +101,20 @@
       "title": "We built an anti crow laser and it turned crows into glitter",
       "status": "scheduled",
       "created": "2026-12-24T14:36:36+00:00"
+    },
+    {
+      "post_ids": {
+        "youtube": "XxOoXa_AtyY"
+      },
+      "id": "20261224-191057",
+      "topic": "Day 8",
+      "title": "Our laser only charges when a tiny chick runs in a hamster wheel",
+      "status": "scheduled",
+      "created": "2026-12-24T19:40:07+00:00"
     }
   ],
   "series": {
-    "episode": 7,
+    "episode": 8,
     "story": [
       "You wake up on a floating island with 100 coins and meet Pip the chick. After building a campfire and tent, rival crows appear from a nearby island just as the island edge begins to shake.",
       "We constructed a protective stone wall and planted a farm using coins dropped by passing crows. A sky storm struck the island and damaged our crops, leaving us forty coins and an urgent choice between water and navigation.",
@@ -112,13 +122,14 @@
       "A sushi volcano and a wishing rainbow went up for Desiree Smith's wish, and the egg hatched into a baby crow with a golden crown. He is the Crow King's only son, the Crow King thinks we stole him, and the crow invasion strikes in six days.",
       "A crow raid scattered our coins and broke the island's edge, but one scout dropped twelve stolen coins to grab a single shiny one. Pip built a disco ball tower, and the Crow King's army strikes in five days.",
       "Pip built a giant shiny spoon and crows started paying coins for anything that sparkled, and the disco ball tower froze a whole flock mid-air. The crow island drifted closer, glittering with stolen junk, and our giant spoon was stolen onto their roof as the army strikes in four days.",
-      "Nuggetmaster's anti crow laser zapped crows into glitter, Spencer Davidson's bird feeder was ignored, and Desiree Smith's glass dome held the crows off. The crows stole only our disco ball, the laser also made the crow prince glitter, its battery ran out, and the army strikes in three days."
+      "Nuggetmaster's anti crow laser zapped crows into glitter, Spencer Davidson's bird feeder was ignored, and Desiree Smith's glass dome held the crows off. The crows stole only our disco ball, the laser also made the crow prince glitter, its battery ran out, and the army strikes in three days.",
+      "Pip built a giant hamster wheel that recharged the anti crow laser, whose accidental rainbow beam made the glass dome glow and dazzled a trading blimp. The wheel then spun so fast that the island began drifting toward the crow island, with the army striking in two days."
     ],
     "choice": null,
     "world": {
-      "size": 1.25,
-      "coins": 6,
-      "day": 7,
+      "size": 1.28,
+      "coins": 31,
+      "day": 8,
       "villagers": 11,
       "buildings": [
         {
@@ -2867,13 +2878,287 @@
           "x": 5.94,
           "z": 6.78,
           "rot": 0.719
+        },
+        {
+          "id": "b15",
+          "type": "custom",
+          "name": "giant hamster wheel",
+          "blueprint": {
+            "size": "medium",
+            "parts": [
+              {
+                "shape": "box",
+                "color": "#ffd23f",
+                "x": 0.0,
+                "y": 0.1,
+                "z": 0.0,
+                "w": 2.4,
+                "h": 0.2,
+                "d": 1.8
+              },
+              {
+                "shape": "torus",
+                "color": "#2f7dff",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.4,
+                "w": 3.0,
+                "h": 3.0,
+                "d": 0.25,
+                "finish": "shiny"
+              },
+              {
+                "shape": "torus",
+                "color": "#2f7dff",
+                "x": 0.0,
+                "y": 2.0,
+                "z": -0.4,
+                "w": 3.0,
+                "h": 3.0,
+                "d": 0.25,
+                "finish": "shiny"
+              },
+              {
+                "shape": "cylinder",
+                "color": "#c9ced6",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.0,
+                "w": 0.2,
+                "h": 1.3,
+                "d": 0.2,
+                "rx": 90.0,
+                "finish": "shiny"
+              },
+              {
+                "shape": "sphere",
+                "color": "#ff8a1f",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.5,
+                "w": 0.4,
+                "h": 0.4,
+                "d": 0.25,
+                "finish": "glow"
+              },
+              {
+                "shape": "box",
+                "color": "#ff8a1f",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.45,
+                "w": 0.1,
+                "h": 2.8,
+                "d": 0.08
+              },
+              {
+                "shape": "box",
+                "color": "#ff8a1f",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.45,
+                "w": 0.1,
+                "h": 2.8,
+                "d": 0.08,
+                "rz": 45.0
+              },
+              {
+                "shape": "box",
+                "color": "#ff8a1f",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.45,
+                "w": 0.1,
+                "h": 2.8,
+                "d": 0.08,
+                "rz": 90.0
+              },
+              {
+                "shape": "box",
+                "color": "#ff8a1f",
+                "x": 0.0,
+                "y": 2.0,
+                "z": 0.45,
+                "w": 0.1,
+                "h": 2.8,
+                "d": 0.08,
+                "rz": 135.0
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": 1.31,
+                "y": 2.54,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 22.5
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": 0.54,
+                "y": 3.31,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 67.5
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": -0.54,
+                "y": 3.31,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 112.5
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": -1.31,
+                "y": 2.54,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 157.5
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": -1.31,
+                "y": 1.46,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 202.5
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": -0.54,
+                "y": 0.69,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 247.5
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": 0.54,
+                "y": 0.69,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 292.5
+              },
+              {
+                "shape": "box",
+                "color": "#8fc3ff",
+                "x": 1.31,
+                "y": 1.46,
+                "z": 0.0,
+                "w": 0.15,
+                "h": 0.18,
+                "d": 0.8,
+                "rz": 337.5
+              },
+              {
+                "shape": "box",
+                "color": "#f5b700",
+                "x": -0.5,
+                "y": 1.05,
+                "z": -0.65,
+                "w": 0.2,
+                "h": 2.1,
+                "d": 0.2,
+                "rz": 20.0
+              },
+              {
+                "shape": "box",
+                "color": "#f5b700",
+                "x": -0.5,
+                "y": 1.05,
+                "z": 0.65,
+                "w": 0.2,
+                "h": 2.1,
+                "d": 0.2,
+                "rz": 20.0
+              },
+              {
+                "shape": "box",
+                "color": "#f5b700",
+                "x": 0.5,
+                "y": 1.05,
+                "z": -0.65,
+                "w": 0.2,
+                "h": 2.1,
+                "d": 0.2,
+                "rz": -20.0
+              },
+              {
+                "shape": "box",
+                "color": "#f5b700",
+                "x": 0.5,
+                "y": 1.05,
+                "z": 0.65,
+                "w": 0.2,
+                "h": 2.1,
+                "d": 0.2,
+                "rz": -20.0
+              },
+              {
+                "shape": "cylinder",
+                "color": "#222222",
+                "x": 1.55,
+                "y": 1.2,
+                "z": 0.0,
+                "w": 0.22,
+                "h": 1.4,
+                "d": 0.22
+              },
+              {
+                "shape": "cylinder",
+                "color": "#222222",
+                "x": 2.1,
+                "y": 0.2,
+                "z": 0.0,
+                "w": 0.22,
+                "h": 1.1,
+                "d": 0.22,
+                "rz": 90.0
+              },
+              {
+                "shape": "box",
+                "color": "#ffd23f",
+                "x": 2.7,
+                "y": 0.22,
+                "z": 0.0,
+                "w": 0.3,
+                "h": 0.3,
+                "d": 0.35
+              }
+            ]
+          },
+          "x": 9.77,
+          "z": -2.99,
+          "rot": 1.868
         }
       ],
-      "next_id": 15,
+      "next_id": 16,
       "water": 3.403
     },
-    "counter": "DAY 7 | 6 COINS",
-    "question": "What should we add to our defences next?",
+    "counter": "DAY 8 | 31 COINS",
+    "question": "What should we build to guard our laser?",
     "past_plots": [
       "Crow invasion"
     ],
@@ -2891,7 +3176,7 @@
       "weakness": "Crows can't resist anything shiny. They forget their orders and fight each other over it, so a big sparkling decoy, or anything that dazzles, beats a wall.",
       "stakes": "The Crow King takes the lighthouse, half our coins and turns the island into his summer nest.",
       "reward": "The Crow King's glittering treasure, and his island as our second island.",
-      "step": 4,
+      "step": 5,
       "defences": [
         "Hatch the egg",
         "sushi volcano",
@@ -2901,7 +3186,8 @@
         "giant shiny spoon",
         "anti crow laser",
         "giant bird feeder",
-        "growing glass dome"
+        "growing glass dome",
+        "giant hamster wheel"
       ]
     },
     "people": {

@@ -19,7 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from . import designer, hud, llm, plot, sound, state, viewers
+from . import designer, hud, llm, plot, publish, sound, state, viewers
 from .assemble import MIN_SECONDS, _pick_music, scene_spans
 from .config import ROOT, Niche
 from .voice import Word, duration
@@ -153,6 +153,19 @@ Rules:
 - Speak to the viewer as "you". No gore, no real people, no real brands, nothing scary for kids beyond cartoon peril.
 """
 
+STORY = """
+TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said above about comments, the plot and Pip's ideas:
+- Don't use or mention viewer comments, crow attacks, countdowns or anything from earlier episodes. The other episode of the day does that.
+- It is a tiny mystery told by you, the island's ruler, in the first person: "On this island, our footprints glow at night." The rule is
+  something eerie, magical or absurd about everyday life that a stranger instantly pictures and has never seen. Don't reuse a rule from the story so far.
+- Beat 1 shows the rule already at work. Then two or three quick examples of how people here live with it, each funnier or stranger.
+  Then the one thing nobody may do, or nobody can explain. Then tonight: it happens, to you or to Pip. End on a reveal that changes what the
+  rule meant, and leave one thing unexplained.
+- Choose a rule the renderer can show with one or two custom builds, Pip, villagers, crows, weather, the time of day and the crow island.
+- "question" asks what the island should build because of what the story just revealed. The answers are built in the next episode.
+- Start the summary with the rule.
+"""
+
 
 # ---------------- persistent world ----------------
 
@@ -271,13 +284,15 @@ def _add_rules(ep: DesignedEpisode, day: int) -> None:
     top = [i for i, b in enumerate(ep.scenes) if b.from_comment == 0]
     built, join = RULES[day % len(RULES)]
     has_build = any(ep.scenes[i].event == "build" and ep.scenes[i].build != "none" for i in top)
-    ep.scenes.insert(-2, Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
+    # a standalone story keeps its reveal whole: the rules come after the last beat, and the welcome before the tension starts
+    story = ep.plot is None
+    ep.scenes.insert(len(ep.scenes) - (0 if story else 2), Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
                               pop="The rules"))
     block = [Beat(narration=join, shot="crowd", pop="SUBSCRIBE = VILLAGER")]
     if ep.newcomers:
         block.insert(0, Beat(narration=viewers.welcome(ep.newcomers), shot="crowd", event="join", pop=f"+{len(ep.newcomers)} villager{'s' * (len(ep.newcomers) > 1)}"))
     # right after the top comment came to life and got its reaction, or a bit past halfway
-    spot = top[-1] + 2 if top else round(len(ep.scenes) * 0.55)
+    spot = top[-1] + 2 if top else round(len(ep.scenes) * (0.35 if story else 0.55))
     spot = max(min(spot, len(ep.scenes) - 3), min(6, len(ep.scenes) - 3))
     ep.scenes[spot:spot] = block
     ep.scenes.append(Beat(narration=f"{ep.question} One word is enough!", shot="establish"))
@@ -312,6 +327,14 @@ def _force_top_comment(ep: WorldEpisode, idea: dict) -> None:
                              custom_name="viewer's idea", custom_look=f"What this viewer asked for: {idea['text'][:200]}", pop="Most liked", from_comment=0))
 
 
+def _is_story(niche: Niche, st: dict, ser: dict) -> bool:
+    """Is the next episode the day's standalone story? The first plot, announced before stories began, runs to its end first."""
+    slot, p = niche.series.get("story_slot"), ser.get("plot")
+    if not slot or not p or (p["step"] < plot.LAST_STEP and p.get("pace", 1) == 1):
+        return False
+    return publish.next_slot(niche, [v.get("slot", "") for v in st["videos"]]).strftime("%H:%M") == slot
+
+
 def next_day(niche: Niche) -> str:
     return f"Day {_world(niche)['day'] + 1}"
 
@@ -322,7 +345,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     w = _world(niche)
     number = ser.get("episode", 0) + 1
     crowd = viewers.gather(niche, st["videos"], ser)
-    ideas = crowd["ideas"]
+    alone = _is_story(niche, st, ser)
+    ideas = [] if alone else crowd["ideas"]  # comments wait for the next episode
 
     vote_note, voted = "This is day 1. Open with a hook that sets up the premise in one line.", ""
     if number > 1:
@@ -338,7 +362,9 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         else:
             vote_note = f"Yesterday's choice was A: {ca} or B: {cb}. Nobody voted, so Pip picked {winner}. Say Pip picked it, not the viewers."
         vote_note += " Show that result too. That was the last A or B: never offer two options again."
-    if ideas:
+    if alone:
+        vote_note = ""
+    elif ideas:
         vote_note += "\nViewer comments (index: viewer name: text), most liked first:\n" + "\n".join(
             f"{i}: {viewers.spoken(c['user'])}: {c['text'][:200]}" for i, c in enumerate(ideas))
     else:
@@ -348,9 +374,9 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     nid = w["next_id"]
     story = "\n".join(f"Day {i+1}: {s}" for i, s in enumerate(ser.get("story", [])[-12:])) or "(nothing yet)"
     bible = niche.series.get("bible", niche.description)
-    arc = plot.current(ser, niche.name, bible, story, listing)
-    system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4)))
-    ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc)}\n\n"
+    arc = None if alone else plot.current(ser, niche.name, bible, story, listing, pace=2 if niche.series.get("story_slot") else 1)
+    system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
+    ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc) if arc else 'Today: a standalone story.'}\n\n"
            f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}")
     ep = llm.structured(system, ask, WorldEpisode)
@@ -376,7 +402,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         if b.from_comment >= 0 and b.event == "build" and ideas[b.from_comment]["user"] != "a viewer":
             b.by = ideas[b.from_comment]["user"]
     new_builds = [b.custom_name if _is_custom(b) else b.build for b in ep.scenes if b.event == "build" and b.build != "none"]
-    arc["defences"] = list(dict.fromkeys(arc["defences"] + ([voted] if voted else []) + new_builds))
+    if arc:
+        arc["defences"] = list(dict.fromkeys(arc["defences"] + ([voted] if voted else []) + new_builds))
     ep.plot, ep.people = arc, crowd["people"]
     ep.newcomers = [crowd["people"][k]["name"] for k in crowd["new"]]
     ep.used_comments = [ideas[i]["id"] for i in sorted({b.from_comment for b in ep.scenes if b.from_comment >= 0 and b.event != "none"})]
@@ -394,10 +421,12 @@ def commit(niche: Niche, ep: WorldEpisode, new_world: dict) -> None:
     ser.setdefault("story", []).append(ep.summary)
     ser["choice"], ser["question"] = None, ep.question
     ser["world"] = new_world
-    if getattr(ep, "plot", None):
+    if getattr(ep, "plot", None):  # a standalone story leaves the plot where it was
         if ep.plot["step"] == 1:
             ser.setdefault("past_plots", []).append(ep.plot["title"])
-        ser["plot"], ser["people"] = ep.plot, ep.people
+        ser["plot"] = ep.plot
+    if isinstance(ep, DesignedEpisode):
+        ser["people"] = ep.people
         ser["used_comments"] = (ser.get("used_comments", []) + ep.used_comments)[-200:]
     ser["counter"] = f"DAY {new_world['day']} | {new_world['coins']} COINS"
     state.save(niche.slug, st)

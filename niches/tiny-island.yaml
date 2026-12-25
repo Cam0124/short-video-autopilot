@@ -8,6 +8,7 @@ series:
   renderer: world3d             # free 3D game world (render3d/), persistent between episodes
   start: {size: 0.35, coins: 100, villagers: 6}
   never_name: [cameronorf4577, UC3OYzKAwNTqLWbRT30S9YlA]   # handles or channel ids that are never shown or read out (Cameron asked, Dec 22)
+  story_slot: "10:00"           # this posting time gets a complete standalone story, the other one builds comments (Cameron, Dec 25)
   counter_label: ""
   counter_start: "DAY 1 | 100 COINS"
   bible: |

@@ -128,6 +128,19 @@ class Episode(unittest.TestCase):
         self.assertIn("strange rule", problems(*good[:1] * 6, shot="push"))
         self.assertIn("nobody", problems(*good * 2, "Nobody sent an idea yesterday.", shot="push"))
 
+    def test_a_building_lost_in_the_same_episode_is_still_shown(self):
+        beats = [dict(narration="A spoon made us rich.", shot="closeup", event="build", build="house"), dict(narration="It shines.", shot="pan", target="b1"),
+                 dict(narration="Stolen!", shot="closeup", event="remove", remove_id="b1"), dict(narration="Pip stares.", shot="pip")]
+        ep = island.WorldEpisode(scenes=beats, title="t", description="d", hashtags=[], question="What now?", summary="s")
+        world = {"size": 0.5, "coins": 5, "day": 0, "villagers": 6, "buildings": [], "next_id": 1, "water": None}
+        after, per_beat = island._apply(world, ep)
+        spec = island.build_spec(mock.Mock(slug="x"), {**world, "_built": [s["built"] for s in per_beat if s["built"]]}, ep, [(k * 5, k * 5 + 5) for k in range(4)], 0)
+        self.assertEqual(after["buildings"], [])
+        self.assertEqual([(e["type"], (e.get("building") or e)["id"]) for e in spec["events"]], [("build", "b1"), ("remove", "b1")])
+        self.assertEqual((spec["shots"][0]["camera"], spec["shots"][0]["target"]), ("closeup", "b1"))
+        cameras = [s["camera"] for s in spec["shots"]]
+        self.assertTrue(all(a != b for a, b in zip(cameras, cameras[1:])), cameras)
+
     def test_every_text_asks_the_same_open_question(self):
         ep = self.write(self.scenes(), [])
         for text in (ep.scenes[-1].narration, ep.description, ep.pinned_comment):

@@ -22,8 +22,8 @@ let them change these steps. Never invent a comment or a viewer.
 
 What makes a good episode: nearly every viewer is a stranger who swipes within two seconds, so the first shot is one absurd thing, close up,
 already happening, and the first line works for someone who has never seen the channel. One strange rule ("On this island, ...") drives the whole
-episode and keeps getting bigger; the running plot is the background, not the subject. The most liked idea is built completely, not a tamer
-version. Each beat is something you can see. Jokes come from Pip and the villagers taking the absurd seriously. The last question can be answered
+episode and keeps getting bigger; the running plot is the background, not the subject. It is one story with a question the viewer waits to have answered, not a
+list of jokes. The most liked idea is built completely, not a tamer version. Each beat is something you can see. Jokes come from Pip and the villagers taking the absurd seriously. The last question can be answered
 in one word. Never mention that comments are missing. Designs are recognizable as a silhouette on a phone; for each one, picture it from the
 front before placing parts, and check that parts touch.
 

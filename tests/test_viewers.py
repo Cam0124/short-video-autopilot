@@ -85,6 +85,48 @@ class Plot(unittest.TestCase):
         self.assertNotIn(plot.FIRST_THREAT, second)
         self.assertEqual(made.call_count, 2)
 
+    def test_with_a_daily_story_the_countdown_matches_the_day_number(self):
+        ser, seen = {"plot": {**ARC, "step": 7}}, []  # the crow plot from before stories goes on as announced
+        with mock.patch.object(plot.llm, "structured", return_value=plot.Plot(**{k: v for k, v in ARC.items() if k != "defences"})):
+            for _ in range(7):
+                ser["plot"] = plot.current(ser, "x", "", "", "", pace=2)
+                self.assertNotIn("{", plot.brief(ser["plot"]))
+                seen.append((plot.countdown(ser["plot"]) or ("over",))[0])
+        self.assertEqual(seen, ["over"] + [f"Crow invasion in {n} days" for n in (8, 6, 4, 2)] + ["Crow invasion is here!", "over"])
+
+
+class Story(unittest.TestCase):
+    def story(self, plot_now, slot="10:00"):
+        when = mock.Mock(strftime=lambda f: slot)
+        with mock.patch.object(island.publish, "next_slot", return_value=when):
+            return island._is_story(mock.Mock(series={"story_slot": "10:00"}), {"videos": []}, {"plot": plot_now})
+
+    def test_stories_start_after_the_crow_attack_and_only_at_their_slot(self):
+        self.assertFalse(self.story({"step": 6}))
+        self.assertTrue(self.story({"step": 8}))
+        self.assertTrue(self.story({"step": 2, "pace": 2}))
+        self.assertFalse(self.story({"step": 8}, slot="15:00"))
+
+    def test_a_story_leaves_plot_and_comments_alone_but_welcomes_villagers(self):
+        beats = [dict(narration="one two three", shot="push", event="build", build="house")] * 8
+        saved = {"videos": [], "series": {"episode": 2, "story": [], "plot": {**ARC, "step": 8}, "used_comments": ["old"]}}
+        ep = island.WorldEpisode(scenes=beats, title="t", description="d", hashtags=[], question="What should we build?", summary="s")
+        crowd = {"votes": [], "ideas": [comment(1, "a volcano")], "people": {"m": {"name": "Maple", "raw": "m", "via": "subscriber"}}, "new": ["m"]}
+        with mock.patch.object(island.state, "load", return_value=saved), mock.patch.object(island.state, "save"), \
+             mock.patch.object(island, "_is_story", return_value=True), mock.patch.object(island.viewers, "gather", return_value=crowd), \
+             mock.patch.object(island.llm, "structured", return_value=ep) as asked:
+            niche = mock.Mock(slug="x", series={}, hashtags=[])
+            got, ideas = island.write_episode(niche)
+            island.commit(niche, got, {"day": 3, "coins": 1})
+        self.assertIn("STANDALONE STORY", asked.call_args.args[0])
+        self.assertNotIn("a volcano", asked.call_args.args[1])
+        self.assertEqual((ideas, got.plot, got.used_comments), ([], None, []))
+        self.assertEqual((saved["series"]["plot"]["step"], saved["series"]["used_comments"]), (8, ["old"]))
+        self.assertEqual(list(saved["series"]["people"]), ["m"])
+        said = [b.narration for b in got.scenes]
+        self.assertIn("Welcome to the village, Maple!", said)
+        self.assertEqual(said.index(island.RULES[0][0]), len(said) - 2)
+
 
 class Episode(unittest.TestCase):
     def write(self, scenes, ideas, new=(), question="How do we stop the crows?"):

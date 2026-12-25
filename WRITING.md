@@ -24,7 +24,8 @@ What makes a good episode: nearly every viewer is a stranger who swipes within t
 already happening, and the first line works for someone who has never seen the channel. One strange rule ("On this island, ...") drives the whole
 episode and keeps getting bigger; the running plot is the background, not the subject. It is one story with a question the viewer waits to have answered, not a
 list of jokes. The most liked idea is built completely, not a tamer version. Each beat is something you can see. Jokes come from Pip and the villagers taking the absurd seriously. The last question can be answered
-in one word. Never mention that comments are missing. Designs are recognizable as a silhouette on a phone; for each one, picture it from the
+in one word. Never mention that comments are missing. After the crow plot, the noon episode is a
+standalone story and the 5 PM one builds comments; the prompt says which one it is. Designs are recognizable as a silhouette on a phone; for each one, picture it from the
 front before placing parts, and check that parts touch.
 
 Why: in the December 2026 research (`state/research/`), the breakout Shorts from similar channels were single strange rules ("In this world, the

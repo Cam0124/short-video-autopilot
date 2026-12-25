@@ -50,32 +50,45 @@ are the crows, the weather, the sky itself or the stranger, helped by strange ob
 Cartoon peril only."""
 
 
-def current(ser: dict, channel: str, bible: str, story: str, buildings: str) -> dict:
-    """The plot for the next episode, one step on from the last one, or a new plot when the last one is over."""
+def _path(p: dict) -> list[int]:
+    """The steps a plot goes through. When every other episode is a standalone story (pace 2), it skips two build-up steps, so the attack
+    is still about four real days away."""
+    return [s for s in range(1, LAST_STEP + 1) if p.get("pace", 1) == 1 or s not in (3, 4)]
+
+
+def _days_left(p: dict) -> int:
+    """Days until the attack, counted like the DAY number on screen, which goes up with every episode."""
+    path = _path(p)
+    return (path.index(ATTACK_STEP) - path.index(p["step"])) * p.get("pace", 1)
+
+
+def current(ser: dict, channel: str, bible: str, story: str, buildings: str, pace: int = 1) -> dict:
+    """The plot for the next episode, one step on from the last one, or a new plot when the last one is over.
+    pace: episodes per step for a new plot. A running plot keeps the pace it was announced with."""
     p = ser.get("plot")
     if p and p["step"] < LAST_STEP:
-        return {**p, "step": p["step"] + 1}
+        return {**p, "step": next(s for s in _path(p) if s > p["step"])}
     past = ser.get("past_plots", [])
     new = llm.structured(SYSTEM.format(channel=channel, bible=bible, build_up=ATTACK_STEP - 1),
                          f"Story so far:\n{story}\n\nOn the island:\n{buildings}\n\nEarlier plots: {', '.join(past) or 'none'}"
                          + ("" if past else f"\n\n{FIRST_THREAT}"), Plot)
-    return {**new.model_dump(), "step": 1, "defences": []}
+    return {**new.model_dump(), "step": 1, "pace": pace, "defences": []}
 
 
 def brief(p: dict) -> str:
-    left = ATTACK_STEP - p["step"]
+    left = _days_left(p)
     lines = [f"THE PLOT (yours to run): {p['title']}. {p['threat']}", f"At stake: {p['stakes']} Reward for winning: {p['reward']}",
              f"Secret weakness (never say it outright before the attack): {p['weakness']}",
              f"Built by viewers since it began: {', '.join(p['defences']) or 'nothing yet'}"]
     if left > 0:
         lines.append(f"Today's sign: {p['signs'][min(p['step'], len(p['signs'])) - 1] if p['signs'] else p['threat']}")
         lines.append(f"Say out loud that it strikes in {left} day{'s' if left > 1 else ''}, no other number.")
-    return "\n".join(lines + [f"This episode is part {p['step']} of {LAST_STEP}. " + STEPS[p["step"]].format(left=left)])
+    return "\n".join(lines + [f"This episode is part {_path(p).index(p['step']) + 1} of {len(_path(p))}. " + STEPS[p["step"]].format(left=left)])
 
 
 def countdown(p: dict | None) -> tuple[str, float] | None:
     """Label and fill of the on-screen danger bar."""
     if not p or p["step"] > ATTACK_STEP:
         return None
-    left = ATTACK_STEP - p["step"]
+    left = _days_left(p)
     return (f"{p['title']} in {left} day{'s' if left > 1 else ''}" if left else f"{p['title']} is here!"), 100 * p["step"] / ATTACK_STEP

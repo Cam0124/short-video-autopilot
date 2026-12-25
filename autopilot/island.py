@@ -496,7 +496,8 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     for b, (a, _) in zip(ep.scenes, spans):
         text = b.pop or (f"+{b.coins_change} COINS" if b.coins_change > 0 else f"{b.coins_change} COINS" if b.coins_change < 0
                          else f"+1 {(b.custom_name if _is_custom(b) and b.custom_name else b.build).upper()}" if b.event == "build" and b.build != "none" else "")
-        if text and not (featured and card_at - 1.7 < a + 0.15 < card_at + 3.2):  # the comment card has the same spot
+        # no badge on the first beat: it would cover the one thing a stranger must see
+        if a > 0 and text and not (featured and card_at - 1.7 < a + 0.15 < card_at + 3.2):  # the comment card has the same spot
             pops.append((a + 0.15, text))
     ask_start = min(spans[-1][0], max(0.0, total - 3.5))
     ass_lines = hud.word_events(words) + hud.pop_events(pops)

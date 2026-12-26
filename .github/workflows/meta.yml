@@ -3,8 +3,6 @@ name: Instagram and Facebook
 # Without a tag: lists the accounts connected in Zernio and posts nothing.
 # With the tag of an episode (or review) release: posts that episode now to the accounts named in the niche file.
 on:
-  push:  # temporary: account check before the merge
-    branches: [claude/project-thread-grtowy]
   workflow_dispatch:
     inputs:
       niche:
@@ -26,7 +24,7 @@ jobs:
     timeout-minutes: 30
     env:
       SECRETS_JSON: ${{ toJSON(secrets) }}
-      NICHE: ${{ inputs.niche || 'tiny-island' }}
+      NICHE: ${{ inputs.niche }}
       TAG: ${{ inputs.tag }}
     steps:
       - uses: actions/checkout@v4

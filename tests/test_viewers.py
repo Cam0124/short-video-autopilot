@@ -40,6 +40,16 @@ class Gather(unittest.TestCase):
         self.assertEqual([p["name"] for p in got["people"].values()], ["kiwi.kat"])
         self.assertNotIn("c1", [c["id"] for c in got["ideas"]])
 
+    def test_other_platforms_bring_ideas_but_never_villagers_or_names(self):
+        insta = [comment(1, "add me", "insta_kat", platform="instagram"), comment(2, "a volcano", "insta_kat", platform="instagram")]
+        got = self.gather([], [insta + [comment(3, "add me", "tube_kat", platform="youtube")]])
+        self.assertEqual([p["name"] for p in got["people"].values()], ["tube_kat"])
+        self.assertEqual([(c["text"], c["user"]) for c in got["ideas"]], [("a volcano", "a viewer")])
+        with mock.patch.object(viewers.direct, "_yt_token", return_value=None), mock.patch.object(viewers.direct.zernio, "enabled", return_value=True), \
+             mock.patch.object(viewers.direct.zernio, "followers", return_value=50):
+            self.assertIsNone(viewers.direct.follower_count(mock.Mock(series={})))
+            self.assertEqual(viewers.direct.follower_count(mock.Mock(series={"villagers_from": ["instagram"]})), 50)
+
     def test_rude_names_get_no_label_and_rude_comments_are_dropped(self):
         got = self.gather([{"id": "a", "title": "", "handle": "sh1t_lord"}], [[comment(1, "call me on 555 123 4567"), comment(2, "a volcano")]])
         self.assertEqual((got["people"]["a"]["name"], got["new"]), ("", []))

@@ -98,6 +98,17 @@ def status(niche: Niche, post_id: str) -> str:
         f"{t.get('status')} {t.get('platformPostUrl') or ''} {t.get('errorMessage') or t.get('error') or ''}".strip() for t in p.get("platforms", []))
 
 
+def retry(niche: Niche, post_id: str) -> str:
+    """Sends a post that failed at its posting time once more, for example after its account was reconnected."""
+    now = status(niche, post_id)
+    if now.split()[0] not in ("failed", "partial"):
+        return f"nothing to retry: {now}"
+    r = _call(niche, "POST", f"/posts/{post_id}/retry", timeout=600)
+    if r.status_code != 207:  # 207: it ran and did not fully work, which the status below explains
+        _json(r)
+    return status(niche, post_id)
+
+
 def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
     try:
         r = _call(niche, "GET", f"/inbox/comments/{post_id}", params={"accountId": account_id(niche, platform), "limit": 100})
@@ -137,16 +148,20 @@ def followers(niche: Niche, platforms: list[str]) -> int:
 
 
 if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connected and how the latest posts went, without posting anything
-    import sys
+    import sys                 # with "retry <post id>" behind it: sends that failed post again first
 
     from . import state
     from .config import load_niche
     n = load_niche(sys.argv[1])
     if not enabled(n):
         sys.exit("ZERNIO_API_KEY is not set")
+    if sys.argv[2:3] == ["retry"]:
+        print("retry:", got := retry(n, sys.argv[3]))
+        if got.startswith(("failed", "partial")):
+            sys.exit(1)
     for a in accounts(n):
         print(f"{a['platform']}: username={a.get('username')!r} name={a.get('displayName')!r} active={a.get('isActive')}")
     for v in state.load(n.slug)["videos"][-6:]:
         for platform in PLATFORMS:
             if pid := (v.get("post_ids") or {}).get(platform):
-                print(f"{v['topic']} {platform}: {status(n, pid)}; {len(got := comments(n, platform, pid))} comments, {sum(c['own'] for c in got)} of them ours")
+                print(f"{v['topic']} {platform} {pid}: {status(n, pid)}; {len(got := comments(n, platform, pid))} comments, {sum(c['own'] for c in got)} of them ours")

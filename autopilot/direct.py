@@ -21,7 +21,7 @@ from pathlib import Path
 import requests
 
 from . import zernio
-from .config import Niche, niche_env
+from .config import Niche, niche_env, villagers_from
 
 GRAPH = "https://graph.facebook.com/{v}"
 RUPLOAD = "https://rupload.facebook.com"
@@ -190,10 +190,10 @@ def meta_comments(niche: Niche, platform: str, media_id: str) -> list[dict]:
 
 
 def follower_count(niche: Niche) -> int | None:
-    """YouTube subscribers + Instagram (and, through Zernio, Facebook) followers, for the 'every follower adds...' mechanic."""
-    total, found = 0, False
+    """Followers on this island's own platforms (villagers_from), for the 'every follower adds...' mechanic."""
+    total, found, home = 0, False, villagers_from(niche)
     try:
-        token = _yt_token(niche)
+        token = _yt_token(niche) if "youtube" in home else None
         if token:
             r = requests.get("https://www.googleapis.com/youtube/v3/channels", timeout=30,
                              headers={"Authorization": f"Bearer {token}"}, params={"part": "statistics", "mine": "true"})
@@ -203,9 +203,11 @@ def follower_count(niche: Niche) -> int | None:
                 found = True
     except Exception as exc:
         print(f"[direct] YouTube follower count failed: {exc}")
+    if not set(home) & set(zernio.PLATFORMS):
+        return total if found else None
     if zernio.enabled(niche):
         try:
-            return total + zernio.followers(niche)
+            return total + zernio.followers(niche, home)
         except Exception as exc:
             print(f"[direct] Instagram and Facebook follower counts failed: {exc}")
             return total if found else None
@@ -231,12 +233,15 @@ def meta_reply(niche: Niche, platform: str, comment_id: str, message: str) -> bo
 
 # ---------------- all platforms ----------------
 
-def _for_meta(text: str) -> str:
-    """Instagram and Facebook have followers, not subscribers, and don't say who they are: "add me" is the only way in."""
+def _for_meta(niche: Niche, platform: str, text: str) -> str:
+    """Instagram and Facebook have followers, not subscribers, and don't say who they are: "add me" is the only way in,
+    and only where the island is that platform's own."""
     from .island import ADD_ME_PINNED, RULES_TEXT  # not at the top: island loads the whole renderer
+    own = platform in villagers_from(niche)
+    join = "Comment 'add me' to join the village with your name overhead. " if own else "The villagers with names are our YouTube subscribers. "
     return text.replace(RULES_TEXT, "How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built. "
-                                    "Comment 'add me' to join the village with your name overhead. (Rude or private stuff is skipped.)") \
-               .replace(ADD_ME_PINNED, "Want your name in the village? Comment 'add me'.")
+                                    f"{join}(Rude or private stuff is skipped.)") \
+               .replace(ADD_ME_PINNED, "Want your name in the village? Comment 'add me'." if own else "").strip()
 
 
 def publish(niche: Niche, video: Path, script, caption: str, when: datetime | None) -> dict:
@@ -252,7 +257,7 @@ def publish(niche: Niche, video: Path, script, caption: str, when: datetime | No
         if not zernio.enabled(niche):
             return own_api(niche, video, caption)
         from .voice import duration
-        return zernio.post(niche, platform, video, title, f"{title}\n\n{_for_meta(caption)}", _for_meta(script.pinned_comment), when, duration(video))
+        return zernio.post(niche, platform, video, title, f"{title}\n\n{_for_meta(niche, platform, caption)}", _for_meta(niche, platform, script.pinned_comment), when, duration(video))
 
     for platform, fn in (
         ("youtube", lambda: youtube(niche, video, f"{title[:90]} #shorts", caption, script.hashtags, when)),

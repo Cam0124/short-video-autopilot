@@ -128,8 +128,8 @@ def reply(niche: Niche, c: dict, message: str) -> bool:
         return False
 
 
-def followers(niche: Niche) -> int:
-    ids = [account_id(niche, p) for p in PLATFORMS if p in niche.platforms]
+def followers(niche: Niche, platforms: list[str]) -> int:
+    ids = [account_id(niche, p) for p in PLATFORMS if p in platforms and p in niche.platforms]
     if not ids:
         return 0
     got = _json(_call(niche, "GET", "/accounts/follower-stats", params={"accountIds": ",".join(ids)}))

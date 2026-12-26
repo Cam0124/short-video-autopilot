@@ -17,6 +17,7 @@ Who controls what:
   liked idea in the comments always gets built, whatever it is.
 - Subscribers become villagers with their name overhead. YouTube only names people whose subscriptions are public, so anyone
   else can comment "add me". Until then they are villagers without a name.
+- Each island belongs to the platforms in `villagers_from`: viewers from anywhere else never become villagers or get named there.
 - Names and comments are screened first. Whatever isn't cleared never reaches the script or the screen.
 - The rules are said in every episode (`RULES` in `autopilot/island.py`).
 

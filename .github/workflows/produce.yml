@@ -128,8 +128,9 @@ jobs:
       - name: Save history
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          for i in 1 2 3; do python3 scripts/private_state.py push && exit 0; sleep 10; done
-          exit 1
+          for i in 1 2 3 4 5 6 7 8; do python3 scripts/private_state.py push && exit 0; sleep $((i * 10)); done
+          # not a failed run: retry.yml would make and post the same day again
+          echo "::error::The episode is scheduled but the story was not saved. Fix this before the next episode."
       - name: Reply to new comments
         # last, and capped: a slow Gemini must never cost the episode or the minutes
         continue-on-error: true

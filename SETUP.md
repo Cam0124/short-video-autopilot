@@ -29,7 +29,7 @@ Posted through [Zernio](https://zernio.com), which is free for two connected acc
 4. Save it as secret `ZERNIO_API_KEY`.
 5. Run **Actions > Instagram and Facebook** with the niche. It lists the connected accounts and posts nothing.
 6. In `niches/tiny-island.yaml`, put those names under `zernio_accounts` and add `instagram` and `facebook` to `platforms`.
-   To send an episode that is already on YouTube, run the same workflow with its review release tag.
+   To send an episode that is already on YouTube, run the same workflow with its release tag (`episode-...`).
 
 ## 4. Turn it on
 

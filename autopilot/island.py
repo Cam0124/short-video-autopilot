@@ -264,7 +264,7 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
 # ---------------- writing ----------------
 
 # (how ideas get in, how to get a villager): the second one costs a viewer two words, so it comes early, while most people are still watching
-RULES = [  # Cameron: always say plainly that subscribing adds you to the village
+RULES = [  # always say plainly that subscribing adds you to the village
     ("Your ideas fight back: the most liked comment gets built.", "Subscribe and you join the village, with your name overhead."),
     ("We bring the danger. The most liked comment gets built.", "Subscribe and you become a villager here, name and all."),
     ("Your comments build this island. The most liked goes next.", "Subscribe to join the village. Your name floats above you."),

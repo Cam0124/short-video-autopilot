@@ -7,9 +7,9 @@ visual_style: cozy isometric 3D diorama, tiny floating island in the sky, soft c
 series:
   renderer: world3d             # free 3D game world (render3d/), persistent between episodes
   start: {size: 0.35, coins: 100, villagers: 6}
-  villagers_from: [youtube]    # only YouTube viewers live here; ideas from elsewhere count, but without a name (Cameron, Dec 26)
-  never_name: [cameronorf4577, UC3OYzKAwNTqLWbRT30S9YlA]   # handles or channel ids that are never shown or read out (Cameron asked, Dec 22)
-  story_slot: "10:00"           # this posting time gets a complete standalone story, the other one builds comments (Cameron, Dec 25)
+  villagers_from: [youtube]    # only YouTube viewers live here; ideas from elsewhere count, but without a name (decided Dec 26)
+  never_name: ["c1b66def0b088abb", "130bbe259d9acb89"]   # people never shown or read out, scrambled: python -m autopilot.config <handle or channel id>
+  story_slot: "10:00"           # this posting time gets a complete standalone story, the other one builds comments (decided Dec 25)
   counter_label: ""
   counter_start: "DAY 1 | 100 COINS"
   bible: |
@@ -24,19 +24,19 @@ series:
 topic_feeds: []
 topic_keywords: []
 voice_id: CHANGE_ME
-gemini_voice: Puck         # Cameron picked this one (voice 4 of the Dec 22 samples); free Gemini key. Delete the line to go back to Kokoro
-kokoro_voice: am_fenrir    # the backup when Gemini is down: closest free match to Puck (Cameron, Dec 22)
+gemini_voice: Puck         # the chosen one (voice 4 of the Dec 22 samples); free Gemini key. Delete the line to go back to Kokoro
+kokoro_voice: am_fenrir    # the backup when Gemini is down: closest free match to Puck (decided Dec 22)
 kokoro_speed: 1.0
 upload_post_profile: tiny-island
-platforms: [youtube, instagram]   # facebook is paused: the wrong Page is connected in Zernio (Cameron, Dec 26)
+platforms: [youtube, instagram]   # facebook is paused: the wrong Page is connected in Zernio (decided Dec 26)
 zernio_accounts: {instagram: you_build_this_island}   # the only accounts it may post to; add the right Page before facebook goes back on
 caption_color: "#FFE14D"
 accent_color: "#5AD1FF"
 background: ["#0E1A3A", "#3A6EA5"]
 hashtags: [commentsdecide, story, island, gaming]
 banned_topics: [gore, real people, politics]
-review_until: "2026-12-23"   # Cameron ended approvals on Dec 24: episodes post on their own
-posting_times: ["10:00", "15:00"]   # America/Denver = 12 PM and 5 PM Eastern, near Shorts peak hours (Cameron, Dec 23)
+review_until: "2026-12-23"   # approvals ended on Dec 24: episodes post on their own
+posting_times: ["10:00", "15:00"]   # America/Denver = 12 PM and 5 PM Eastern, near Shorts peak hours (decided Dec 23)
 timezone: America/Denver
 research_queries:
   - comments decide what happens next

@@ -1,7 +1,7 @@
 import unittest
 from unittest import mock
 
-from autopilot import island, plot, viewers
+from autopilot import brief, config, island, plot, viewers
 
 ARC = dict(title="Crow invasion", threat="Crows are coming.", signs=["feathers", "shadows", "a drum"], weakness="tickling",
            stakes="the farm", reward="a crown", defences=[])
@@ -22,7 +22,7 @@ class Gather(unittest.TestCase):
         with mock.patch.object(viewers.direct, "subscribers", return_value=subs), \
              mock.patch.object(viewers.engage, "comments", side_effect=lambda _, v: threads[v["n"]]), \
              mock.patch.object(viewers, "screen", side_effect=screen):
-            return viewers.gather(mock.Mock(series={"never_name": list(never)}), videos, ser or {})
+            return viewers.gather(mock.Mock(series={"never_name": [config.private_id(n) for n in never]}), videos, ser or {})
 
     def test_subscribers_join_once_and_leave_when_they_unsubscribe(self):
         subs = [{"id": "a", "title": "Maple", "handle": "maplefox"}, {"id": "b", "title": "Nova", "handle": ""}]
@@ -49,6 +49,16 @@ class Gather(unittest.TestCase):
              mock.patch.object(viewers.direct.zernio, "followers", return_value=50):
             self.assertIsNone(viewers.direct.follower_count(mock.Mock(series={})))
             self.assertEqual(viewers.direct.follower_count(mock.Mock(series={"villagers_from": ["instagram"]})), 50)
+
+    def test_the_saved_brief_leaves_out_people_who_asked_not_to_be_named(self):
+        niche = mock.Mock(slug="t", series={"never_name": [config.private_id("maplefox"), config.private_id("UCsecret")]})
+        with mock.patch.object(brief.state, "load", return_value={"videos": [{"id": "v", "status": "posted"}]}), \
+             mock.patch.object(brief.engage, "comments", return_value=[comment(1, "a volcano", "MapleFox"), comment(2, "hi", "kiwi")]), \
+             mock.patch.object(brief.direct, "subscribers", return_value=[{"id": "UCsecret", "title": "Real Name", "handle": "x"}, {"id": "b", "title": "", "handle": "ok"}]):
+            got = brief.collect(niche)
+        self.assertEqual([c["user"] for c in got["comments"]["v"]], ["", "kiwi"])
+        self.assertEqual([c["user_id"] for c in got["comments"]["v"]], ["", "u2"])
+        self.assertEqual([s["id"] for s in got["subscribers"]], ["b"])
 
     def test_rude_names_get_no_label_and_rude_comments_are_dropped(self):
         got = self.gather([{"id": "a", "title": "", "handle": "sh1t_lord"}], [[comment(1, "call me on 555 123 4567"), comment(2, "a volcano")]])

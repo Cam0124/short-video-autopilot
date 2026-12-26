@@ -102,8 +102,8 @@
     "platform": "youtube",
     "post_id": "VY9LFDjvt1s",
     "id": "Ugz_1U7IuEKf_VPAsrd4AaABAg",
-    "user": "cameronorf4577",
-    "user_id": "UC3OYzKAwNTqLWbRT30S9YlA",
+    "user": "",
+    "user_id": "",
     "own": false,
     "text": "An attack plane circling",
     "likes": 0
@@ -112,8 +112,8 @@
     "platform": "youtube",
     "post_id": "VY9LFDjvt1s",
     "id": "UgwnKUaRv9OZhyjZ4aJ4AaABAg",
-    "user": "cameronorf4577",
-    "user_id": "UC3OYzKAwNTqLWbRT30S9YlA",
+    "user": "",
+    "user_id": "",
     "own": false,
     "text": "A",
     "likes": 0
@@ -162,11 +162,6 @@
    "id": "UCnB5Sn3Yyjw0dCkn1_ESl-g",
    "title": "Ryder",
    "handle": "ryder-l1x"
-  },
-  {
-   "id": "UC3OYzKAwNTqLWbRT30S9YlA",
-   "title": "Cameron Orf",
-   "handle": "cameronorf4577"
   }
  ]
 }

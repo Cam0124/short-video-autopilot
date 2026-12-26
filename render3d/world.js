@@ -48,6 +48,7 @@ export class World {
     this.byId = {};
     this.animated = [];
     this.hidden = [];
+    this.acted = [];
     this.lamps = [];
     this.buildSky();
     this.buildLights();
@@ -119,6 +120,8 @@ export class World {
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);
     U.rim.value.set(this.sky.rim);
+    // after dark the lamps light up the square, so faces stay warm
+    if (this.sky.lamp) { const l = new THREE.PointLight('#ffb870', this.sky.lamp, 11, 1.6); this.lampLight = l; this.scene.add(l); }
   }
 
   // tight shadows for close shots, the whole island for wide ones
@@ -308,6 +311,7 @@ export class World {
     g.position.set(x, 0, z);
     g.rotation.y = opts.rot !== undefined ? opts.rot : Math.atan2(-x, -z) + Math.PI + (this.rng() - 0.5) * 0.5;
     g.traverse((o) => { if (o.name) this.animated.push(o); });
+    g.userData.base = g.scale.x;
     this.island.add(g);
     return g;
   }
@@ -607,6 +611,17 @@ export class World {
           return { at, burst, dust: this.makePuffs(at, 0.5, 18, '#ffd9b0'), t: 0.9 + k * 0.8 };
         });
       }
+      if (e.type === 'fire' && this.byId[e.id]) {
+        // the build charges up, then shoots: a beam, a ball or a burst of sparks
+        const c = e.color || '#ff4fd8', glow = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+        const rod = (r, color, o) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 1, 14, 1, true).translate(0, 0.5, 0), glow(color, o)); m.frustumCulled = false; m.visible = false; this.scene.add(m); return m; };
+        e.beam = e.style === 'beam' ? [rod(0.07, '#ffffff', 1), rod(0.16, c, 0.75), rod(0.34, c, 0.28)] : [];
+        e.flare = [glowSprite(c, 1, 1), glowSprite('#ffffff', 1, 0.9), glowSprite(c, 1, 0.9)]; for (const g of e.flare) { g.visible = false; this.scene.add(g); }
+        e.sparks = this.makeBurst(c, 46, 0.075, false, true); e.gold = this.makeBurst('#ffe14d', 40, 0.06, false, true); this.scene.add(e.sparks, e.gold);
+        e.smoke = this.makePuffs(new THREE.Vector3(), 0.25, 14, '#fff3e6'); this.scene.add(e.smoke);
+        if (e.style === 'shot') { e.ball = P.mesh(new THREE.SphereGeometry(0.2, 18, 12), c, { emissive: c, emissiveIntensity: 0.5 }); e.ball.visible = false; this.scene.add(e.ball); }
+        if (e.hit === 'crow') { e.crow = P.crow(); e.crow.visible = false; this.scene.add(e.crow); }
+      }
       if (e.type === 'shield') {
         e.dome = new THREE.Mesh(new THREE.SphereGeometry(this.R * 1.12, 48, 20, 0, 6.2832, 0, Math.PI / 2), new THREE.ShaderMaterial({
           transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { k: { value: 0 }, time: { value: 0 } },
@@ -700,6 +715,8 @@ export class World {
   animate(t) {
     for (const o of this.hidden) o.visible = true;
     this.hidden = [];
+    for (const o of this.acted) o.scale.setScalar(o.userData.base);
+    this.acted = [];
     const storm = this.storminess(t);
     U.time.value = t; U.wind.value = 0.35 + storm * 0.8;
     // sky + light blend towards storm
@@ -732,7 +749,7 @@ export class World {
 
     // crowd: idle bounce, cheer jumps
     let cheer = 0;
-    for (const e of this.events) if (e.type === 'cheer' || e.type === 'build' || e.type === 'coins' || e.type === 'fireworks') {
+    for (const e of this.events) if (e.type === 'cheer' || e.type === 'build' || e.type === 'coins' || e.type === 'fireworks' || e.type === 'fire') {
       const d = t - e.t; if (d > 0 && d < 2.2) cheer = Math.max(cheer, 1 - d / 2.2);
     }
     for (const e of this.events) if (e.type === 'join' && t > e.t && t < e.t + 3) cheer = Math.max(cheer, 0.55);
@@ -981,7 +998,9 @@ export class World {
         const size = this.targetSize(s.target), close = s.camera === 'closeup';
         const base = size * 1.65 + 2.1, a = this.sideFor(s, target, seed, base) + turn * (close ? 0.55 - e * 0.5 : 0.3);
         const d = close ? base * lerp(1.0, 0.92, e) : lerp(base * 1.55, base * 0.98, easeOut(u));
-        cam.position.set(target.x + Math.cos(a) * d, target.y + size * 0.28 + (close ? 0.75 : lerp(2.0, 0.9, easeOut(u))), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6; break;
+        cam.position.set(target.x + Math.cos(a) * d, target.y + size * 0.28 + (close ? 0.75 : lerp(2.0, 0.9, easeOut(u))), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6;
+        if (this.fireIn(s)) { cam.position.x += Math.cos(a) * size * 0.7; cam.position.z += Math.sin(a) * size * 0.7; look.y += size * 0.3; look.lerp(this.tipAt(s.target, look.y), 0.75); }   // room above and beside it for the shot
+        break;
       }
       case 'pip': {
         const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), d = lerp(4.9, 3.9, e);
@@ -1020,7 +1039,9 @@ export class World {
       }
       case 'pan': {
         const size = s.target ? this.targetSize(s.target) : 3, d = size * 1.6 + 3, a = this.sideFor(s, target, seed, d), side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-        cam.position.set(target.x + Math.cos(a) * d, target.y + 1.2 + size * 0.25, target.z + Math.sin(a) * d).addScaledVector(side, turn * (e - 0.5) * 3.4); cam.fov = 42; half = size + 7; break;
+        cam.position.set(target.x + Math.cos(a) * d, target.y + 1.2 + size * 0.25, target.z + Math.sin(a) * d).addScaledVector(side, turn * (e - 0.5) * 3.4); cam.fov = 42; half = size + 7;
+        if (this.fireIn(s)) { cam.position.x += Math.cos(a) * size * 0.7; cam.position.z += Math.sin(a) * size * 0.7; look.y += size * 0.3; look.lerp(this.tipAt(s.target, look.y), 0.75); }
+        break;
       }
       case 'sky': {
         // low hero angle: the island against a big sky
@@ -1043,6 +1064,7 @@ export class World {
     let shake = 0;
     for (const ev of this.events) { const d = t - ev.t - (ev.type === 'build' ? 1.2 : 0), len = ev.type === 'crumble' ? 1.6 : 0.4; if ((ev.type === 'build' || ev.type === 'crumble' || ev.type === 'remove') && d > 0 && d < len) shake = Math.max(shake, 1 - d / len); }
     for (const ev of this.events) if (ev.type === 'attack') for (const h of ev.hits) { const d = t - ev.t - h.t; if (d > 0 && d < 0.4) shake = Math.max(shake, 1 - d / 0.4); }
+    for (const ev of this.events) if (ev.type === 'fire') { const d = t - ev.t - 0.4; if (d > 0 && d < 0.35) shake = Math.max(shake, 0.8 * (1 - d / 0.35)); }
     const amp = shake * 0.012 * cam.position.distanceTo(look);
     look.x += Math.sin(t * 61) * amp; look.y += Math.sin(t * 73 + 1) * amp;
     // shift the picture up so the subject sits between the stats and the captions
@@ -1058,7 +1080,11 @@ export class World {
     if (half < R) for (const [id, o] of Object.entries(this.byId)) {
       if (id === s.target || !o.visible) continue;
       c.copy(o.position).setY(0.7); line.closestPointToPoint(c, true, q);
-      if (q.distanceTo(c) < Math.max(1.35, this.spanOf(o) + 0.35) && q.distanceTo(look) > Math.max(0.6, this.spanOf(o) * 0.6)) { o.visible = false; this.hidden.push(o); }
+      // in the foreground and inside the picture (with a margin, so it never pops while visible)
+      const fx = look.x - cam.position.x, fz = look.z - cam.position.z, len = Math.hypot(fx, fz) || 1, ox = c.x - cam.position.x, oz = c.z - cam.position.z;
+      const ahead = (ox * fx + oz * fz) / len, side = Math.abs(ox * -fz + oz * fx) / len, r = this.spanOf(o);
+      const front = s.target && s.camera !== 'crowd' && ahead > -r && ahead < len * 0.72 && side - r < Math.max(0, ahead) * 0.3 + 0.3;
+      if (front || q.distanceTo(c) < Math.max(1.35, this.spanOf(o) + 0.35) && q.distanceTo(look) > Math.max(0.6, this.spanOf(o) * 0.6)) { o.visible = false; this.hidden.push(o); }
     }
     // nothing small right in front of the lens either
     for (const l of this.lamps) {
@@ -1067,8 +1093,71 @@ export class World {
     }
     for (const ev of this.events) if (ev.stars && ev.building.id !== s.target && half < R) { ev.stars.visible = false; ev.dust.visible = false; }
     this.pip.visible = s.camera === 'pip' || !joinShot && cam.position.distanceTo(this.pip.position) > 3.6;
+    this.act(t, s);
+    // in close shots the lamp light comes from beside the camera, so faces are lit and not only backs
+    if (this.lampLight) { if (half < R) this.lampLight.position.lerpVectors(look, cam.position, 0.55).add(new THREE.Vector3(0.8, 1.3, 0)); else this.lampLight.position.set(0, 2.6, 0); }
     this.sortClouds(); this.cullMeadow();
     this.placeTags(t, s, cut);
+  }
+
+  tipAt(id, y) { const o = this.byId[id]; o.userData.tip = o.userData.tip || this.tipOf(o); return o.userData.tip.clone().setY(y); }
+
+  // the middle of a build's topmost bit, which is where its nozzle, lamp or lid usually is
+  tipOf(o) {
+    const v = new THREE.Vector3(), pts = []; o.updateWorldMatrix(true, true);
+    o.traverse((m) => { if (!m.isMesh || !m.visible) return; const p = m.geometry.attributes.position; for (let i = 0; i < p.count; i += 2) pts.push(v.fromBufferAttribute(p, i).applyMatrix4(m.matrixWorld).clone()); });
+    const top = pts.reduce((a, p) => Math.max(a, p.y), -1e9), low = pts.reduce((a, p) => Math.min(a, p.y), 1e9), tip = pts.filter((p) => p.y > top - (top - low) * 0.12);
+    return tip.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(tip.length);
+  }
+
+  fireIn(s) { return this.events.find((ev) => ev.type === 'fire' && ev.flare && ev.id === s.target && ev.t >= s.start - 1 && ev.t < s.end); }
+
+  // Builds react: a bounce when the camera cuts to one, and a squash and kick when it fires. Runs after the camera is placed,
+  // so the framing never wobbles with them.
+  act(t, s) {
+    const cam = this.camera, squash = (o, k) => { const b = o.userData.base ?? (o.userData.base = o.scale.x); o.scale.set(b * (1 - k * 0.5), b * (1 + k), b * (1 - k * 0.5)); this.acted.push(o); };
+    const o = this.byId[s.target], d = t - s.start - 0.08;
+    const busy = this.events.some((e) => (e.type === 'build' && e.building?.id === s.target && t < e.t + 2.2) || (e.type === 'remove' && e.id === s.target) || (e.type === 'fire' && e.id === s.target));
+    if (o && !busy && ['closeup', 'push', 'pan'].includes(s.camera) && d > 0 && d < 0.8) squash(o, Math.sin(d * 17) * Math.exp(-d * 5.5) * 0.12);
+    for (const e of this.events) if (e.type === 'fire' && e.flare) {
+      const q = t - e.t, from = this.byId[e.id], on = q >= 0 && q < 2.2 && from.visible, CHARGE = 0.4;
+      for (const m of [...e.beam, ...e.flare]) m.visible = false;
+      if (e.ball) e.ball.visible = false; if (e.crow) e.crow.visible = false;
+      this.updateBurst(e.sparks, -1, 1); this.updateBurst(e.gold, -1, 1); this.updatePuffs(e.smoke, -1);
+      if (!on) { e.aim = null; continue; }
+      if (!e.aim) {   // aims into the free sky beside the build, as seen from this shot
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(cam.quaternion);
+        const muzzle = this.tipOf(from), lean = muzzle.clone().sub(from.position).dot(right), side = lean > 0 ? 1 : -1;   // the way it points
+        const reach = Math.max(1.5, cam.position.distanceTo(muzzle) * 0.27);
+        const at = muzzle.clone().project(cam), room = (0.68 - side * at.x) * cam.position.distanceTo(muzzle) * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2)) * cam.aspect;   // to stay inside the picture
+        e.aim = { muzzle, end: muzzle.clone().addScaledVector(right, side * Math.min(reach * 0.55, room)).add(new THREE.Vector3(0, reach * 0.46, 0)), right, side, reach };
+      }
+      const { muzzle, end, right, side, reach } = e.aim, fire = q - CHARGE, travel = e.style === 'shot' ? 0.32 : 0.05, hit = fire - travel;
+      const kick = fire < 0 ? -0.13 * easeOut(q / CHARGE) : Math.sin(fire * 15) * Math.exp(-fire * 5) * 0.2;
+      squash(from, kick + (fire > 0 && fire < 0.95 && e.beam.length ? Math.sin(t * 55) * 0.012 : 0));
+      const [ball, core, far] = e.flare, grow = fire < 0 ? q / CHARGE : Math.max(0, 1 - fire / 0.9);
+      ball.visible = core.visible = grow > 0; ball.position.copy(muzzle); core.position.copy(muzzle);
+      ball.scale.setScalar((0.6 + reach * 0.75) * grow * (1 + 0.12 * Math.sin(t * 47))); core.scale.setScalar(reach * 0.35 * grow);
+      if (fire >= 0) {
+        const wide = Math.min(1, fire / 0.06) * clamp((0.95 - fire) / 0.2, 0, 1), to = end.clone().addScaledVector(right, side * Math.sin(fire * 5) * 0.12), dir = to.clone().sub(muzzle);
+        for (const [i, m] of e.beam.entries()) {
+          m.visible = wide > 0; m.position.copy(muzzle); m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
+          const w = wide * reach * 0.42 * (1 + 0.16 * Math.sin(t * 61 + i * 2)); m.scale.set(w, dir.length() * (e.hit ? 1 : 6), w);   // with nothing to hit it runs on into the sky
+        }
+        if (e.ball && hit < 0) { const u = fire / travel; e.ball.visible = true; e.ball.position.copy(muzzle).lerp(end, u); e.ball.position.y += Math.sin(u * Math.PI) * reach * 0.15; e.ball.scale.setScalar(reach * 0.5); }
+        if (e.style !== 'beam') { e.smoke.position.copy(muzzle).addScaledVector(UP, -0.15); this.updatePuffs(e.smoke, fire, 0.9); }
+        const mark = e.style === 'burst' ? muzzle : end;
+        if (e.style !== 'beam' || e.hit) {
+          e.sparks.position.copy(mark); e.gold.position.copy(mark); this.updateBurst(e.sparks, hit, 1.2, 3); this.updateBurst(e.gold, hit - 0.04, 1.4, 3);
+          far.visible = hit > 0 && hit < 0.5; far.position.copy(mark); far.scale.setScalar(reach * 1.5 * (1 - clamp(hit / 0.5, 0, 1)));
+        }
+      }
+      if (e.crow && hit < 0.06) {   // the victim flaps in, right into it
+        const u = clamp((q + 0.05) / (CHARGE + travel + 0.1), 0, 1); e.crow.visible = true;
+        e.crow.position.copy(end).addScaledVector(right, side * (1 - u) * reach * 0.6).addScaledVector(UP, (1 - u) * reach * 0.35); e.crow.lookAt(muzzle); e.crow.scale.setScalar(reach * 0.36);
+        const f = Math.sin(t * 22); e.crow.children.forEach((c) => { if (c.name === 'wingL') c.rotation.z = f * 0.7; if (c.name === 'wingR') c.rotation.z = -f * 0.7; });
+      }
+    }
   }
 
   // hide trees that would block the shot (between the camera and what it looks at, or right at the lens)

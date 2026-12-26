@@ -37,7 +37,7 @@ Buildable = Literal["none", "house", "farm", "windmill", "tower", "market", "wel
                     "rocket", "tent", "campfire", "crate", "fountain", "dock", "blimp", "sign", "wall", "mine", "treehouse", "custom"]
 Shot = Literal["flyin", "establish", "topdown", "closeup", "push", "pip", "crowd", "under", "rival", "pan", "sky"]
 # "join" (new subscribers arrive) is only added by code, see _add_rules
-Event = Literal["none", "build", "remove", "coins", "fireworks", "crumble", "storm", "crow_flyby", "visitor", "cheer", "attack", "shield", "join"]
+Event = Literal["none", "build", "remove", "coins", "fireworks", "crumble", "storm", "crow_flyby", "visitor", "cheer", "attack", "shield", "fire", "join"]
 KINGDOM_GOAL = 25  # buildings for a full progress bar
 
 
@@ -139,7 +139,7 @@ Rules:
   Use "establish" at most 4 times. Prefer closeup/push/pan on the building that is being talked about.
 - Events: build (closeup/push on it), remove, coins flying when money comes in, crumble or storm when things go wrong, crow_flyby when the
   rivals scout, attack when they strike (crows dive at the island and things burst), shield when a defence holds (a golden dome),
-  fireworks for a big win, visitor when a trader or stranger arrives (a blimp floats past), cheer. Only describe things the viewer can
+  fire when a build uses its power (target it: it charges up and shoots a beam, a ball or a burst of sparks), fireworks for a big win, visitor when a trader or stranger arrives (a blimp floats past), cheer. Only describe things the viewer can
   really see: the buildings, Pip, villagers, crows, coins, rain, the waterfall, the clouds, the crow island.
 - Coins: change them with coins_change and keep them honest (never below 0). Buildings cost about 20 to 80 coins.
 - Don't explain how the show works or welcome new villagers; that is added for you.
@@ -435,6 +435,19 @@ def commit(niche: Niche, ep: WorldEpisode, new_world: dict) -> None:
 
 # ---------------- rendering ----------------
 
+FIRES = re.compile(r"\b(fires|shoots|zaps|blasts|launches|erupts)\b", re.I)
+
+
+def _blast(b: dict, words: str) -> dict:
+    """How a building shoots, from its name, and in the color of its glowing part."""
+    name = b.get("name") or b["type"]
+    style = ("beam" if re.search(r"laser|beam|ray\b|lighthouse|lamp|light|disco|mirror|crystal", name, re.I)
+             else "shot" if re.search(r"cannon|launcher|catapult|gun|slingshot|volcano|rocket|thrower|blaster|turret|toaster", name, re.I) else "burst")
+    parts = (b.get("blueprint") or {}).get("parts", [])
+    color = next((p["color"] for p in parts if p.get("finish") == "glow" and p["color"].lower() not in ("#ffffff", "#cccccc")), "#ff4fd8" if style == "beam" else "#ffb02e")
+    return {"style": style, "color": color, **({"hit": "crow"} if re.search(r"\bcrows?\b", words, re.I) else {})}
+
+
 ALT_SHOTS = ["pan", "crowd", "establish", "topdown", "pip", "closeup"]
 
 
@@ -458,6 +471,10 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
             target, shot = b.remove_id, shot if shot in ("closeup", "push", "pan", "establish") else "closeup"
         elif b.event == "storm":
             events.append({"t": t, "type": "storm", "dur": max(3.0, z - a + 2)})
+        elif (b.event == "fire" or (b.event in ("none", "fireworks") and FIRES.search(b.narration))) and target in ids:
+            blast = next((x for x in [*world["buildings"], *world.get("_built", [])] if x["id"] == target))
+            events.append({"t": t, "type": "fire", "id": target, **_blast(blast, b.narration)})
+            shot = shot if shot in ("closeup", "push", "pan") else "closeup"
         elif b.event in ("fireworks", "crumble", "crow_flyby", "visitor", "cheer", "attack", "shield", "join"):
             events.append({"t": t, "type": b.event})
         if b.event == "coins" or (b.coins_change > 0 and b.event != "remove"):

@@ -37,5 +37,17 @@ class Align(unittest.TestCase):
         self.assertRaises(RuntimeError, self.times, [("something", 0.1), ("else", 0.5)], "The crows stole the hat")
 
 
+class Fire(unittest.TestCase):
+    def test_a_build_shoots_in_its_own_way(self):
+        laser = {"type": "custom", "name": "anti crow laser", "blueprint": {"parts": [{"finish": "glow", "color": "#ff5fd2"}]}}
+        self.assertEqual(island._blast(laser, "It zaps the lead crow."), {"style": "beam", "color": "#ff5fd2", "hit": "crow"})
+        self.assertEqual(island._blast({"type": "custom", "name": "pizza cannon"}, "It fires!")["style"], "shot")
+        self.assertEqual(island._blast({"type": "well"}, "It erupts."), {"style": "burst", "color": "#ffb02e"})
+
+    def test_words_that_mean_shooting(self):
+        self.assertTrue(island.FIRES.search("The laser fires twice"))
+        self.assertFalse(island.FIRES.search("The campfires glow and the fire is warm"))
+
+
 if __name__ == "__main__":
     unittest.main()

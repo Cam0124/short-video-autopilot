@@ -105,6 +105,14 @@ def _effect(event: dict, rng) -> list[tuple[float, np.ndarray]]:
     if kind == "shield":
         t = _t(1.0)
         return [(0, 0.5 * _tone(_hz(0) * (1 + t), 1.0, 1.5, BELL))] + [(0.5 + a, 0.6 * s) for a, s in _run((12, 19, 24, 31), 0.09, seconds=1.0, decay=4)]
+    if kind == "fire":  # charges for 0.4 s, then shoots
+        t = _t(0.4)
+        rise = 0.45 * _tone(240 * np.exp(t * 3.6), 0.4, 0.5, ((1, .8), (2, .3)))
+        if event.get("style") == "beam":
+            z = _t(0.9)
+            zap = _tone(980 * np.exp(-z * 1.3) * (1 + 0.08 * np.sin(2 * np.pi * 38 * z)), 0.9, 1.6, ((1, .7), (2, .45), (3, .3)))
+            return [(0, rise), (0.4, 0.8 * zap), (0.42, 0.5 * _boom(rng, 0.7))]
+        return [(0, rise), (0.4, 1.1 * _thump(rng)), (0.4, 0.8 * _boom(rng, 0.9)), (0.72, 0.5 * _boom(rng, 0.6))]
     if kind == "visitor":
         horn = _tone(_hz(-8), 0.5, 2, ((1, .7), (2, .5), (3, .3)))
         return [(0.2, 0.5 * horn), (0.75, 0.5 * horn)]

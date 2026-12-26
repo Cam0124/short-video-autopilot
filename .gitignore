@@ -3,3 +3,6 @@ __pycache__/
 .env
 *.pyc
 node_modules/
+# private, see scripts/private_state.py
+state/*.json
+state/brief/

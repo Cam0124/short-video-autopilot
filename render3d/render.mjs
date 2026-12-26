@@ -31,6 +31,7 @@ if (process.env.CHROME_PATH) launch.executablePath = process.env.CHROME_PATH;
 const browser = await chromium.launch(launch);
 const page = await browser.newPage({ viewport: { width: 1080, height: 1920 } });
 page.on('pageerror', (e) => { console.error('[render3d] page error:', e.message); });
+page.on('console', (m) => { if (/GL_INVALID|THREE\./.test(m.text())) console.error('[render3d]', m.text().slice(0, 1500)); });
 await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
 await page.waitForFunction('window.ready === true', null, { timeout: 60000 });
 await page.evaluate((s) => window.buildWorld(s), spec);

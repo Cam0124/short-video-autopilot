@@ -51,6 +51,24 @@ class Coins(unittest.TestCase):
         self.assertEqual(self.kinds(coins_change=-5, event="remove", remove_id="b1"), [("remove", False)])
 
 
+class Moods(unittest.TestCase):
+    def spec(self, *beats, length=4):
+        ep = island.DesignedEpisode(scenes=[{"narration": "x", "shot": "crowd"} | b for b in beats], title="t", description="d", hashtags=[], summary="s")
+        world = {"size": 1, "villagers": 0, "buildings": [{"id": "b1", "type": "well", "x": 3, "z": 0}]}
+        return island.build_spec(mock.Mock(slug="x"), world, ep, [(i * length, (i + 1) * length) for i in range(len(beats))], 0)["shots"]
+
+    def test_the_writer_decides_and_words_are_the_backup(self):
+        self.assertEqual({s["mood"] for s in self.spec({"mood": "angry", "narration": "They won!"})}, {"angry"})
+        self.assertEqual({s["mood"] for s in self.spec({"narration": "The crows stole it."})}, {"angry"})
+        self.assertEqual({s["mood"] for s in self.spec({"narration": "A farm."})}, {""})
+
+    def test_big_moments_cut_to_pips_face(self):
+        shots = self.spec({"event": "remove", "remove_id": "b1", "shot": "closeup"}, {"shot": "establish"})
+        self.assertEqual([(s["camera"], s.get("react", False)) for s in shots[:2]], [("closeup", False), ("pip", True)])
+        self.assertGreaterEqual(shots[0]["end"], 1.7)
+        self.assertFalse(any(s.get("react") for s in self.spec({"event": "crumble"}, {"shot": "pip"})))
+
+
 class Fire(unittest.TestCase):
     def test_a_build_shoots_in_its_own_way(self):
         laser = {"type": "custom", "name": "anti crow laser", "blueprint": {"parts": [{"finish": "glow", "color": "#ff5fd2"}]}}

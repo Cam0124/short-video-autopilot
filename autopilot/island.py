@@ -38,6 +38,7 @@ Buildable = Literal["none", "house", "farm", "windmill", "tower", "market", "wel
 Shot = Literal["flyin", "establish", "topdown", "closeup", "push", "pip", "crowd", "under", "rival", "pan", "sky"]
 # "join" (new subscribers arrive) is only added by code, see _add_rules
 Event = Literal["none", "build", "remove", "coins", "fireworks", "crumble", "storm", "crow_flyby", "visitor", "cheer", "attack", "shield", "fire", "join"]
+Mood = Literal["", "calm", "happy", "shocked", "scared", "sad", "angry", "curious", "amazed"]
 KINGDOM_GOAL = 25  # buildings for a full progress bar
 
 
@@ -48,6 +49,8 @@ class Beat(BaseModel):
                        "rival (the crow island), pan (slide past target), sky (look up)")
     target: str = Field(default="", description="A building id from the world list, 'pip', or empty for the island centre")
     event: Event = Field(default="none", description="What happens on screen at the start of this beat")
+    mood: Mood = Field(default="", description="How Pip and the villagers feel in this beat. It shows on Pip's face and body, so let it follow the story and "
+                       "change often. Leave empty to have it taken from the event")
     build: Buildable = Field(default="none", description="When event is build: what gets built. 'custom' for anything not in the list")
     custom_name: str = Field(default="", description="When build is custom: its name, max 3 words, like 'asparagus house'")
     custom_look: str = Field(default="", description="When build is custom: one sentence on what it looks like, for the 3D artist: "
@@ -435,7 +438,22 @@ def commit(niche: Niche, ep: WorldEpisode, new_world: dict) -> None:
 
 # ---------------- rendering ----------------
 
-FIRES = re.compile(r"\b(fires|shoots|zaps|blasts|launches|erupts)\b", re.I)
+FIRES = re.compile(r"\b(fires|shoots|zaps|blasts|launches|erupts|(tries|uses|aims|turns on) the ([\w-]+ )?(laser|cannon|launcher|blaster|ray))\b", re.I)
+
+# what a beat feels like when the writer didn't say, first match wins
+MOODS = [(m, re.compile(rf"\b({words})", re.I)) for m, words in (
+    ("scared", r"attack|danger|run\b|hide|terrif|scared|afraid|scream|panic|monster|coming for|help\b|oh no"),
+    ("sad", r"gone\b|lost\b|lose|miss(es|ed)?\b|cry|cries|crying|tears|sad|goodbye|broke\b|empty|alone|nothing left"),
+    ("angry", r"steal|stole|thie|angry|furious|enemy|revenge|enough\b|how dare|cheat"),
+    ("shocked", r"suddenly|what\?|explode|vanish|impossible|wait\b|nobody expected|without warning|disappear"),
+    ("amazed", r"huge|giant|enormous|glow|magic|float|sky\b|biggest|look up|golden"),
+    ("happy", r"party|celebrat|saved|win\b|won\b|love|dance|hooray|yes!|works|worked|welcome|rich\b|cheer"),
+    ("curious", r"\bwhy|who\b|where|strange|secret|follow|found|underneath|mystery|nobody knows|weird|\?$"))]
+BIG = ("build", "remove", "attack", "crumble", "fire", "fireworks", "crow_flyby")  # events worth a cut to Pip's face
+
+
+def _mood(b: Beat) -> str:
+    return b.mood or next((m for m, rx in MOODS if rx.search(b.narration)), "")
 
 
 def _blast(b: dict, words: str) -> dict:
@@ -455,7 +473,7 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
     """Render spec: the world as it was, plus this episode's events and one shot per beat
     (long beats are split so a cut lands every ~2.5 seconds)."""
     ids = {b["id"] for b in world["buildings"]}
-    events, shots = [], []
+    events, shots, reactions = [], [], 0
     for i, (b, (a, z)) in enumerate(zip(ep.scenes, spans)):
         t = a + 0.25 if i else -0.8  # the opening build already has its shape in the very first frame
         target = b.target if (b.target in ids or b.target == "pip") else ("pip" if b.shot == "pip" else "")
@@ -483,15 +501,21 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
             events.append({"t": t, "type": "coins", "lost": True, **({"id": target} if target in ids else {})})
         if (shot in ("closeup", "push", "pan") and not target):
             shot = "establish"
-        if z - a > 3.4 and b.event != "join":  # split long beats for pace
+        after = ep.scenes[i + 1].shot if i + 1 < len(ep.scenes) else ""
+        lost = b.coins_change < 0 and b.event not in ("build", "remove")
+        if z - a > 2.7 and reactions < 5 and (b.event in BIG or lost) and "pip" not in (shot, after):  # see it happen, then see Pip's face
+            mid, reactions = max(a + 1.7, a + (z - a) * 0.55), reactions + 1
+            shots += [{"start": a, "end": mid, "camera": shot, "target": target}, {"start": mid, "end": z, "camera": "pip", "target": "pip", "react": True}]
+        elif z - a > 3.4 and b.event != "join":  # split long beats for pace
             mid = a + (z - a) / 2
             pool = ALT_SHOTS if target else [s for s in ALT_SHOTS if s not in ("closeup", "pan")]
-            after = ep.scenes[i + 1].shot if i + 1 < len(ep.scenes) else ""
             alt = next(s for s in pool[i % len(pool):] + pool if s not in (shot, after))
             shots += [{"start": a, "end": mid, "camera": shot, "target": target},
                       {"start": mid, "end": z, "camera": alt, "target": target if alt in ("closeup", "pan") else ("pip" if alt == "pip" else "")}]
         else:
             shots.append({"start": a, "end": z, "camera": shot, "target": target})
+        for s in shots:
+            s.setdefault("mood", _mood(b))
     total = spans[-1][1]
     new = list(getattr(ep, "newcomers", []))
     known = [p["name"] for p in getattr(ep, "people", {}).values() if p["name"]]
@@ -592,7 +616,7 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(graph),
         "-map", "[vid]", "-map", "[a]", "-t", f"{total:.3f}",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-r", str(FPS), "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "10M", "-bufsize", "20M", "-r", str(FPS), "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(final),
     ], check=True, cwd=workdir)
     return final

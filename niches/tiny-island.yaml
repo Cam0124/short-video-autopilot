@@ -27,8 +27,8 @@ gemini_voice: Puck         # the owner picked this one (voice 4 of the Dec 22 sa
 kokoro_voice: am_fenrir    # the backup when Gemini is down: closest free match to Puck (the owner, Dec 22)
 kokoro_speed: 1.0
 upload_post_profile: tiny-island
-platforms: [youtube, instagram, facebook]
-zernio_accounts: {instagram: you_build_this_island, facebook: Youbuildthisisland}   # the only accounts it may post to
+platforms: [youtube, instagram]   # facebook is paused: the wrong Page is connected in Zernio (the owner, Dec 26)
+zernio_accounts: {instagram: you_build_this_island}   # the only accounts it may post to; add the right Page before facebook goes back on
 caption_color: "#FFE14D"
 accent_color: "#5AD1FF"
 background: ["#0E1A3A", "#3A6EA5"]

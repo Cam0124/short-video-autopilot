@@ -30,7 +30,11 @@ jobs:
         if: ${{ !startsWith(github.event.comment.body, '/skip') }}
         env:
           GH_TOKEN: ${{ github.token }}
-          SECRETS_JSON: ${{ toJSON(secrets) }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           COMMENT: ${{ github.event.comment.body }}
         run: |
           mkdir dl && gh release download "${{ steps.info.outputs.tag }}" -D dl

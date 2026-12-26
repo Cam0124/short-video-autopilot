@@ -39,10 +39,10 @@ jobs:
       - id: n
         env:
           GUARD: ${{ github.event_name == 'schedule' || inputs.on_time }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$GUARD" = "true" ]; then
-            # read the newest history: this checkout can be older than an episode that was just made
-            git fetch -q --depth 1 origin main && git checkout -q FETCH_HEAD -- state/
+            python3 scripts/private_state.py pull  # the newest history: it can be newer than this checkout
             due=$(python3 scripts/due_niches.py state)
             echo "Still to make: $due"; echo "niches=$due" >> "$GITHUB_OUTPUT"; exit 0
           fi
@@ -86,6 +86,9 @@ jobs:
         with:
           path: ~/.cache/kokoro
           key: kokoro-v1.0-align1
+      - name: Get the private story state
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 scripts/private_state.py pull
       - name: Make the video
         id: make
         env:
@@ -95,12 +98,14 @@ jobs:
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
-          SCRIPT: ${{ inputs.script }}
         run: |
           set -o pipefail
           ready=""
-          if [ -n "$SCRIPT" ]; then printf %s "$SCRIPT" | base64 -d | gunzip > ready.json && ready="--script-file ready.json --backup"; fi
-          python -u -m autopilot produce --niche "${{ matrix.niche }}" $ready | tee run.log
+          # read from the event file, not from an env line, because the log prints those
+          script=$(jq -r '.inputs.script // ""' "$GITHUB_EVENT_PATH")
+          if [ -n "$script" ]; then printf %s "$script" | base64 -d | gunzip > ready.json && ready="--script-file ready.json --backup"; fi
+          # the last line holds the title and description, so it goes to the file only
+          python -u -m autopilot produce --niche "${{ matrix.niche }}" $ready | tee run.log | { grep --line-buffered -v '^{' || true; }
           tail -n1 run.log > meta.json
       - name: Send for review
         env:
@@ -111,21 +116,20 @@ jobs:
           if [ "$status" = "pending_review" ]; then
             tag="review-$niche-$id"
             gh release create "$tag" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
-              --title "Review: $(jq -r .title meta.json)" --notes "Pending review" --prerelease
+              --title "Review: $(jq -r .title meta.json)" --notes "Pending review" --draft
             python scripts/review_issue.py meta.json "$tag" > body.md
             gh label create review --color FFD400 --force >/dev/null
             gh issue create --title "[$(jq -r .niche_name meta.json)] $(jq -r .title meta.json)" --body-file body.md --label review
           elif [ "$status" = "scheduled" ]; then
-            # keep a copy of every posted episode so it can be watched and checked later
+            # keep a copy of every episode; a draft, so that only accounts with write access see it before it is posted
             gh release create "episode-$niche-$id" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
-              --title "Posted: $(jq -r .title meta.json)" --notes "Scheduled on YouTube" --prerelease
+              --title "Posted: $(jq -r .title meta.json)" --notes "Scheduled on YouTube" --draft
           fi
       - name: Save history
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
-          git add state/
-          git commit -m "state: ${{ matrix.niche }} video" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          for i in 1 2 3; do python3 scripts/private_state.py push && exit 0; sleep 10; done
+          exit 1
       - name: Reply to new comments
         # last, and capped: a slow Gemini must never cost the episode or the minutes
         continue-on-error: true
@@ -137,9 +141,8 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           LLM_PATIENCE: short
+          GH_TOKEN: ${{ github.token }}
         run: |
           python -m autopilot engage --niche "${{ matrix.niche }}" $([ -s ready.json ] && echo --drafts ready.json)
           # remember who was answered, or the next run answers them again
-          git add state/
-          git commit -qm "state: comment replies" || exit 0
-          for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done
+          python3 scripts/private_state.py push

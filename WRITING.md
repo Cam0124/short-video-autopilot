@@ -4,7 +4,8 @@ Claude writes each episode of the island series in a scheduled session. Gemini o
 
 1. Start the workflow **Comments for the writer** and wait for it to finish (about a minute):
    `gh api -X POST repos/{owner}/{repo}/actions/workflows/brief.yml/dispatches -f ref=main`
-2. Get the newest main, then `pip install -q -r requirements.txt`.
+2. Get the newest main, then `pip install -q -r requirements.txt` and `python scripts/private_state.py pull`. It fetches the story so far and the
+   viewers' comments, which are kept out of git because the repository can be public. Never commit them, or anything about an episode that isn't out yet.
 3. Run `python -m autopilot.writer tiny-island`. It stops at each prompt it needs answered and names two files: the prompt to read, and where to
    save the JSON answer. Answer and run it again until it says `done`. There are 3 to 7 prompts: screening, sometimes a new plot, the script,
    the 3D designs, replies to comments. A prompt that comes back with "Your last draft broke the rules" needs a new, corrected answer.

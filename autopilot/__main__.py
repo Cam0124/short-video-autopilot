@@ -46,7 +46,7 @@ def produce(args) -> int:
         print(f"[produce] {len(cands)} topic candidates")
         vs = scriptmod.write_script(niche, cands, state.covered_titles(niche.slug))
     scriptmod.save(vs, workdir / "script.json")
-    print(f"[produce] script: {vs.title}")
+    print("[produce] script ready")  # run logs can be public before the episode is, so no titles or script text in them
 
     narration = scriptmod.full_narration(vs)
     words = voice.synthesize(narration, niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed, niche.gemini_voice)
@@ -73,7 +73,7 @@ def produce_world(args, niche, video_id, workdir) -> int:
             ep = None
     if ep is None:
         ep, comments = island.write_episode(niche)
-    print(f"[produce] episode: {ep.title}")
+    print(f"[produce] episode ready: {ep.topic}")  # run logs can be public before the episode is, so no titles or script text in them
     words = voice.synthesize(scriptmod.full_narration(ep), niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed,
                              niche.gemini_voice, max_seconds=70)
     final, world_after = island.produce(niche, ep, words, workdir / "voice.mp3", workdir, comments,

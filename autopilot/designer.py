@@ -99,5 +99,5 @@ def design(ideas: list[tuple[str, str]]) -> list[Blueprint]:
                 b.name, b.parts = name, b.parts[:MAX_PARTS]
             return got
         problem = f"\n\nYour last answer had {len(got)} designs and these had too few parts: {thin}. Return exactly {len(ideas)} detailed designs."
-        print(f"[designer] retrying: {len(got)} of {len(ideas)} designs, too thin: {thin}")
+        print(f"[designer] retrying: {len(got)} of {len(ideas)} designs, {len(thin)} too thin")
     raise RuntimeError("could not design the custom builds for this episode")

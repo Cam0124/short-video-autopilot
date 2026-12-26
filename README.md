@@ -41,7 +41,8 @@ topics (RSS, Hacker News) -> script (Claude) -> voice (ElevenLabs) -> visuals (G
   - `/now` posts it right away
   - `/skip` drops it
 - After `review_until`, videos schedule themselves. GitHub emails you every issue, so you can watch from your phone.
-- `state/<niche>.json` remembers every topic so nothing repeats.
+- `state/<niche>.json` remembers every topic so nothing repeats. It and `state/brief/` hold the coming plot and viewers' names, so they live in a draft
+  release that only accounts with write access can see (`scripts/private_state.py`), as do the finished videos.
 
 ## Is it working?
 

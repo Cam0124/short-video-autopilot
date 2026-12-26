@@ -19,7 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from . import designer, hud, llm, plot, state, viewers
+from . import designer, hud, llm, plot, publish, sound, state, viewers
 from .assemble import MIN_SECONDS, _pick_music, scene_spans
 from .config import ROOT, Niche
 from .voice import Word, duration
@@ -124,6 +124,10 @@ Rules:
 - The episode runs on one strange rule. Say it in beat 2, 3 or 4, starting with "On this island," ("On this island, crows pay for
   everything."). It comes from the most liked comment, or else from today's plot. Then escalate it: show at least three consequences, each
   one bigger and sillier than the last, and let the rule backfire or save the day at the end.
+- It is one story, not a list of jokes: someone wants something, the rule gets in the way, it gets worse, and near the end the viewer learns
+  something that changes what they thought. After beat 1 the viewer should be waiting for an answer, and it comes only near the end.
+- Show what you say. When a beat talks about a building, target it; the thing in beat 1 is also the target of beat 2 or 3. If the words
+  are about something the camera can't show, change the words.
 - The episode stands on its own. Say who someone is in a few words when they first appear ("Pip, our chick"), and never lean on "yesterday",
   "again" or "last time". Pick up the plot after the rule is running, in at most a third of the beats.
 - If viewer comments are given, comment 0 is the MOST LIKED one and the heart of the episode. Beat 2 or 3 says whose it is and what they asked for.
@@ -147,6 +151,19 @@ Rules:
 - Only target or remove building ids that exist (or were built earlier in this episode;
   new buildings get ids in order: {next_ids}).
 - Speak to the viewer as "you". No gore, no real people, no real brands, nothing scary for kids beyond cartoon peril.
+"""
+
+STORY = """
+TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said above about comments, the plot and Pip's ideas:
+- Don't use or mention viewer comments, crow attacks, countdowns or anything from earlier episodes. The other episode of the day does that.
+- It is a tiny mystery told by you, the island's ruler, in the first person: "On this island, our footprints glow at night." The rule is
+  something eerie, magical or absurd about everyday life that a stranger instantly pictures and has never seen. Don't reuse a rule from the story so far.
+- Beat 1 shows the rule already at work. Then two or three quick examples of how people here live with it, each funnier or stranger.
+  Then the one thing nobody may do, or nobody can explain. Then tonight: it happens, to you or to Pip. End on a reveal that changes what the
+  rule meant, and leave one thing unexplained.
+- Choose a rule the renderer can show with one or two custom builds, Pip, villagers, crows, weather, the time of day and the crow island.
+- "question" asks what the island should build because of what the story just revealed. The answers are built in the next episode.
+- Start the summary with the rule.
 """
 
 
@@ -214,6 +231,7 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
     per_beat, top = [], ""
     designs = iter(getattr(ep, "designs", []))
     for b in ep.scenes:
+        built = None
         b.coins_change = max(-w["coins"], b.coins_change)
         w["coins"] += b.coins_change
         w["villagers"] = max(0, w["villagers"] + b.villagers_change)
@@ -229,6 +247,7 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
             x, z = _spot(w, _footprint(new), bid)
             rot = round(math.atan2(-x, -z) + math.pi, 3)  # face the island centre
             w["buildings"].append({**new, "x": x, "z": z, "rot": rot})
+            built = w["buildings"][-1]
             w["size"] = round(min(3.0, w["size"] + 0.03), 3)
             b.target = bid
             if b.from_comment == 0:
@@ -237,7 +256,8 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
             b.target = top
         elif b.event == "remove" and b.remove_id:
             w["buildings"] = [x for x in w["buildings"] if x["id"] != b.remove_id]
-        per_beat.append({"coins": w["coins"], "villagers": w["villagers"], "buildings": len(w["buildings"])})
+        # built: kept apart from the world, because a building can go up and be lost in the same episode
+        per_beat.append({"coins": w["coins"], "villagers": w["villagers"], "buildings": len(w["buildings"]), "built": built})
     return w, per_beat
 
 
@@ -265,13 +285,15 @@ def _add_rules(ep: DesignedEpisode, day: int) -> None:
     top = [i for i, b in enumerate(ep.scenes) if b.from_comment == 0]
     built, join = RULES[day % len(RULES)]
     has_build = any(ep.scenes[i].event == "build" and ep.scenes[i].build != "none" for i in top)
-    ep.scenes.insert(-2, Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
+    # a standalone story keeps its reveal whole: the rules come after the last beat, and the welcome before the tension starts
+    story = ep.plot is None
+    ep.scenes.insert(len(ep.scenes) - (0 if story else 2), Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
                               pop="The rules"))
     block = [Beat(narration=join, shot="crowd", pop="SUBSCRIBE = VILLAGER")]
     if ep.newcomers:
         block.insert(0, Beat(narration=viewers.welcome(ep.newcomers), shot="crowd", event="join", pop=f"+{len(ep.newcomers)} villager{'s' * (len(ep.newcomers) > 1)}"))
     # right after the top comment came to life and got its reaction, or a bit past halfway
-    spot = top[-1] + 2 if top else round(len(ep.scenes) * 0.55)
+    spot = top[-1] + 2 if top else round(len(ep.scenes) * (0.35 if story else 0.55))
     spot = max(min(spot, len(ep.scenes) - 3), min(6, len(ep.scenes) - 3))
     ep.scenes[spot:spot] = block
     ep.scenes.append(Beat(narration=f"{ep.question} One word is enough!", shot="establish"))
@@ -306,6 +328,14 @@ def _force_top_comment(ep: WorldEpisode, idea: dict) -> None:
                              custom_name="viewer's idea", custom_look=f"What this viewer asked for: {idea['text'][:200]}", pop="Most liked", from_comment=0))
 
 
+def _is_story(niche: Niche, st: dict, ser: dict) -> bool:
+    """Is the next episode the day's standalone story? The first plot, announced before stories began, runs to its end first."""
+    slot, p = niche.series.get("story_slot"), ser.get("plot")
+    if not slot or not p or (p["step"] < plot.LAST_STEP and p.get("pace", 1) == 1):
+        return False
+    return publish.next_slot(niche, [v.get("slot", "") for v in st["videos"]]).strftime("%H:%M") == slot
+
+
 def next_day(niche: Niche) -> str:
     return f"Day {_world(niche)['day'] + 1}"
 
@@ -316,7 +346,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     w = _world(niche)
     number = ser.get("episode", 0) + 1
     crowd = viewers.gather(niche, st["videos"], ser)
-    ideas = crowd["ideas"]
+    alone = _is_story(niche, st, ser)
+    ideas = [] if alone else crowd["ideas"]  # comments wait for the next episode
 
     vote_note, voted = "This is day 1. Open with a hook that sets up the premise in one line.", ""
     if number > 1:
@@ -332,7 +363,9 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         else:
             vote_note = f"Yesterday's choice was A: {ca} or B: {cb}. Nobody voted, so Pip picked {winner}. Say Pip picked it, not the viewers."
         vote_note += " Show that result too. That was the last A or B: never offer two options again."
-    if ideas:
+    if alone:
+        vote_note = ""
+    elif ideas:
         vote_note += "\nViewer comments (index: viewer name: text), most liked first:\n" + "\n".join(
             f"{i}: {viewers.spoken(c['user'])}: {c['text'][:200]}" for i, c in enumerate(ideas))
     else:
@@ -342,9 +375,9 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     nid = w["next_id"]
     story = "\n".join(f"Day {i+1}: {s}" for i, s in enumerate(ser.get("story", [])[-12:])) or "(nothing yet)"
     bible = niche.series.get("bible", niche.description)
-    arc = plot.current(ser, niche.name, bible, story, listing)
-    system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4)))
-    ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc)}\n\n"
+    arc = None if alone else plot.current(ser, niche.name, bible, story, listing, pace=2 if niche.series.get("story_slot") else 1)
+    system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
+    ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc) if arc else 'Today: a standalone story.'}\n\n"
            f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}")
     ep = llm.structured(system, ask, WorldEpisode)
@@ -370,7 +403,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         if b.from_comment >= 0 and b.event == "build" and ideas[b.from_comment]["user"] != "a viewer":
             b.by = ideas[b.from_comment]["user"]
     new_builds = [b.custom_name if _is_custom(b) else b.build for b in ep.scenes if b.event == "build" and b.build != "none"]
-    arc["defences"] = list(dict.fromkeys(arc["defences"] + ([voted] if voted else []) + new_builds))
+    if arc:
+        arc["defences"] = list(dict.fromkeys(arc["defences"] + ([voted] if voted else []) + new_builds))
     ep.plot, ep.people = arc, crowd["people"]
     ep.newcomers = [crowd["people"][k]["name"] for k in crowd["new"]]
     ep.used_comments = [ideas[i]["id"] for i in sorted({b.from_comment for b in ep.scenes if b.from_comment >= 0 and b.event != "none"})]
@@ -388,10 +422,12 @@ def commit(niche: Niche, ep: WorldEpisode, new_world: dict) -> None:
     ser.setdefault("story", []).append(ep.summary)
     ser["choice"], ser["question"] = None, ep.question
     ser["world"] = new_world
-    if getattr(ep, "plot", None):
+    if getattr(ep, "plot", None):  # a standalone story leaves the plot where it was
         if ep.plot["step"] == 1:
             ser.setdefault("past_plots", []).append(ep.plot["title"])
-        ser["plot"], ser["people"] = ep.plot, ep.people
+        ser["plot"] = ep.plot
+    if isinstance(ep, DesignedEpisode):
+        ser["people"] = ep.people
         ser["used_comments"] = (ser.get("used_comments", []) + ep.used_comments)[-200:]
     ser["counter"] = f"DAY {new_world['day']} | {new_world['coins']} COINS"
     state.save(niche.slug, st)
@@ -408,16 +444,15 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
     ids = {b["id"] for b in world["buildings"]}
     events, shots = [], []
     for i, (b, (a, z)) in enumerate(zip(ep.scenes, spans)):
-        t = a + 0.25 if i else -0.4  # the opening event is already under way in the very first frame
+        t = a + 0.25 if i else -0.8  # the opening build already has its shape in the very first frame
         target = b.target if (b.target in ids or b.target == "pip") else ("pip" if b.shot == "pip" else "")
         shot = b.shot
         if b.event == "build" and b.build != "none" and b.target:
-            nb = next((x for x in world["_after"]["buildings"] if x["id"] == b.target), None)
-            if nb:
-                events.append({"t": t, "type": "build", "building": nb})
-                ids.add(nb["id"])
-                target = nb["id"]
-                shot = shot if shot in ("closeup", "push", "pan") else "push"
+            nb = next(x for x in world["_built"] if x["id"] == b.target)
+            events.append({"t": t, "type": "build", "building": nb})
+            ids.add(nb["id"])
+            target = nb["id"]
+            shot = shot if shot in ("closeup", "push", "pan") else "push"
         elif b.event == "remove" and b.remove_id in ids:
             events.append({"t": t + 0.6, "type": "remove", "id": b.remove_id})
             target, shot = b.remove_id, shot if shot in ("closeup", "push", "pan", "establish") else "closeup"
@@ -432,7 +467,8 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
         if z - a > 3.4 and b.event != "join":  # split long beats for pace
             mid = a + (z - a) / 2
             pool = ALT_SHOTS if target else [s for s in ALT_SHOTS if s not in ("closeup", "pan")]
-            alt = next(s for s in pool[i % len(pool):] + pool if s != shot)
+            after = ep.scenes[i + 1].shot if i + 1 < len(ep.scenes) else ""
+            alt = next(s for s in pool[i % len(pool):] + pool if s not in (shot, after))
             shots += [{"start": a, "end": mid, "camera": shot, "target": target},
                       {"start": mid, "end": z, "camera": alt, "target": target if alt in ("closeup", "pan") else ("pip" if alt == "pip" else "")}]
         else:
@@ -466,7 +502,7 @@ def _fmt(n: int) -> str:
 
 
 def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[dict], spans, words: list[Word],
-            followers: int, voice_mp3: Path, world_mp4: Path, workdir: Path, featured: dict | None) -> Path:
+            followers: int, voice_mp3: Path, world_mp4: Path, workdir: Path, featured: dict | None, bed: Path) -> Path:
     total = spans[-1][1]
     day = world_before["day"] + 1
     # one stats-bar image per distinct state, switched in at the beat where it changes
@@ -490,7 +526,8 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     for b, (a, _) in zip(ep.scenes, spans):
         text = b.pop or (f"+{b.coins_change} COINS" if b.coins_change > 0 else f"{b.coins_change} COINS" if b.coins_change < 0
                          else f"+1 {(b.custom_name if _is_custom(b) and b.custom_name else b.build).upper()}" if b.event == "build" and b.build != "none" else "")
-        if text and not (featured and card_at - 1.7 < a + 0.15 < card_at + 3.2):  # the comment card has the same spot
+        # no badge on the first beat: it would cover the one thing a stranger must see
+        if a > 0 and text and not (featured and card_at - 1.7 < a + 0.15 < card_at + 3.2):  # the comment card has the same spot
             pops.append((a + 0.15, text))
     ask_start = min(spans[-1][0], max(0.0, total - 3.5))
     ass_lines = hud.word_events(words) + hud.pop_events(pops)
@@ -504,11 +541,11 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
         *ass_lines,
     ]) + "\n")
 
-    inputs = ["-i", str(world_mp4), "-i", str(voice_mp3)]
+    inputs = ["-i", str(world_mp4), "-i", str(voice_mp3), "-i", str(bed)]
     music = _pick_music()
     if music:
         inputs += ["-stream_loop", "-1", "-i", str(music)]
-    graph, cur, idx = ["[0:v]scale=1080:1920:flags=lanczos,setsar=1[base]"], "[base]", 3 if music else 2
+    graph, cur, idx = ["[0:v]scale=1080:1920:flags=lanczos,setsar=1[base]"], "[base]", 4 if music else 3
     for k, (png, a, z) in enumerate(bars):
         inputs += ["-i", str(png)]
         graph.append(f"{cur}[{idx}:v]overlay=0:0:enable='between(t,{a:.2f},{z:.2f})'[s{k}]")
@@ -527,10 +564,10 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
         graph.append(f"{cur}[{idx}:v]overlay=x='-1080*pow(1-min(1,max(0,(t-{ask_start:.2f})/0.3)),3)':y=0:enable='gte(t,{ask_start:.2f})'[ask]")
         cur, idx = "[ask]", idx + 1
     graph.append(f"{cur}ass={ass.name}:fontsdir={ROOT / 'assets' / 'fonts'}[vid]")
-    if music:
-        graph.append(f"[1:a]apad=whole_dur={total:.3f}[v];[2:a]volume=0.10[m];[v][m]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a]")
-    else:
-        graph.append(f"[1:a]apad=whole_dur={total:.3f}[a]")
+    # the bed ducks a little under the voice, and the limiter keeps the sum from clipping
+    graph.append(f"[1:a]aresample=48000,apad=whole_dur={total:.3f},asplit[v][key];[2:a][key]sidechaincompress=threshold=0.05:ratio=2.5:attack=15:release=250[b]"
+                 + (";[3:a]volume=0.10[m]" if music else "")
+                 + f";[v][b]{'[m]' if music else ''}amix=inputs={3 if music else 2}:duration=first:dropout_transition=0:normalize=0,alimiter=limit=0.89:level=false[a]")
 
     final = workdir / "final.mp4"
     subprocess.run([
@@ -553,16 +590,17 @@ def produce(niche: Niche, ep: WorldEpisode, words: list[Word], voice_mp3: Path, 
             followers = 0
     before = _world(niche)
     after, per_beat = _apply(before, ep)
-    before["_after"] = after
+    before["_built"] = [s["built"] for s in per_beat if s["built"]]
     before["size"] = after["size"]  # the island's size for this episode (new spots need the room)
     total = max(duration(voice_mp3) + 0.6, MIN_SECONDS)
     spans = scene_spans(ep.scenes, words, total)
     spec = build_spec(niche, before, ep, spans, followers)
     print(f"[island] rendering {len(spec['shots'])} shots, {len(spec['events'])} events, {total:.1f}s")
+    bed = sound.bed(spec, after["day"], workdir / "bed.wav", music=not _pick_music())  # a licensed track in assets/music replaces the made-up one
     world_mp4 = render(spec, workdir)
     featured = None
     if comments and 0 <= ep.featured_comment < len(comments):
         featured = comments[ep.featured_comment]
-    final = compose(niche, ep, before, per_beat, spans, words, followers, voice_mp3, world_mp4, workdir, featured)
+    final = compose(niche, ep, before, per_beat, spans, words, followers, voice_mp3, world_mp4, workdir, featured, bed)
     ep.counter = f"DAY {after['day']} | {after['coins']} COINS"
     return final, after

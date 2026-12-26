@@ -72,7 +72,7 @@ in `state/research/<niche>.json`, using the `research_queries` in the niche yaml
    | `PEXELS_API_KEY` | pexels.com/api (free) |
    | `UPLOAD_POST_API_KEY` | upload-post.com > API keys |
 4. **Voices**: pick a voice per niche in ElevenLabs and paste its voice id into `voice_id` in `niches/<niche>.yaml`.
-5. **Music** (optional): drop royalty-free tracks you have a license for into `assets/music/`.
+5. **Music** (optional): the island series makes its own sound effects and music (`autopilot/sound.py`). To use real tracks instead of the made-up music, drop royalty-free ones you have a license for into `assets/music/`.
 
 ## Adding a niche
 

@@ -59,11 +59,13 @@ def _text(c: dict) -> str:
 def comments(niche: Niche, video: dict, limit: int = 50) -> list[dict]:
     """All top-level comments on one video across platforms, most-liked first."""
     if not env("UPLOAD_POST_API_KEY"):
-        from . import direct
+        from . import direct, zernio
         found = []
         for platform, pid in (video.get("post_ids") or {}).items():
             if platform == "youtube":
                 found += direct.youtube_comments(niche, pid)
+            elif platform in ("instagram", "facebook") and zernio.enabled(niche):
+                found += zernio.comments(niche, platform, pid)
             elif platform in ("instagram", "facebook"):
                 found += direct.meta_comments(niche, platform, pid)
         return sorted(found, key=lambda c: c["likes"], reverse=True)
@@ -85,9 +87,11 @@ def comments(niche: Niche, video: dict, limit: int = 50) -> list[dict]:
 
 def reply(niche: Niche, c: dict, message: str) -> bool:
     if not env("UPLOAD_POST_API_KEY"):
-        from . import direct
+        from . import direct, zernio
         if c["platform"] == "youtube":
             return direct.youtube_reply(niche, c["id"], message)
+        if zernio.enabled(niche):
+            return zernio.reply(niche, c, message)
         return direct.meta_reply(niche, c["platform"], c["id"], message)
     body = {"platform": c["platform"], "user": niche.upload_post_profile, "comment_id": c["id"],
             "post_id": c["post_id"], "message": message}

@@ -8,7 +8,7 @@ from zoneinfo import ZoneInfo
 
 from autopilot import direct, engage, island, zernio
 
-NICHE = SimpleNamespace(slug="t", platforms=["instagram", "facebook"], format="series",
+NICHE = SimpleNamespace(slug="t", platforms=["instagram", "facebook"], format="series", series={},
                         zernio_accounts={"instagram": "@my_island", "facebook": "My Island"})
 ACCOUNTS = {"accounts": [
     {"_id": "me", "platform": "instagram", "username": "personal", "isActive": True},
@@ -57,7 +57,7 @@ class Zernio(unittest.TestCase):
         self.assertEqual(bodies[1]["platforms"][0]["platformSpecificData"]["title"], "Day 7: Boom")
         self.assertTrue(bodies[0]["content"].startswith("Day 7: Boom"))
         for b in bodies:
-            self.assertNotIn("ubscri", b["content"] + b["platforms"][0]["platformSpecificData"]["firstComment"])
+            self.assertNotIn("add me", b["content"] + b["platforms"][0]["platformSpecificData"]["firstComment"])
             self.assertTrue(b["platforms"][0]["platformSpecificData"]["isAiGenerated"])
 
     def test_too_long_for_a_facebook_reel(self):

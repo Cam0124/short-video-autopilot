@@ -47,6 +47,11 @@ class Niche:
     rival_channels: list[str] = field(default_factory=list)  # YouTube handles to watch every week
 
 
+def villagers_from(niche: "Niche") -> list[str]:
+    """The platforms whose viewers live on this island. the owner, Dec 26: a follower on one platform never shows up on another's."""
+    return (niche.series if niche else {}).get("villagers_from") or ["youtube"]
+
+
 def load_niche(slug: str) -> Niche:
     path = NICHES_DIR / f"{slug}.yaml"
     data = yaml.safe_load(path.read_text())

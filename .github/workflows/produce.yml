@@ -111,6 +111,10 @@ jobs:
             python scripts/review_issue.py meta.json "$tag" > body.md
             gh label create review --color FFD400 --force >/dev/null
             gh issue create --title "[$(jq -r .niche_name meta.json)] $(jq -r .title meta.json)" --body-file body.md --label review
+          elif [ "$status" = "scheduled" ]; then
+            # keep a copy of every posted episode so it can be watched and checked later
+            gh release create "episode-$niche-$id" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
+              --title "Posted: $(jq -r .title meta.json)" --notes "Scheduled on YouTube" --prerelease
           fi
       - name: Save history
         run: |

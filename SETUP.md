@@ -2,6 +2,8 @@
 
 About 30-45 minutes, once. Every key goes in GitHub: repo **Settings > Secrets and variables > Actions > New repository secret**.
 
+Each workflow lists the keys it uses by name, so a new kind of key also needs a line under `env:` there. Don't hand over all secrets at once: GitHub holds such runs for approval in public repositories.
+
 ## 1. Gemini key (writes the story, draws the images)
 
 1. Go to https://aistudio.google.com signed in with the Google account that has Google AI Pro.

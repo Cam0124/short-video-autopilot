@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      SECRETS_JSON: ${{ toJSON(secrets) }}
+      ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
       NICHE: ${{ inputs.niche }}
       TAG: ${{ inputs.tag }}
     steps:

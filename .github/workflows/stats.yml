@@ -25,7 +25,9 @@ jobs:
       - run: python -m unittest tests.test_stats
       - name: Record stats
         env:
-          SECRETS_JSON: ${{ toJSON(secrets) }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
           set -o pipefail
           for f in niches/*.yaml; do

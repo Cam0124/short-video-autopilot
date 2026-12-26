@@ -105,7 +105,7 @@ def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
     except Exception as exc:
         print(f"[zernio] {platform} comments failed: {exc}")
         return []
-    out = []
+    out, ours = [], _plain(niche.zernio_accounts[platform])
     for c in found:
         who = c.get("from") or {}
         name = who.get("username") or who.get("name") or ""
@@ -113,7 +113,7 @@ def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
             name = name.split()[0] if name.split() else ""  # Facebook gives real full names: show only the first one
         ident = who.get("id") or who.get("username")
         out.append({"platform": platform, "post_id": post_id, "id": c["id"], "user": name,
-                    "user_id": f"{platform}:{ident}" if ident else "", "own": bool(who.get("isOwner")),
+                    "user_id": f"{platform}:{ident}" if ident else "", "own": bool(who.get("isOwner")) or ours in (_plain(who.get("username") or ""), _plain(who.get("name") or "")),
                     "text": c.get("message") or "", "likes": c.get("likeCount") or 0})
     return out
 
@@ -149,4 +149,4 @@ if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connec
     for v in state.load(n.slug)["videos"][-6:]:
         for platform in PLATFORMS:
             if pid := (v.get("post_ids") or {}).get(platform):
-                print(f"{v['topic']} {platform}: {status(n, pid)}; {len(comments(n, platform, pid))} comments")
+                print(f"{v['topic']} {platform}: {status(n, pid)}; {len(got := comments(n, platform, pid))} comments, {sum(c['own'] for c in got)} of them ours")

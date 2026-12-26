@@ -251,7 +251,7 @@ def publish(niche: Niche, video: Path, script, caption: str, when: datetime | No
     title = script.title
     day = getattr(script, "topic", "") or ""
     if day.startswith("Day ") and not title.lower().startswith(day.lower()):
-        title = f"{day}: {title}"  # the owner wants the day count on every episode; the writer leaves it out on purpose
+        title = f"{day}: {title}"  # the day count belongs on every episode; the writer leaves it out on purpose
 
     def meta(platform: str, own_api):
         if not zernio.enabled(niche):

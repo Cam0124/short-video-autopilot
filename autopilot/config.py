@@ -1,6 +1,7 @@
 """Loads niche configs and environment settings."""
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from dataclasses import dataclass, field
@@ -48,8 +49,19 @@ class Niche:
 
 
 def villagers_from(niche: "Niche") -> list[str]:
-    """The platforms whose viewers live on this island. the owner, Dec 26: a follower on one platform never shows up on another's."""
+    """The platforms whose viewers live on this island. A follower on one platform never shows up on another's."""
     return (niche.series if niche else {}).get("villagers_from") or ["youtube"]
+
+
+def private_id(who: str) -> str:
+    """How a handle or channel id is written in never_name, so the list itself names nobody: python -m autopilot.config <handle>"""
+    return hashlib.sha256(who.strip().lstrip("@").lower().encode()).hexdigest()[:16]
+
+
+def never_named(niche: "Niche", *who: str) -> bool:
+    """True for someone who asked never to be shown or read out."""
+    never = set((niche.series if niche else {}).get("never_name") or [])
+    return any(w and private_id(w) in never for w in who)
 
 
 def load_niche(slug: str) -> Niche:
@@ -85,3 +97,8 @@ def env(name: str, default: str | None = None) -> str | None:
 def niche_env(name: str, niche: "Niche") -> str | None:
     """Per-niche credential (NAME_AI_TOOLS) with a shared fallback (NAME)."""
     return env(f"{name}_{niche.slug.upper().replace('-', '_')}") or env(name)
+
+
+if __name__ == "__main__":
+    import sys
+    print(private_id(sys.argv[1]))

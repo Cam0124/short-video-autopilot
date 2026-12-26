@@ -9,7 +9,7 @@ import re
 from pydantic import BaseModel, Field
 
 from . import direct, engage, llm
-from .config import Niche, villagers_from
+from .config import Niche, never_named, villagers_from
 
 LOOK_BACK = 3          # videos searched for a top comment that hasn't been used yet
 MAX_COMMENTS = 8       # ideas handed to the writer
@@ -89,8 +89,7 @@ def gather(niche: Niche, videos: list[dict], ser: dict) -> dict:
     posted = [v for v in reversed(videos) if v.get("status") in ("scheduled", "posted")][:LOOK_BACK]
     threads = [[c for c in engage.comments(niche, v) if not c.get("own")] for v in posted]
     votes = threads[0] if threads else []
-    never = {str(x).lower() for x in (niche.series if niche else {}).get("never_name", [])}
-    unnamed = lambda who, handle: who.lower() in never or handle.lower() in never
+    unnamed = lambda who, handle: never_named(niche, who, handle)
     threads = [[{**c, "user": "", "user_id": ""} if away(c) or unnamed(c.get("user_id") or "", c.get("user") or "") else c for c in t] for t in threads]
 
     old = ser.get("people", {})

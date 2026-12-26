@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import direct, engage, state
-from .config import STATE_DIR, Niche, load_niche
+from .config import STATE_DIR, Niche, load_niche, never_named
 
 VIDEOS = 6  # the most recent posted videos, the same ones engage.reply_round looks at
 
@@ -22,9 +22,11 @@ def path(slug: str) -> Path:
 
 def collect(niche: Niche) -> dict:
     posted = [v for v in state.load(niche.slug)["videos"][-VIDEOS:] if v.get("status") in ("scheduled", "posted")]
+    subs = direct.subscribers(niche)
+    hide = lambda c: {**c, "user": "", "user_id": ""} if never_named(niche, c.get("user"), c.get("user_id")) else c
     return {"made": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "comments": {v["id"]: engage.comments(niche, v)[:100] for v in posted},
-            "subscribers": direct.subscribers(niche)}
+            "comments": {v["id"]: [hide(c) for c in engage.comments(niche, v)[:100]] for v in posted},
+            "subscribers": subs and [s for s in subs if not never_named(niche, s["id"], s["handle"])]}
 
 
 if __name__ == "__main__":

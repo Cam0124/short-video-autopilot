@@ -90,6 +90,14 @@ def post(niche: Niche, platform: str, video: Path, title: str, caption: str, fir
     return {"platform": platform, "post_id": made["_id"], "publish_at": body.get("scheduledFor")}
 
 
+def status(niche: Niche, post_id: str) -> str:
+    """Whether a post really went out, with its link. A scheduled post can still fail at its posting time."""
+    p = _json(_call(niche, "GET", f"/posts/{post_id}"))
+    p = p.get("post", p)
+    return f"{p.get('status')} " + " ".join(
+        f"{t.get('status')} {t.get('platformPostUrl') or ''} {t.get('errorMessage') or t.get('error') or ''}".strip() for t in p.get("platforms", []))
+
+
 def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
     try:
         r = _call(niche, "GET", f"/inbox/comments/{post_id}", params={"accountId": account_id(niche, platform), "limit": 100})
@@ -97,7 +105,7 @@ def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
     except Exception as exc:
         print(f"[zernio] {platform} comments failed: {exc}")
         return []
-    out = []
+    out, ours = [], _plain(niche.zernio_accounts[platform])
     for c in found:
         who = c.get("from") or {}
         name = who.get("username") or who.get("name") or ""
@@ -105,7 +113,7 @@ def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
             name = name.split()[0] if name.split() else ""  # Facebook gives real full names: show only the first one
         ident = who.get("id") or who.get("username")
         out.append({"platform": platform, "post_id": post_id, "id": c["id"], "user": name,
-                    "user_id": f"{platform}:{ident}" if ident else "", "own": bool(who.get("isOwner")),
+                    "user_id": f"{platform}:{ident}" if ident else "", "own": bool(who.get("isOwner")) or ours in (_plain(who.get("username") or ""), _plain(who.get("name") or "")),
                     "text": c.get("message") or "", "likes": c.get("likeCount") or 0})
     return out
 
@@ -128,12 +136,17 @@ def followers(niche: Niche) -> int:
     return sum(int(a.get("currentFollowers") or 0) for a in got.get("accounts", []))
 
 
-if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connected, without posting anything
+if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connected and how the latest posts went, without posting anything
     import sys
 
+    from . import state
     from .config import load_niche
     n = load_niche(sys.argv[1])
     if not enabled(n):
         sys.exit("ZERNIO_API_KEY is not set")
     for a in accounts(n):
         print(f"{a['platform']}: username={a.get('username')!r} name={a.get('displayName')!r} active={a.get('isActive')}")
+    for v in state.load(n.slug)["videos"][-6:]:
+        for platform in PLATFORMS:
+            if pid := (v.get("post_ids") or {}).get(platform):
+                print(f"{v['topic']} {platform}: {status(n, pid)}; {len(got := comments(n, platform, pid))} comments, {sum(c['own'] for c in got)} of them ours")

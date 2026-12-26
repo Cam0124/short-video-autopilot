@@ -63,7 +63,7 @@ export function soften(m, { ground = true, wind = false, crowd = false } = {}) {
 export const SKIES = {
   day: { top: '#1670e0', mid: '#55b4ff', horizon: '#8fd0ff', sun: 3.9, sunColor: '#ffeccb', hemi: 1.75, sky: '#cfe8ff', bounce: '#a7c27a',
     rim: '#bfe4ff', cloud: '#f2f8ff', cloudDark: '#6ea6ee', glow: '#fff3cf', stars: 0, sunDir: [0.55, 0.72, 0.42] },
-  sunset: { top: '#4b3fa8', mid: '#ff8d8f', horizon: '#ffd98c', sun: 3.9, sunColor: '#ffbd7a', hemi: 1.5, sky: '#ffd0d6', bounce: '#b48a72',
+  sunset: { top: '#4b3fa8', mid: '#ff8d8f', horizon: '#ffd98c', sun: 3.7, sunColor: '#ffcf9c', hemi: 1.55, sky: '#ffdce6', bounce: '#b48a72',
     rim: '#ffb59a', cloud: '#ffe3c9', cloudDark: '#c07fb0', glow: '#ffe09a', stars: 0.25, sunDir: [0.72, 0.42, 0.45] },
   night: { top: '#0e1650', mid: '#3346a6', horizon: '#8d86e0', sun: 2.5, sunColor: '#cfd6ff', hemi: 1.5, sky: '#a3a4f7', bounce: '#5f5f8c', lamp: 14,
     rim: '#9db8ff', cloud: '#a9b4f2', cloudDark: '#3b438f', glow: '#e6ecff', stars: 1, sunDir: [-0.45, 0.72, 0.5] },

@@ -37,6 +37,20 @@ class Align(unittest.TestCase):
         self.assertRaises(RuntimeError, self.times, [("something", 0.1), ("else", 0.5)], "The crows stole the hat")
 
 
+class Coins(unittest.TestCase):
+    def kinds(self, **beat):
+        b = {"narration": "x", "shot": "crowd"} | beat
+        ep = island.DesignedEpisode(scenes=[b], title="t", description="d", hashtags=[], summary="s")
+        world = {"size": 1, "villagers": 0, "buildings": [{"id": "b1", "type": "well", "x": 3, "z": 0}]}
+        return [(e["type"], e.get("lost", False)) for e in island.build_spec(mock.Mock(slug="x"), world, ep, [(0, 2)], 0)["events"]]
+
+    def test_lost_coins_drift_away_but_spent_ones_do_not(self):
+        self.assertEqual(self.kinds(coins_change=5), [("coins", False)])
+        self.assertEqual(self.kinds(coins_change=-5), [("coins", True)])
+        self.assertEqual(self.kinds(coins_change=-5, event="coins"), [("coins", True)])
+        self.assertEqual(self.kinds(coins_change=-5, event="remove", remove_id="b1"), [("remove", False)])
+
+
 class Fire(unittest.TestCase):
     def test_a_build_shoots_in_its_own_way(self):
         laser = {"type": "custom", "name": "anti crow laser", "blueprint": {"parts": [{"finish": "glow", "color": "#ff5fd2"}]}}

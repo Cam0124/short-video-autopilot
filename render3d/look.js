@@ -18,9 +18,9 @@ export const U = {               // uniforms every material shares; World.animat
 
 // Lambert is about twice as fast as Standard in software rendering; the rim light and
 // contact shading below give back the depth it lacks.
-// `crowd` poses villagers on the GPU: vertices tagged with `limb` are arms (-1, 1), the open mouth (2), the smile (3) or a hairstyle
+// `crowd` poses villagers on the GPU: vertices tagged with `limb` are arms (-1, 1), the open mouth (2), the smile (3, a frown when the arms value is below 0) or a hairstyle
 // (10 and up), and each villager's `pose` holds arms raised (0 to 1), arm swing and which hairstyle they wear.
-export function soften(m, { ground = true, wind = false, crowd = false } = {}) {
+export function soften(m, { ground = true, wind = false, crowd = false, rim = true } = {}) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uRim = U.rim; sh.uniforms.uTime = U.time; sh.uniforms.uWind = U.wind;
     sh.vertexShader = sh.vertexShader
@@ -32,11 +32,11 @@ export function soften(m, { ground = true, wind = false, crowd = false } = {}) {
           transformed.z += cos(uTime * 1.7 + at.x * 0.6) * 0.3 * k * uWind;
         #endif` : ''}
         ${crowd ? `if (limb > 9.0) { if (abs(limb - 10.0 - pose.z) > 0.5) transformed = vec3(0.0, 0.5, 0.0); }
-        else if (limb > 2.5) { if (pose.x > 0.35) transformed = vec3(0.0, 0.5, 0.0); }
+        else if (limb > 2.5) { if (pose.x > 0.35) transformed = vec3(0.0, 0.5, 0.0); else if (pose.x < -0.05) transformed.y = 0.872 - transformed.y; }
         else if (limb > 1.5) transformed.y = 0.437 + (transformed.y - 0.437) * 1.25 * smoothstep(0.25, 0.55, pose.x);
         else if (abs(limb) > 0.5) {
-          vec3 sh = vec3(limb * 0.1, 0.335, 0.0), v = (transformed - sh) * (1.0 + 0.35 * pose.x);
-          float a = limb * pose.x * 1.85, b = limb * pose.y;
+          vec3 sh = vec3(limb * 0.1, 0.335, 0.0), v = (transformed - sh) * (1.0 + 0.35 * max(pose.x, 0.0));
+          float a = limb * max(pose.x, 0.0) * 1.85, b = limb * pose.y;
           v.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * v.xy; v.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * v.yz;
           transformed = sh + v;
         }` : ''}`)
@@ -52,7 +52,7 @@ export function soften(m, { ground = true, wind = false, crowd = false } = {}) {
         ${wind ? 'normal = normalize(vNormal);' : ''}`)
       .replace('#include <opaque_fragment>', `
         float rimK = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
-        ${wind ? '' : 'outgoingLight += uRim * rimK * (diffuseColor.rgb + 0.12) * 0.75;'}
+        ${wind || !rim ? '' : 'outgoingLight += uRim * rimK * (diffuseColor.rgb + 0.12) * 0.75;'}
         ${ground ? 'outgoingLight *= mix(0.66, 1.0, smoothstep(-0.05, 0.55, vWY));' : ''}
         #include <opaque_fragment>`);
   };
@@ -60,16 +60,75 @@ export function soften(m, { ground = true, wind = false, crowd = false } = {}) {
   return m;
 }
 
+// Plush fur: thin shells around a shape, each showing only the strands that reach that high.
+// `trim` lists spots [x, y, z, radius, height stretch] where it is cut short, so it never grows over a face or a scarf.
+export function fur(geometry, color, { length = 0.05, layers = 10, density = 66, trim = [] } = {}) {
+  const m = soften(new THREE.MeshLambertMaterial({ color }), { ground: false, rim: false }), base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    base(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRoot; varying float vUp;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vUp = (float(gl_InstanceID) + 1.0) / ${layers}.0; vRoot = position; float grow = 1.0;
+        ${trim.map(([x, y, z, r, k = 1]) => `grow *= smoothstep(${(r * 0.9).toFixed(4)}, ${(r * 1.35).toFixed(4)}, length((position - vec3(${x.toFixed(4)}, ${y.toFixed(4)}, ${z.toFixed(4)})) * vec3(1.0, ${k.toFixed(4)}, 1.0)));`).join('\n')}
+        transformed += normalize(normal) * vUp * (grow * ${length.toFixed(4)} + 0.0005); transformed.y -= grow * vUp * vUp * ${(length * 0.45).toFixed(4)};`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vRoot; varying float vUp;
+        float strand(vec3 p){ return fract(sin(dot(p, vec3(12.99, 78.23, 37.72))) * 43758.55); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 cell = mat3(0.36, 0.48, -0.8, -0.8, 0.6, 0.0, 0.48, 0.64, 0.6) * vRoot * ${density.toFixed(1)}; float tall = strand(floor(cell));
+        if (length(fract(cell) - 0.5) > 0.78 * (1.0 - vUp * (0.55 + 0.6 * tall))) discard;
+        diffuseColor.rgb *= mix(vec3(0.98, 0.84, 0.62), vec3(1.1, 1.13, 1.05), vUp) * (0.92 + 0.16 * tall);`);
+  };
+  m.customProgramCacheKey = () => `fur${length}${layers}${density}${trim}`;
+  const shells = new THREE.InstancedMesh(geometry, m, layers), one = new THREE.Matrix4();
+  for (let i = 0; i < layers; i++) shells.setMatrixAt(i, one);
+  shells.receiveShadow = true; shells.castShadow = false; shells.frustumCulled = false;
+  return shells;
+}
+
+// layered rock: strata and stains worked out from the position, so big cliffs don't look like flat paper
+export function rocky(m) {
+  const base = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    base(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vRock;
+        float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.55); }
+        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+            mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.0), f.x), f.y), f.z); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float big = n3(vRock * 0.45), fine = n3(vRock * vec3(1.6, 5.0, 1.6)), layer = smoothstep(0.35, 0.65, n3(vec3(vRock.x * 0.12, vRock.y * 1.5 + big * 1.6, vRock.z * 0.12)));
+        diffuseColor.rgb *= 0.72 + 0.26 * big + 0.24 * fine + 0.22 * layer;`);
+  };
+  const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `rock${key}`;
+  return m;
+}
+
+// a puff of dust: a ball that is thick in the middle and fades out to nothing at its edge
+export function smokeMaterial(color) {
+  return new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, uniforms: { color: { value: new THREE.Color(color) }, dark: { value: new THREE.Color(color).multiplyScalar(0.72) }, fade: { value: 1 } },
+    vertexShader: `varying vec3 vN, vV; varying float vUp;
+      void main(){ mat4 mv = modelViewMatrix * instanceMatrix; vec4 p = mv * vec4(position, 1.0); vN = mat3(mv) * normal; vV = -p.xyz; vUp = normal.y; gl_Position = projectionMatrix * p; }`,
+    fragmentShader: `uniform vec3 color, dark; uniform float fade; varying vec3 vN, vV; varying float vUp;
+      void main(){ float k = max(0.0, dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(mix(dark, color, 0.5 + 0.5 * vUp), k * k * k * 0.8 * fade);
+        #include <colorspace_fragment>
+      }`,
+  });
+}
+
 export const SKIES = {
   day: { top: '#1670e0', mid: '#55b4ff', horizon: '#8fd0ff', sun: 3.9, sunColor: '#ffeccb', hemi: 1.75, sky: '#cfe8ff', bounce: '#a7c27a',
-    rim: '#bfe4ff', cloud: '#f2f8ff', cloudDark: '#6ea6ee', glow: '#fff3cf', stars: 0, sunDir: [0.55, 0.72, 0.42] },
+    shade: '#3c4a78', rim: '#bfe4ff', cloud: '#f2f8ff', cloudDark: '#6ea6ee', glow: '#fff3cf', stars: 0, sunDir: [0.55, 0.72, 0.42] },
   sunset: { top: '#4b3fa8', mid: '#ff8d8f', horizon: '#ffd98c', sun: 3.7, sunColor: '#ffcf9c', hemi: 1.55, sky: '#ffdce6', bounce: '#b48a72',
-    rim: '#ffb59a', cloud: '#ffe3c9', cloudDark: '#c07fb0', glow: '#ffe09a', stars: 0.25, sunDir: [0.72, 0.42, 0.45] },
+    shade: '#6a3558', rim: '#ffb59a', cloud: '#ffe3c9', cloudDark: '#c07fb0', glow: '#ffe09a', stars: 0.25, sunDir: [0.72, 0.42, 0.45] },
   night: { top: '#0e1650', mid: '#3346a6', horizon: '#8d86e0', sun: 2.5, sunColor: '#cfd6ff', hemi: 1.5, sky: '#a3a4f7', bounce: '#5f5f8c', lamp: 14,
-    rim: '#9db8ff', cloud: '#a9b4f2', cloudDark: '#3b438f', glow: '#e6ecff', stars: 1, sunDir: [-0.45, 0.72, 0.5] },
+    shade: '#1c1f52', rim: '#9db8ff', cloud: '#a9b4f2', cloudDark: '#3b438f', glow: '#e6ecff', stars: 1, sunDir: [-0.45, 0.72, 0.5] },
   // dark and purple with a burning horizon, and one warm light that still picks out the island
   storm: { top: '#151a4a', mid: '#4a3f94', horizon: '#c877ac', sun: 3.3, sunColor: '#ffd9b0', hemi: 1.2, sky: '#a9a6ff', bounce: '#6d5f8c',
-    rim: '#c7a8ff', lamp: 8, cloud: '#8f86c9', cloudDark: '#2c2a66', glow: '#ff9d7a', stars: 0, sunDir: [0.62, 0.55, 0.42] },
+    shade: '#2a1f52', rim: '#c7a8ff', lamp: 8, cloud: '#8f86c9', cloudDark: '#2c2a66', glow: '#ff9d7a', stars: 0, sunDir: [0.62, 0.55, 0.42] },
 };
 
 // what metal reflects: a small sky with a bright horizon, dark ground and two studio lights, so foil and gold read as metal

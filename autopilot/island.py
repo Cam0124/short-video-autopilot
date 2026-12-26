@@ -478,7 +478,9 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
         elif b.event in ("fireworks", "crumble", "crow_flyby", "visitor", "cheer", "attack", "shield", "join"):
             events.append({"t": t, "type": b.event})
         if b.event == "coins" or (b.coins_change > 0 and b.event != "remove"):
-            events.append({"t": t, "type": "coins"})
+            events.append({"t": t, "type": "coins", **({"lost": True} if b.coins_change < 0 else {})})
+        elif b.coins_change < 0 and b.event not in ("build", "remove"):  # not spent on anything: they drift away
+            events.append({"t": t, "type": "coins", "lost": True, **({"id": target} if target in ids else {})})
         if (shot in ("closeup", "push", "pan") and not target):
             shot = "establish"
         if z - a > 3.4 and b.event != "join":  # split long beats for pace

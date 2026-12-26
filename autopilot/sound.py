@@ -84,6 +84,8 @@ def _effect(event: dict, rng) -> list[tuple[float, np.ndarray]]:
     if kind == "build":  # it assembles for 1.2 s, then lands
         return [(0.15 + 0.17 * k, 0.45 * _tone(_hz(n), 0.18, 18, MARIMBA)) for k, n in enumerate((0, 2, 4, 7, 9, 12))] + [(1.2, 1.1 * _thump(rng))] + \
                [(1.27 + a, 0.5 * s) for a, s in _run((12, 16, 19, 24))]
+    if kind == "coins" and event.get("lost"):  # slipping away, note by note
+        return [(0.22 * k, 0.45 * _tone(_hz(n), 0.6, 6, BELL)) for k, n in enumerate((31, 28, 26, 23, 19))]
     if kind == "coins":
         return [(a + 0.08 * k, 0.55 * _tone(_hz(n), 0.4, 11, BELL)) for k, (a, n) in enumerate(((0, 23), (0, 28), (0.1, 23), (0.1, 28), (0.15, 31)))]
     if kind == "remove":

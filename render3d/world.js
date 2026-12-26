@@ -591,7 +591,11 @@ export class World {
         e.stars = this.makeBurst('#ffe14d', 26, 0.09, false, true); e.stars.position.copy(e.obj.position).setY(0.8); this.island.add(e.stars);
       }
       if (e.type === 'remove' && this.byId[e.id]) { e.obj = this.byId[e.id]; e.dust = this.makePuffs(e.obj.position, 1.1, 18, '#d8d2e2'); }
-      if (e.type === 'coins') { e.burst = this.makeBurst('#ffc21f', 60, 0.17, true); this.island.add(e.burst); e.burst.position.set(e.x || 0, 0.5, e.z || 0); }
+      if (e.type === 'coins' && e.lost) {   // coins that slip away: they lift off one by one, spin and drift up out of sight
+        const at = this.byId[e.id]?.position || new THREE.Vector3(), r = this.byId[e.id] ? 1.6 : 1.5;
+        e.drift = this.makeBurst('#ffc21f', 34, 0.17, true); this.island.add(e.drift);
+        e.drift.userData.v = Array.from({ length: 34 }, () => { const a = this.rng() * 6.28, d = r * (0.35 + this.rng() * 0.65); return { x: at.x + Math.cos(a) * d, z: at.z + Math.sin(a) * d, wait: this.rng() * 1.3, up: 1.1 + this.rng() * 0.8, p: this.rng() * 6.28 }; });
+      } else if (e.type === 'coins') { e.burst = this.makeBurst('#ffc21f', 60, 0.17, true); this.island.add(e.burst); e.burst.position.set(e.x || 0, 0.5, e.z || 0); }
       if (e.type === 'fireworks') {
         e.bursts = [];
         for (let k = 0; k < 4; k++) {
@@ -749,7 +753,7 @@ export class World {
 
     // crowd: idle bounce, cheer jumps
     let cheer = 0;
-    for (const e of this.events) if (e.type === 'cheer' || e.type === 'build' || e.type === 'coins' || e.type === 'fireworks' || e.type === 'fire') {
+    for (const e of this.events) if (e.type === 'cheer' || e.type === 'build' || (e.type === 'coins' && !e.lost) || e.type === 'fireworks' || e.type === 'fire') {
       const d = t - e.t; if (d > 0 && d < 2.2) cheer = Math.max(cheer, 1 - d / 2.2);
     }
     for (const e of this.events) if (e.type === 'join' && t > e.t && t < e.t + 3) cheer = Math.max(cheer, 0.55);
@@ -812,6 +816,17 @@ export class World {
       } else if (e.type === 'remove' && e.obj) {
         if (d >= 0) { const k = clamp(1 - d / 0.6, 0, 1); e.obj.scale.setScalar(Math.max(0.001, k)); e.obj.visible = k > 0.01; }
         this.updatePuffs(e.dust, d - 0.25, 1.3);
+      } else if (e.type === 'coins' && e.drift) {
+        e.drift.visible = d >= 0 && d < 4.5;
+        if (e.drift.visible) {
+          const M = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), far = ['flyin', 'establish', 'topdown', 'sky', 'under', 'rival'].includes(this.shotAt(t).camera) ? 2.6 : 1;   // big enough to see from afar
+          e.drift.userData.v.forEach((c, i) => {
+            const u = Math.max(0, d - c.wait), y = 0.25 + (c.up * u + 0.55 * u * u) * Math.sqrt(far), k = Math.min(1, d / 0.25) * 1.15 * far;
+            M.compose(new THREE.Vector3(c.x + Math.sin(u * 2.2 + c.p) * 0.3 * Math.min(1, u), y, c.z + Math.cos(u * 1.9 + c.p) * 0.3 * Math.min(1, u)), q.setFromEuler(eu.set(1.35 + Math.sin(u * 3 + c.p) * 0.5, 0, u * 3 + c.p)), new THREE.Vector3(k, k, k));
+            e.drift.setMatrixAt(i, M);
+          });
+          e.drift.instanceMatrix.needsUpdate = true;
+        }
       } else if (e.type === 'coins') {
         this.updateBurst(e.burst, d, 2.4, 9);
       } else if (e.type === 'fireworks') {

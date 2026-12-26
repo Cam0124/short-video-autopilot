@@ -271,6 +271,7 @@ RULES = [  # the owner: always say plainly that subscribing adds you to the vill
 ]
 RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built, and subscribers join "
               "the village with their name overhead. Subscriptions private? Comment 'add me'. (Rude or private stuff is skipped.)")
+ADD_ME_PINNED = "Subscribed but your name isn't in the village? Comment 'add me'."
 FALLBACK_QUESTION = "What should we build next?"
 
 
@@ -297,7 +298,7 @@ def _add_rules(ep: DesignedEpisode, day: int) -> None:
     ep.scenes[spot:spot] = block
     ep.scenes.append(Beat(narration=f"{ep.question} One word is enough!", shot="establish"))
     ep.description = f"{ep.description}\n\n{ep.question} The most liked comment gets built.\n\n{RULES_TEXT}"
-    ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! Subscribed but your name isn't in the village? Comment 'add me'."
+    ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! {ADD_ME_PINNED}"
 
 
 def _problems(ep: WorldEpisode, ideas: list[dict]) -> list[str]:

@@ -15,7 +15,8 @@ def blueprint(name="x", parts=8, size="large"):
 class Designer(unittest.TestCase):
     def test_sloppy_values_are_fixed(self):
         p = designer.Part(**part(color="red", w=-3, h=0, y=900))
-        self.assertEqual((p.color, p.w, p.h, p.y), ("#cccccc", 3, 0.03, 12))
+        self.assertEqual((p.color, p.w, p.h, p.y), ("#ff0000", 3, 0.03, 12))
+        self.assertEqual([designer.Part(**part(color=c)).color for c in ("#fc0", "LightGrey", "rgb(1, 2, 3)", "shiny stuff")], ["#ffcc00", "#d3d3d3", "#010203", "#cccccc"])
 
     def test_retries_when_designs_are_missing_or_thin(self):
         answers = [designer.Blueprints(designs=[blueprint(parts=2)]), designer.Blueprints(designs=[blueprint("other")])]

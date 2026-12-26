@@ -152,10 +152,10 @@ export function lamp() {
 
 // merged vertex-coloured geometry for things drawn by the hundred
 export function tinted(parts) {
-  return mergeGeometries(parts.map(([geo, color]) => {
+  return mergeGeometries(parts.map(([geo, color, limb]) => {
     const g = geo.index ? geo.toNonIndexed() : geo, c = new THREE.Color(color), n = g.attributes.position.count, a = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.attributes.uv) g.deleteAttribute('uv');
+    g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (limb !== undefined) g.setAttribute('limb', new THREE.BufferAttribute(new Float32Array(n).fill(limb), 1)); if (g.attributes.uv) g.deleteAttribute('uv');
     return g;
   }));
 }
@@ -443,7 +443,8 @@ const UNIT = {
 };
 const FINISH = {
   matte: () => ({ ground: false }),
-  shiny: () => ({ metalness: 0.55, roughness: 0.3 }),
+  // greys become chrome, colours stay glossy paint
+  shiny: (c) => { const { s } = new THREE.Color(c).getHSL({}); return s < 0.25 ? { metalness: 0.95, roughness: 0.16 } : { metalness: 0.62, roughness: 0.24 }; },
   glow: (c) => ({ emissive: c, emissiveIntensity: 0.9 }),
   glass: () => ({ transparent: true, opacity: 0.6, roughness: 0.15 }),
 };
@@ -473,7 +474,8 @@ export function custom(bp) {
   return g;
 }
 
-// Merges the plain clay parts of a model into one vertex-coloured mesh per rigid (separately animated) section.
+// Merges the parts of a model that share a look into one mesh per rigid (separately animated) section: clay parts into
+// a vertex-coloured one, metal and glowing parts per material.
 export function compact(root) {
   const sections = [root]; root.traverse((o) => { if (o !== root && o.name) sections.push(o); });
   root.updateMatrixWorld(true);
@@ -486,19 +488,21 @@ export function compact(root) {
         if (c.isMesh && m.isMeshLambertMaterial && !m.transparent && !m.vertexColors && m.emissive.getHex() === 0 && !c.children.length) {
           const key = `${m.flatShading}|${m.side}|${m.customProgramCacheKey()}`;
           if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(c);
+        } else if (c.isMesh && !c.isInstancedMesh && !m.isShaderMaterial && !m.transparent && !m.vertexColors && !m.map && !c.children.length) {
+          if (!buckets.has(m)) buckets.set(m, []); buckets.get(m).push(c);
         } else walk(c);
       }
     };
     walk(sec);
     for (const [key, list] of buckets) {
       if (list.length < 2) continue;
-      const [flat, side, prog] = key.split('|'), geo = tinted(list.map((c) => {
+      const [flat, side, prog] = typeof key === 'string' ? key.split('|') : [], geo = tinted(list.map((c) => {
         const g = c.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, c.matrixWorld));
         for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
         return [g, c.material.color];
       }));
-      const m = new THREE.Mesh(geo, mat('#ffffff', { vertexColors: true, flatShading: flat === 'true', side: Number(side), ground: prog[4] === '1' }));
-      m.castShadow = m.receiveShadow = true;
+      const m = new THREE.Mesh(geo, typeof key !== 'string' ? key : mat('#ffffff', { vertexColors: true, flatShading: flat === 'true', side: Number(side), ground: prog[4] === '1' }));
+      m.castShadow = list.some((c) => c.castShadow); m.receiveShadow = true;
       list.forEach((c) => c.removeFromParent()); sec.add(m);
     }
   }
@@ -536,17 +540,25 @@ export function chick() {
   return g;
 }
 
+// big, ragged and cross: they have to read as a threat in a wide shot
 export function crow() {
-  const g = new THREE.Group(), c = { ground: false };
-  const b = mesh(new THREE.SphereGeometry(0.25, 8, 6), '#4a4470', c); b.scale.set(0.85, 0.75, 1.4); g.add(b);
-  g.add(at(mesh(new THREE.SphereGeometry(0.19, 8, 6), '#544d80', c), 0, 0.14, 0.33));
-  const beak = mesh(new THREE.ConeGeometry(0.07, 0.24, 8), '#ffb52e', c); beak.rotation.x = Math.PI / 2; beak.position.set(0, 0.11, 0.58); g.add(beak);
-  for (const x of [-0.1, 0.1]) g.add(at(mesh(new THREE.SphereGeometry(0.045, 6, 5), '#fff36b', { emissive: '#ffe14d' }), x, 0.2, 0.47));
-  const tail = mesh(new THREE.BoxGeometry(0.24, 0.05, 0.34), '#2a2740', c); tail.position.set(0, 0.02, -0.45); g.add(tail);
+  const g = new THREE.Group(), c = { ground: false }, dark = '#2b2550', mid = '#463d78';
+  const b = mesh(new THREE.SphereGeometry(0.27, 8, 6), dark, c); b.scale.set(0.9, 0.8, 1.45); g.add(b);
+  g.add(at(mesh(new THREE.SphereGeometry(0.2, 8, 6), mid, c), 0, 0.15, 0.36));
+  const beak = mesh(new THREE.ConeGeometry(0.085, 0.34, 8), '#ff9d1e', c); beak.rotation.x = Math.PI / 2 + 0.12; beak.position.set(0, 0.11, 0.66); g.add(beak);
+  for (const x of [-1, 1]) {
+    g.add(at(mesh(new THREE.SphereGeometry(0.06, 8, 6), '#ff5a3c', { emissive: '#ff3b1f', emissiveIntensity: 0.9 }), x * 0.105, 0.2, 0.505));
+    const brow = mesh(new THREE.BoxGeometry(0.15, 0.045, 0.07), dark, c); brow.position.set(x * 0.1, 0.27, 0.515); brow.rotation.z = x * 0.5; g.add(brow);
+  }
+  for (let i = -1; i <= 1; i++) {
+    const tuft = mesh(new THREE.ConeGeometry(0.045, 0.2, 6), dark, c); tuft.position.set(i * 0.07, 0.36, 0.26); tuft.rotation.set(-0.7, 0, -i * 0.4); g.add(tuft);
+    const tail = mesh(new THREE.BoxGeometry(0.13, 0.04, 0.44), i ? mid : dark, c); tail.position.set(i * 0.11, 0.02, -0.52); tail.rotation.y = -i * 0.25; g.add(tail);
+  }
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); pivot.name = s < 0 ? 'wingL' : 'wingR';
-    for (let i = 0; i < 3; i++) { const f = mesh(new THREE.BoxGeometry(0.62 - i * 0.12, 0.04, 0.17), i % 2 ? '#3d3763' : '#5d5590', c); f.position.set(s * (0.42 - i * 0.05), 0, 0.13 - i * 0.14); f.rotation.y = s * i * 0.16; pivot.add(f); }
+    for (let i = 0; i < 5; i++) { const f = mesh(new THREE.BoxGeometry(0.95 - i * 0.13, 0.04, 0.19), i % 2 ? dark : mid, c); f.position.set(s * (0.56 - i * 0.055), -i * 0.008, 0.2 - i * 0.13); f.rotation.y = s * (i * 0.17 - 0.08); pivot.add(f); }
     g.add(pivot);
   }
+  compact(g);
   return g;
 }

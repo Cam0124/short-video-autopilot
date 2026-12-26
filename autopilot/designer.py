@@ -4,9 +4,9 @@ The LLM returns a Blueprint; render3d/props.js turns it into a model. Values are
 so a sloppy answer still renders, and the renderer scales every model to its size class."""
 from __future__ import annotations
 
-import re
 from typing import Literal
 
+from PIL import ImageColor
 from pydantic import BaseModel, Field, field_validator
 
 from . import llm
@@ -38,7 +38,11 @@ class Part(BaseModel):
     @field_validator("color")
     @classmethod
     def _color(cls, v: str) -> str:
-        return v if re.fullmatch(r"#[0-9a-fA-F]{6}", v) else "#cccccc"
+        # models also answer "red", "#fc0" or "rgb(255, 204, 0)"
+        try:
+            return "#{:02x}{:02x}{:02x}".format(*ImageColor.getrgb(v.strip().lower().replace("grey", "gray"))[:3])
+        except ValueError:
+            return "#cccccc"
 
     @field_validator("x", "y", "z")
     @classmethod

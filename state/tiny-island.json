@@ -213,7 +213,7 @@
             "parts": [
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#e3e8ee",
                 "x": 0.0,
                 "y": 1.2,
                 "z": 0.0,
@@ -224,7 +224,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#3a3f4a",
                 "x": -1.1,
                 "y": 0.15,
                 "z": -0.7,
@@ -234,7 +234,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#3a3f4a",
                 "x": 1.1,
                 "y": 0.15,
                 "z": -0.7,
@@ -244,7 +244,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#3a3f4a",
                 "x": -1.1,
                 "y": 0.15,
                 "z": 0.7,
@@ -254,7 +254,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#3a3f4a",
                 "x": 1.1,
                 "y": 0.15,
                 "z": 0.7,
@@ -264,7 +264,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#cfd6df",
                 "x": -0.6,
                 "y": 2.15,
                 "z": 0.0,
@@ -275,7 +275,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#cfd6df",
                 "x": 0.6,
                 "y": 2.15,
                 "z": 0.0,
@@ -286,7 +286,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#3a3f4a",
                 "x": -0.6,
                 "y": 2.05,
                 "z": 0.0,
@@ -296,7 +296,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#3a3f4a",
                 "x": 0.6,
                 "y": 2.05,
                 "z": 0.0,
@@ -306,7 +306,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#ff7a1f",
                 "x": -0.6,
                 "y": 2.0,
                 "z": 0.0,
@@ -317,7 +317,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#ff7a1f",
                 "x": 0.6,
                 "y": 2.0,
                 "z": 0.0,
@@ -328,7 +328,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#d9994f",
                 "x": -0.6,
                 "y": 2.7,
                 "z": 0.0,
@@ -339,7 +339,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#d9994f",
                 "x": -0.6,
                 "y": 2.7,
                 "z": 0.0,
@@ -350,7 +350,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#ffe36b",
                 "x": -0.6,
                 "y": 2.65,
                 "z": 0.2,
@@ -362,7 +362,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#d9994f",
                 "x": 0.6,
                 "y": 2.9,
                 "z": 0.0,
@@ -374,7 +374,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#ffe36b",
                 "x": 0.6,
                 "y": 2.85,
                 "z": 0.2,
@@ -387,7 +387,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#3a3f4a",
                 "x": 0.0,
                 "y": 1.2,
                 "z": 0.92,
@@ -397,7 +397,7 @@
               },
               {
                 "shape": "box",
-                "color": "#cccccc",
+                "color": "#e8323c",
                 "x": 0.0,
                 "y": 0.9,
                 "z": 1.02,
@@ -408,7 +408,7 @@
               },
               {
                 "shape": "cylinder",
-                "color": "#cccccc",
+                "color": "#e8323c",
                 "x": 0.8,
                 "y": 0.8,
                 "z": 0.92,
@@ -420,7 +420,7 @@
               },
               {
                 "shape": "dome",
-                "color": "#cccccc",
+                "color": "#5dff8a",
                 "x": -0.8,
                 "y": 0.8,
                 "z": 0.92,

@@ -18,17 +18,28 @@ export const U = {               // uniforms every material shares; World.animat
 
 // Lambert is about twice as fast as Standard in software rendering; the rim light and
 // contact shading below give back the depth it lacks.
-export function soften(m, { ground = true, wind = false } = {}) {
+// `crowd` poses villagers on the GPU: vertices tagged with `limb` are arms (-1, 1), the open mouth (2), the smile (3) or a hairstyle
+// (10 and up), and each villager's `pose` holds arms raised (0 to 1), arm swing and which hairstyle they wear.
+export function soften(m, { ground = true, wind = false, crowd = false } = {}) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uRim = U.rim; sh.uniforms.uTime = U.time; sh.uniforms.uWind = U.wind;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying float vWY; uniform float uTime; uniform float uWind;')
+      .replace('#include <common>', '#include <common>\nvarying float vWY; uniform float uTime; uniform float uWind;' + (crowd ? '\nattribute float limb; attribute vec3 pose;' : ''))
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         ${wind ? `#ifdef USE_INSTANCING
           vec2 at = instanceMatrix[3].xz; float k = position.y * position.y;
           transformed.x += sin(uTime * 2.1 + at.x * 0.8 + at.y * 0.5) * 0.5 * k * uWind;
           transformed.z += cos(uTime * 1.7 + at.x * 0.6) * 0.3 * k * uWind;
-        #endif` : ''}`)
+        #endif` : ''}
+        ${crowd ? `if (limb > 9.0) { if (abs(limb - 10.0 - pose.z) > 0.5) transformed = vec3(0.0, 0.5, 0.0); }
+        else if (limb > 2.5) { if (pose.x > 0.35) transformed = vec3(0.0, 0.5, 0.0); }
+        else if (limb > 1.5) transformed.y = 0.437 + (transformed.y - 0.437) * 1.25 * smoothstep(0.25, 0.55, pose.x);
+        else if (abs(limb) > 0.5) {
+          vec3 sh = vec3(limb * 0.1, 0.335, 0.0), v = (transformed - sh) * (1.0 + 0.35 * pose.x);
+          float a = limb * pose.x * 1.85, b = limb * pose.y;
+          v.xy = mat2(cos(a), sin(a), -sin(a), cos(a)) * v.xy; v.yz = mat2(cos(b), sin(b), -sin(b), cos(b)) * v.yz;
+          transformed = sh + v;
+        }` : ''}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vec4 wPos = vec4(transformed, 1.0);
         #ifdef USE_INSTANCING
@@ -45,20 +56,39 @@ export function soften(m, { ground = true, wind = false } = {}) {
         ${ground ? 'outgoingLight *= mix(0.66, 1.0, smoothstep(-0.05, 0.55, vWY));' : ''}
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `soft${ground ? 1 : 0}${wind ? 1 : 0}`;
+  m.customProgramCacheKey = () => `soft${ground ? 1 : 0}${wind ? 1 : 0}${crowd ? 1 : 0}`;
   return m;
 }
 
 export const SKIES = {
-  day: { top: '#1f7fe8', mid: '#6fc3ff', horizon: '#b9e4ff', sun: 3.9, sunColor: '#ffeccb', hemi: 1.75, sky: '#cfe8ff', bounce: '#a7c27a',
-    rim: '#bfe4ff', cloud: '#ffffff', cloudDark: '#8fbdf2', glow: '#fff3cf', stars: 0, sunDir: [0.55, 0.72, 0.42] },
+  day: { top: '#1670e0', mid: '#55b4ff', horizon: '#a6dcff', sun: 3.9, sunColor: '#ffeccb', hemi: 1.75, sky: '#cfe8ff', bounce: '#a7c27a',
+    rim: '#bfe4ff', cloud: '#ffffff', cloudDark: '#7fb2f0', glow: '#fff3cf', stars: 0, sunDir: [0.55, 0.72, 0.42] },
   sunset: { top: '#4b3fa8', mid: '#ff8d8f', horizon: '#ffd98c', sun: 3.9, sunColor: '#ffbd7a', hemi: 1.5, sky: '#ffd0d6', bounce: '#b48a72',
     rim: '#ffb59a', cloud: '#ffe3c9', cloudDark: '#c07fb0', glow: '#ffe09a', stars: 0.25, sunDir: [0.72, 0.42, 0.45] },
   night: { top: '#0e1650', mid: '#3346a6', horizon: '#8d86e0', sun: 2.5, sunColor: '#b9ccff', hemi: 1.55, sky: '#8fa2ff', bounce: '#4a5f8a',
     rim: '#9db8ff', cloud: '#a9b4f2', cloudDark: '#3b438f', glow: '#e6ecff', stars: 1, sunDir: [-0.45, 0.72, 0.5] },
-  storm: { top: '#2f3a66', mid: '#6273a3', horizon: '#c3bfdc', sun: 2.1, sunColor: '#dfe4ff', hemi: 1.7, sky: '#c2cdf5', bounce: '#7c8a80',
-    rim: '#b9c6ff', cloud: '#c9cfe6', cloudDark: '#59628c', glow: '#8d95bd', stars: 0, sunDir: [0.5, 0.75, 0.4] },
+  // dark and purple with a burning horizon, and one warm light that still picks out the island
+  storm: { top: '#151a4a', mid: '#4a3f94', horizon: '#c877ac', sun: 3.3, sunColor: '#ffd9b0', hemi: 1.2, sky: '#a9a6ff', bounce: '#6d5f8c',
+    rim: '#c7a8ff', cloud: '#8f86c9', cloudDark: '#2c2a66', glow: '#ff9d7a', stars: 0, sunDir: [0.62, 0.55, 0.42] },
 };
+
+// what metal reflects: a small sky with a bright horizon, dark ground and two studio lights, so foil and gold read as metal
+export function reflectionScene(sky) {
+  const s = new THREE.Scene();
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 32, 24), new THREE.ShaderMaterial({
+    side: THREE.BackSide, uniforms: { top: { value: new THREE.Color(sky.top) }, mid: { value: new THREE.Color(sky.mid) }, low: { value: new THREE.Color(sky.bounce) } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform vec3 top, mid, low; varying vec3 vP;
+      void main(){ float h = normalize(vP).y;
+        vec3 c = h > 0.0 ? mix(vec3(1.5), mix(mid * 1.3, top * 0.9, smoothstep(0.25, 0.8, h)), smoothstep(0.02, 0.3, h)) : mix(vec3(0.75), mix(low, vec3(0.6), 0.6) * 0.55, smoothstep(0.0, -0.55, h));
+        gl_FragColor = vec4(c, 1.0); }`,
+  })));
+  for (const [x, y, z, w, h] of [[9, 9, 7, 5, 9], [-10, 7, 5, 2.5, 8], [2, 8, -11, 6, 4]]) {
+    const l = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(sky.sunColor).multiplyScalar(7), side: THREE.DoubleSide }));
+    l.position.set(x, y, z); l.lookAt(0, 0, 0); s.add(l);
+  }
+  return s;
+}
 
 export function skyMaterial() {
   return new THREE.ShaderMaterial({

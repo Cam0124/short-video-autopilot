@@ -1,6 +1,7 @@
 name: Instagram and Facebook
 
 # Without a tag: lists the accounts connected in Zernio and posts nothing.
+# It also prints the id of every post. With "retry" set to the id of a failed one: sends that one again.
 # With the tag of an episode (or review) release: posts that episode now to the accounts named in the niche file.
 on:
   workflow_dispatch:
@@ -10,6 +11,9 @@ on:
         required: true
       tag:
         description: "Release to post, e.g. episode-tiny-island-20261225-191100. Blank: only check the accounts"
+        required: false
+      retry:
+        description: "Id of a failed post to send again, e.g. after reconnecting the account in Zernio"
         required: false
 
 permissions:
@@ -26,6 +30,7 @@ jobs:
       ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
       NICHE: ${{ inputs.niche }}
       TAG: ${{ inputs.tag }}
+      RETRY: ${{ inputs.retry }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,7 +39,7 @@ jobs:
       - name: Get the private story state
         env: { GH_TOKEN: "${{ github.token }}" }
         run: python3 scripts/private_state.py pull
-      - run: python -m autopilot.zernio "$NICHE"
+      - run: python -m autopilot.zernio "$NICHE" ${RETRY:+retry "$RETRY"}
       - if: inputs.tag != ''
         run: sudo rm -f /var/lib/man-db/auto-update; command -v ffprobe || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; }
       - if: inputs.tag != ''

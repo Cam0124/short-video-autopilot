@@ -85,7 +85,8 @@ Rules:
   that exact green next to the ground.
 - finish is what a part is made of, and it shows up close, so choose it for each part: wood (planks), brick, stone (masonry), tiles (round roof tiles), cloth, fur (animals,
   hair, plush toys; at most 6 parts), shiny for metal, glass for windows and bubbles, glow for lights, lava and screens, matte for painted or
-  plastic things and for food. Use at least two different finishes. motion: at most 3 moving parts.
+  plastic things and for food. Use at least two different finishes. motion: at most 3 moving parts,
+  but when a moving thing is made of several parts (a balloon with a face), give every one of them the same motion.
 - pattern with color2: stripes (level bands), swirl (candy cane), dots, checks. One or two patterned parts make a design; more make a mess.
 - No text, logos or real brands. Nothing rude or gory."""
 

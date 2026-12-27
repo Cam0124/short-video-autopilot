@@ -211,15 +211,52 @@ export function reflectionScene(sky) {
   return s;
 }
 
+// The painted clouds are worked out once and kept as coverage and brightness, round the whole horizon: doing it for every
+// pixel of every frame would cost a third of the render. Colours come later, so they still follow the light and the storm.
+const SKY_LOW = 0.7;   // the picture reaches from this far below the horizon to straight up
+const SKY_PAINT = `uniform vec3 sunDir; uniform int pass; varying vec2 vUv; ${NOISE}
+  vec2 bank(float k, float az, float h){   // piled-up clouds standing on the horizon
+    float f = 5.0 + k * 3.0; vec3 q = vec3(cos(az), sin(az), 0.0) * f * 0.55 + vec3(0.0, k * 9.0, k * 5.0);
+    float hill = n3(q) * 0.7 + n3(q * 2.6) * 0.3, puff = abs(n3(vec3(q.xy * 5.0, h * 26.0)) - 0.5) * 2.0;
+    float topY = (hill - 0.36) * (0.2 - k * 0.075) * 1.9 + puff * 0.022 - k * 0.03;
+    return vec2(smoothstep(0.0, 0.006, topY - h) * smoothstep(-0.1 - k * 0.04, 0.02 - k * 0.03, h), clamp(0.85 - (topY - h) * (7.0 + k * 3.0) + puff * 0.35, 0.0, 1.0));
+  }
+  void main(){
+    float az = (vUv.x - 0.5) * 6.2831853, h = vUv.y * (1.0 + ${SKY_LOW}) - ${SKY_LOW}, flat_ = sqrt(max(0.0, 1.0 - h * h)); vec2 out_ = vec2(cos(az), sin(az)) * flat_; vec4 o = vec4(0.0);
+    if (pass == 0) {
+      if (h < 0.03) {   // a sea of clouds below, running out to the horizon
+        vec2 w = out_ / (0.05 - min(h, 0.0)) * 0.75;
+        float a = n3(vec3(w, 1.0)) * 0.6 + n3(vec3(w * 2.3, 4.0)) * 0.28 + n3(vec3(w * 5.1, 7.0)) * 0.12, b = n3(vec3(w + sunDir.xz * 0.3, 1.0)) * 0.6 + n3(vec3(w * 2.3 + sunDir.xz * 0.3, 4.0)) * 0.28 + 0.06;
+        o.xy = vec2(smoothstep(0.34, 0.6, a), clamp(0.55 + (a - b) * 2.6, 0.0, 1.0));
+      }
+      if (h > 0.02) {   // high wisps on a flat layer, stretched by the wind, lit on the side of the sun
+        vec3 q = vec3(out_ / (h + 0.22) * vec2(1.5, 2.6), 0.0); q.xy += (n3(q * 0.9) - 0.5) * 1.3;
+        float a = n3(q * 1.3) * 0.56 + n3(q * 3.1) * 0.28 + n3(q * vec3(9.0, 5.0, 1.0)) * 0.16, b = n3((q + vec3(sunDir.xz * 0.28, 0.0)) * 1.3) * 0.66 + 0.17;
+        o.zw = vec2(smoothstep(0.47, 0.78, a) * smoothstep(0.02, 0.2, h), clamp(0.72 + (a - b) * 2.4, 0.0, 1.0));
+      }
+    } else if (h < 0.4) { if (pass == 1) o = vec4(bank(0.0, az, h), bank(1.0, az, h)); else o.xy = bank(2.0, az, h); }
+    gl_FragColor = o;
+  }`;
+export function paintSky(renderer, material, sunDir) {
+  const paint = new THREE.ShaderMaterial({ uniforms: { sunDir: { value: sunDir }, pass: { value: 0 } }, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending,
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: SKY_PAINT });
+  const scene = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), paint); quad.frustumCulled = false; scene.add(quad);
+  const before = renderer.getRenderTarget();
+  ['veils', 'banks', 'nearBank'].forEach((name, i) => {
+    const rt = new THREE.WebGLRenderTarget(6144, 2048, { depthBuffer: false, wrapS: THREE.RepeatWrapping });
+    paint.uniforms.pass.value = i; renderer.setRenderTarget(rt); renderer.render(scene, new THREE.Camera()); material.uniforms[name].value = rt.texture;
+  });
+  renderer.setRenderTarget(before); paint.dispose(); quad.geometry.dispose();
+}
+
 export function skyMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, toneMapped: false,
     uniforms: { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
       glow: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, stars: { value: 0 }, flash: { value: 0 },
-      light: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, drift: { value: 0 } },
+      light: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, drift: { value: 0 }, veils: { value: null }, banks: { value: null }, nearBank: { value: null } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top, mid, horizon, glow, sunDir, light, dark; uniform float stars, flash, drift; varying vec3 vP;
-      ${NOISE}
+    fragmentShader: `uniform vec3 top, mid, horizon, glow, sunDir, light, dark; uniform float stars, flash, drift; uniform sampler2D veils, banks, nearBank; varying vec3 vP;
       float hash(vec3 p){ return fract(sin(dot(p, vec3(12.99,78.23,37.72)))*43758.5453); }
       void main(){
         vec3 d = normalize(vP);
@@ -229,19 +266,18 @@ export function skyMaterial() {
         float s = max(dot(d, sunDir), 0.0);
         c += glow * (pow(s, 6.0) * 0.16 + pow(s, 60.0) * 0.35);
         c = mix(c, vec3(1.0, 0.99, 0.94), smoothstep(0.9975, 0.9985, s));
-        float veil = 0.0;
-        if (h > 0.02) {   // high painted clouds on a flat layer, stretched by the wind, lit on the side of the sun
-          vec2 w = d.xz / (h + 0.22) * vec2(1.5, 2.6) + vec2(drift, 0.0);
-          vec3 q = vec3(w, drift * 0.6); q.xy += (n3(q * 0.9) - 0.5) * 1.3;
-          float a = n3(q * 1.3) * 0.56 + n3(q * 3.1) * 0.28 + n3(q * vec3(9.0, 5.0, 1.0)) * 0.16;
-          float b = n3((q + vec3(sunDir.xz * 0.28, 0.0)) * 1.3) * 0.66 + 0.17;
-          veil = smoothstep(0.47, 0.78, a) * smoothstep(0.02, 0.2, h);
-          c = mix(c, mix(dark, light, clamp(0.72 + (a - b) * 2.4, 0.0, 1.0)) + glow * pow(s, 8.0) * 0.2, veil * 0.72);
+        vec2 at = vec2(atan(d.z, d.x) / 6.2831853 + 0.5 + drift, (h + ${SKY_LOW}) / (1.0 + ${SKY_LOW}));
+        vec4 v = texture2D(veils, at);
+        if (h > 0.02) c = mix(c, mix(dark, light, v.w) + glow * pow(s, 8.0) * 0.2, v.z * 0.72);
+        if (h < 0.03) { vec3 sea = mix(mix(horizon, mid, 0.55), mix(dark, light, v.y), v.x); c = mix(c, mix(sea, horizon, smoothstep(-0.42, -0.02, h) * 0.55), smoothstep(0.03, -0.03, h) * 0.9); }
+        if (h < 0.4) {   // the far banks are paler
+          vec4 b = texture2D(banks, at); vec2 n = texture2D(nearBank, at).xy; vec3 low = mix(dark, horizon, 0.35), sun = glow * pow(s, 5.0) * 0.12;
+          c = mix(c, mix(mix(low, light, b.y) + sun, horizon, 0.62), b.x); c = mix(c, mix(mix(low, light, b.w) + sun, horizon, 0.42), b.z); c = mix(c, mix(mix(low, light, n.y) + sun, horizon, 0.22), n.x);
         }
         if (stars > 0.0 && h > 0.0) {
           vec3 g = d * 90.0; vec3 id = floor(g); float r = hash(id);
           float st = step(0.985, r) * smoothstep(0.32, 0.05, length(fract(g) - 0.5));
-          c += st * stars * smoothstep(0.05, 0.4, h) * (1.0 - veil);
+          c += st * stars * smoothstep(0.05, 0.4, h) * (1.0 - v.z);
         }
         c = mix(c, vec3(0.93, 0.94, 1.0), flash * 0.55);
         gl_FragColor = vec4(c, 1.0);
@@ -274,12 +310,12 @@ export function cloudMaterial() {
 }
 
 // uv.y runs along the flow; `foam` adds white at both ends (waterfall lip and bottom)
-export function waterMaterial({ speed = 0.5, stripes = 6, foam = 0, fade = 0 } = {}) {
+export function waterMaterial({ speed = 0.5, stripes = 6, foam = 0, fade = 0, pond = 0 } = {}) {
   return new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide, toneMapped: false, depthWrite: fade === 0,
-    uniforms: { time: U.time, tint: WATER_TINT, speed: { value: speed }, stripes: { value: stripes }, foam: { value: foam }, fade: { value: fade } },
+    uniforms: { time: U.time, tint: WATER_TINT, speed: { value: speed }, stripes: { value: stripes }, foam: { value: foam }, fade: { value: fade }, pond: { value: pond } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform float time, speed, stripes, foam, fade; uniform vec3 tint; varying vec2 vUv;
+    fragmentShader: `uniform float time, speed, stripes, foam, fade, pond; uniform vec3 tint; varying vec2 vUv;
       float n1(float x){ return fract(sin(x*127.1)*43758.5); }
       float vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
         float a=n1(i.x+i.y*57.0), b=n1(i.x+1.0+i.y*57.0), c=n1(i.x+(i.y+1.0)*57.0), d=n1(i.x+1.0+(i.y+1.0)*57.0);
@@ -290,8 +326,23 @@ export function waterMaterial({ speed = 0.5, stripes = 6, foam = 0, fade = 0 } =
         vec3 c = mix(vec3(0.10,0.55,0.86), vec3(0.32,0.80,0.96), w);
         float white = smoothstep(0.62, 0.78, w*0.6 + w2*0.5);
         white = max(white, foam * smoothstep(0.35, 0.95, abs(vUv.x-0.5)*2.0) * 0.6);
+        float alpha = 1.0;
+        if (foam > 0.5) {   // falling water: long strands that break up into foam on the way down, with torn edges
+          float y = vUv.y * vUv.y * 0.6 + vUv.y, down = y - time * speed * 0.42;
+          float strand = vn(vec2(vUv.x * 15.0, down * 2.6)) * 0.6 + vn(vec2(vUv.x * 34.0 + 9.0, down * 5.5)) * 0.4;
+          float clump = vn(vec2(vUv.x * 5.0 + 3.0, down * 7.0)), side = abs(vUv.x - 0.5) * 2.0;
+          c = mix(vec3(0.16, 0.6, 0.9), vec3(0.5, 0.88, 1.0), strand);
+          white = smoothstep(0.6 - vUv.y * 0.34, 0.86 - vUv.y * 0.3, strand * 0.72 + clump * 0.42);
+          white = max(white, smoothstep(0.62, 0.95, side + strand * 0.3 - 0.12) * 0.85); white = max(white, smoothstep(0.07, 0.0, vUv.y) * 0.8);
+          alpha = smoothstep(1.0, 0.82, side + (strand - 0.4) * 0.34 * smoothstep(0.0, 0.2, vUv.y));
+        }
+        if (pond > 0.5) {   // deeper in the middle, rings spreading from the stream, foam along the bank
+          vec2 q = (vUv - 0.5) * 2.0; float r = length(q), a = atan(q.y, q.x), ring = sin(r * 26.0 - time * 1.5 + w * 3.0);
+          c = mix(vec3(0.05, 0.42, 0.74), vec3(0.42, 0.9, 0.95), smoothstep(0.25, 1.0, r + (w - 0.5) * 0.2)) + ring * 0.025;
+          white = max(smoothstep(0.7, 0.8, w * 0.55 + w2 * 0.5) * 0.55, smoothstep(0.88, 0.93, r + (vn(vec2(a * 5.0, time * 0.5)) - 0.5) * 0.09));
+        }
         c = mix(c, vec3(0.95,1.0,1.0), white * 0.85) * tint;
-        gl_FragColor = vec4(c, mix(1.0, 1.0 - smoothstep(0.55, 1.0, vUv.y), fade));
+        gl_FragColor = vec4(c, alpha * mix(1.0, 1.0 - smoothstep(0.55, 1.0, vUv.y), fade));
         #include <colorspace_fragment>
       }`,
   });

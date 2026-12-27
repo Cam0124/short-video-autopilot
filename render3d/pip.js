@@ -68,8 +68,8 @@ export function buildPip() {
 
 // The mood is a function of time; averaging it over the last moments makes one face melt into the next.
 function feel(moodAt, t) {
-  const out = {}, N = 6; for (const k in REST) out[k] = 0;
-  for (let i = 0; i < N; i++) { const m = { ...REST, ...(MOODS[moodAt(t - i * 0.045)] || {}) }; for (const k in out) out[k] += m[k] / N; }
+  const out = {}, N = 24; for (const k in REST) out[k] = 0;
+  for (let i = 0; i < N; i++) { const m = { ...REST, ...(MOODS[moodAt(t - i * 0.0125)] || {}) }, w = (1 - Math.cos(((i + 0.5) / N) * 2 * Math.PI)) / N; for (const k in out) out[k] += m[k] * w; }   // starts and ends gently
   return out;
 }
 
@@ -81,11 +81,11 @@ export function posePip(g, t, moodAt, excited = 0) {
   const sq = 1 + land * calm + Math.sin(t * 3.1) * 0.012 * (1 - calm) - f.squash;
   g.position.y = air * (f.hop + excited * 0.08) * Math.min(1, calm + excited);
   body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-  body.rotation.set(f.lean - f.up * 0.12, Math.sin(t * 47) * 0.03 * f.shake, Math.sin(t * 1.55 * Math.PI) * 0.05 * calm + f.tilt * clamp(Math.sin(t * 0.7 + 1) * 3, -1, 1) + Math.sin(t * 53) * 0.012 * f.shake);
-  body.position.x = Math.sin(t * 59) * 0.012 * f.shake;
+  body.rotation.set(f.lean - f.up * 0.12, Math.sin(t * 38) * 0.03 * f.shake, Math.sin(t * 1.55 * Math.PI) * 0.05 * calm + f.tilt * clamp(Math.sin(t * 0.7 + 1) * 3, -1, 1) + Math.sin(t * 41) * 0.012 * f.shake);
+  body.position.x = Math.sin(t * 44) * 0.012 * f.shake;
   const blink = (t + 0.4) % 2.7 < 0.13 && f.big < 1.1 ? 0.08 : 1, joy = f.smile > 0.5;
-  for (const e of eyes) { e.visible = !joy; e.scale.set(f.big, f.big * Math.max(0.08, f.open * blink) * (1 - 0.6 * f.smile), f.big); e.rotation.x = -0.3 * f.up; }
-  for (const j of joys) j.visible = joy;
+  for (const e of eyes) { e.visible = !joy; e.scale.set(f.big, f.big * Math.max(0.08, f.open * blink) * clamp(1 - f.smile * 1.9, 0.05, 1), f.big); e.rotation.x = -0.3 * f.up; }
+  for (const j of joys) { j.visible = joy; j.scale.y = clamp(f.smile * 2 - 1, 0.1, 1); }   // the lids meet before the happy arc opens
   for (const b of brows) {
     const x = b.userData.x, side = Math.sign(x);
     b.position.set(x * (1 - 0.1 * Math.max(0, -f.worry)), 1.065 + f.brow * 0.045 + (f.big - 1) * 0.1 - (1 - f.open) * 0.06, 0.345 - f.brow * 0.012);
@@ -94,12 +94,13 @@ export function posePip(g, t, moodAt, excited = 0) {
   const talk = f.beak * (joy ? 0.75 + 0.25 * Math.sin(t * 11) : 1);
   jaw.rotation.x = talk * 0.95; mouth.scale.set(1, 0.15 + talk * 0.95, 0.6); mouth.position.y = -0.02 - talk * 0.02;
   for (const w of wings) w.rotation.z = w.userData.side * (0.12 + f.wing + air * 0.45 * calm + Math.max(0, Math.sin(t * 22)) * 0.8 * f.flap);
-  tail.rotation.set(Math.sin(t * 4.5) * 0.2 * (0.3 + calm) - g.position.y, 0, Math.sin(t * 5) * 0.18);
+  tail.rotation.set(-0.16 + Math.sin(t * 4.5) * 0.11 * (0.3 + calm) - g.position.y * 0.9, 0, Math.sin(t * 5) * 0.18);
   drops.forEach((d, i) => {
-    if (f.tear > 0.6 && i < 2) {   // a tear runs down each cheek in turn
-      const u = (t * 0.75 + i * 0.5) % 1; d.visible = true; d.position.set((i ? 1 : -1) * (0.2 + u * 0.06), 0.83 - u * 0.3, 0.44 + Math.sin(u * 3) * 0.03); d.scale.setScalar(Math.min(1, u * 5)).setY(Math.min(1, u * 5) * 1.5);
-    } else if (f.sweat > 0.6) {
-      const u = (t * 1.5 + i * 0.2) % 1, a = -1.1 + i * 0.55; d.visible = true; d.position.set(Math.sin(a) * (0.36 + u * 0.4), 1.12 + Math.sin(u * 2.6) * 0.3 - u * 0.1, 0.1 + Math.cos(a) * 0.12); d.scale.setScalar(1 - u * 0.6);
+    const wet = clamp((Math.max(f.tear, f.sweat) - 0.25) / 0.5, 0, 1);
+    if (f.tear > 0.25 && i < 2) {   // a tear runs down each cheek in turn
+      const u = (t * 0.75 + i * 0.5) % 1; d.visible = true; d.position.set((i ? 1 : -1) * (0.2 + u * 0.06), 0.83 - u * 0.3, 0.44 + Math.sin(u * 3) * 0.03); const k = wet * Math.min(1, u * 5, (1 - u) * 6); d.scale.set(k, k * 1.5, k);
+    } else if (f.sweat > 0.25) {
+      const u = (t * 1.5 + i * 0.2) % 1, a = -1.1 + i * 0.55; d.visible = true; d.position.set(Math.sin(a) * (0.36 + u * 0.4), 1.12 + Math.sin(u * 2.6) * 0.3 - u * 0.1, 0.1 + Math.cos(a) * 0.12); d.scale.setScalar(wet * Math.min(1, u * 8, (1 - u) * 3));
     } else d.visible = false;
   });
   return f;

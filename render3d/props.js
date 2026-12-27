@@ -519,10 +519,27 @@ const PATTERN = ['stripes', 'swirl', 'dots', 'checks'];
 const MOTION = { spin: 'spinY', sway: 'swing', bob: 'bob' };
 const rad = (d) => ((d || 0) * Math.PI) / 180;
 
+// Which bigger part each part belongs to (-1: none), so that a face stays on its head: a small part sitting in or on a bigger one
+// goes wherever that one goes, and bobbing parts that touch are one thing. `still` parts drop a bob of their own.
+export function partsOnParts(parts) {
+  const size = parts.map((p) => p.w * p.h * p.d), axes = [['x', 'w'], ['y', 'h'], ['z', 'd']], tall = Math.max(...parts.map((p) => p.y + p.h / 2)), pad = tall * 0.025;
+  const within = (a, b) => axes.every(([k, s]) => Math.abs(a[k] - b[k]) <= b[s] / 2 + pad), touch = (a, b) => axes.every(([k, s]) => Math.abs(a[k] - b[k]) <= (a[s] + b[s]) / 2 + pad * 0.4);
+  const best = (i, ok) => parts.reduce((h, _, j) => (j !== i && ok(j) && (h < 0 || size[j] < size[h]) ? j : h), -1);
+  const on = parts.map((p, i) => best(i, (j) => size[j] > size[i] * 3 && parts[j].finish !== 'glass' && within(p, parts[j])));
+  const still = parts.map((p, i) => on[i] >= 0 && (p.motion === 'bob' || p.motion === parts[on[i]].motion));
+  parts.forEach((p, i) => {
+    if (p.motion !== 'bob' || on[i] >= 0) return;
+    const j = best(i, (k) => parts[k].motion === 'bob' && on[k] < 0 && (size[k] > size[i] || (size[k] === size[i] && k < i)) && touch(p, parts[k]));
+    if (j >= 0) { on[i] = j; still[i] = true; }
+  });
+  return { on, still };
+}
+
 export function custom(bp) {
   const inner = new THREE.Group(), unit = Math.max(...bp.parts.map((p) => p.y + p.h / 2)) / (CUSTOM_SIZES[bp.size] || CUSTOM_SIZES.medium)[1];   // how much bigger it was drawn than it will stand
+  const { on, still } = partsOnParts(bp.parts), holders = [];
   let furry = 0;
-  for (const p of bp.parts) {
+  for (const [i, p] of bp.parts.entries()) {
     const box = !UNIT[p.shape] || p.shape === 'box';
     const look = (FINISH[p.finish] || FINISH.matte)(p.color);
     if (look.surface) look.axis = p.d > p.w * 1.2 && p.d > p.h * 1.2 ? 'z' : p.w > p.h * 1.2 ? 'x' : 'y';
@@ -534,10 +551,12 @@ export function custom(bp) {
     m.rotation.set(rad(p.rx), rad(p.ry), rad(p.rz));
     const holder = new THREE.Group();
     holder.position.set(p.x, p.y, p.z);
-    holder.userData.y = p.y;
-    if (MOTION[p.motion]) holder.name = MOTION[p.motion];
-    holder.add(m); inner.add(holder);
+    if (on[i] >= 0) { const h = bp.parts[on[i]]; holder.position.sub(new THREE.Vector3(h.x, h.y, h.z)); }
+    holder.userData.y = holder.position.y; holder.userData.phase = i * 2.1;
+    if (MOTION[p.motion] && !still[i]) holder.name = MOTION[p.motion];
+    holder.add(m); holders.push(holder);
   }
+  holders.forEach((h, i) => (on[i] >= 0 ? holders[on[i]] : inner).add(h));
   // stand it on the ground, centre it and scale it to its size class
   const [radius, tall] = CUSTOM_SIZES[bp.size] || CUSTOM_SIZES.medium;
   const box = new THREE.Box3().setFromObject(inner, true), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3());
@@ -592,21 +611,31 @@ export function build(type, rng, blueprint) {
 // ---------- characters ----------
 // big, ragged and cross: they have to read as a threat in a wide shot
 export function crow() {
-  const g = new THREE.Group(), c = { ground: false }, dark = '#2b2550', mid = '#463d78';
-  const b = mesh(new THREE.SphereGeometry(0.27, 8, 6), dark, c); b.scale.set(0.9, 0.8, 1.45); g.add(b);
-  g.add(at(mesh(new THREE.SphereGeometry(0.2, 8, 6), mid, c), 0, 0.15, 0.36));
-  const beak = mesh(new THREE.ConeGeometry(0.085, 0.34, 8), '#ff9d1e', c); beak.rotation.x = Math.PI / 2 + 0.12; beak.position.set(0, 0.11, 0.66); g.add(beak);
+  const g = new THREE.Group(), c = { ground: false }, dark = '#2b2550', mid = '#463d78', blue = '#5a55a8';
+  // a feather lies along +x: round at the tip, thin, with a slight curl
+  const feather = (len, wide) => { const f = new THREE.SphereGeometry(0.5, 10, 6), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) + 0.5; p.setXYZ(i, u * len, p.getY(i) * 0.05 - u * u * len * 0.1, p.getZ(i) * wide * (0.62 + 0.6 * u)); } f.computeVertexNormals(); return raw(f); };
+  const b = mesh(raw(new THREE.SphereGeometry(0.27, 22, 16)), dark, c); b.scale.set(0.95, 0.85, 1.45); g.add(b);
+  const chest = mesh(raw(new THREE.SphereGeometry(0.2, 18, 12)), mid, c); chest.scale.set(1, 0.9, 1.25); chest.position.set(0, -0.055, 0.14); g.add(chest);
+  g.add(at(mesh(raw(new THREE.SphereGeometry(0.21, 20, 14)), mid, c), 0, 0.15, 0.36));
+  // rows of short feathers over the back and neck
+  for (let r = 0; r < 4; r++) for (let i = -2; i <= 2; i++) { const f = mesh(feather(0.2, 0.15), (r + i) & 1 ? mid : blue, c), a = i * 0.42; f.position.set(Math.sin(a) * 0.235, Math.cos(a) * 0.215 - r * 0.012, 0.16 - r * 0.13); f.rotation.set(0, Math.PI / 2, 0); f.rotation.order = 'ZYX'; f.rotation.z = -a; f.rotation.x = 0; g.add(f); }
+  const top = mesh(raw(new THREE.ConeGeometry(0.088, 0.36, 14)), '#ffab2e', c); top.rotation.x = Math.PI / 2 + 0.16; top.position.set(0, 0.125, 0.67); g.add(top);
+  const low = mesh(raw(new THREE.ConeGeometry(0.06, 0.24, 12)), '#d9741a', c); low.rotation.x = Math.PI / 2 + 0.3; low.position.set(0, 0.065, 0.61); g.add(low);
   for (const x of [-1, 1]) {
-    g.add(at(mesh(new THREE.SphereGeometry(0.06, 8, 6), '#ff5a3c', { emissive: '#ff3b1f', emissiveIntensity: 0.9 }), x * 0.105, 0.2, 0.505));
-    const brow = mesh(new THREE.BoxGeometry(0.15, 0.045, 0.07), dark, c); brow.position.set(x * 0.1, 0.27, 0.515); brow.rotation.z = x * 0.5; g.add(brow);
+    g.add(at(mesh(raw(new THREE.SphereGeometry(0.066, 14, 10)), '#ffe14a', { emissive: '#ffb51f', emissiveIntensity: 0.9 }), x * 0.108, 0.2, 0.505));
+    g.add(at(mesh(raw(new THREE.SphereGeometry(0.03, 10, 8)), '#1a1030', c), x * 0.112, 0.2, 0.556));
+    const brow = mesh(new THREE.BoxGeometry(0.17, 0.05, 0.08), dark, c); brow.position.set(x * 0.1, 0.268, 0.525); brow.rotation.z = x * 0.5; g.add(brow);
   }
-  for (let i = -1; i <= 1; i++) {
-    const tuft = mesh(new THREE.ConeGeometry(0.045, 0.2, 6), dark, c); tuft.position.set(i * 0.07, 0.36, 0.26); tuft.rotation.set(-0.7, 0, -i * 0.4); g.add(tuft);
-    const tail = mesh(new THREE.BoxGeometry(0.13, 0.04, 0.44), i ? mid : dark, c); tail.position.set(i * 0.11, 0.02, -0.52); tail.rotation.y = -i * 0.25; g.add(tail);
-  }
+  for (let i = -1; i <= 1; i++) { const tuft = mesh(raw(new THREE.ConeGeometry(0.045, 0.22, 8)), dark, c); tuft.position.set(i * 0.07, 0.36, 0.26); tuft.rotation.set(-0.7, 0, -i * 0.4); g.add(tuft); }
+  for (let i = -2; i <= 2; i++) { const t = mesh(feather(0.62 - Math.abs(i) * 0.06, 0.17), i & 1 ? mid : dark, c); t.position.set(i * 0.045, 0.03 - Math.abs(i) * 0.012, -0.28); t.rotation.y = Math.PI / 2 - i * 0.2; g.add(t); }
   for (const s of [-1, 1]) {
     const pivot = new THREE.Group(); pivot.name = s < 0 ? 'wingL' : 'wingR';
-    for (let i = 0; i < 5; i++) { const f = mesh(new THREE.BoxGeometry(0.95 - i * 0.13, 0.04, 0.19), i % 2 ? dark : mid, c); f.position.set(s * (0.56 - i * 0.055), -i * 0.008, 0.2 - i * 0.13); f.rotation.y = s * (i * 0.17 - 0.08); pivot.add(f); }
+    const wing = (len, wide, x, y, z, fan, color) => { const f = mesh(feather(len, wide), color, c); f.position.set(s * x, y, z); f.rotation.y = s > 0 ? fan : Math.PI - fan; pivot.add(f); };
+    const arm = mesh(raw(new THREE.CapsuleGeometry(0.055, 0.5, 5, 12)), dark, c); arm.rotation.z = Math.PI / 2; arm.rotation.y = -s * 0.1; arm.position.set(s * 0.42, 0.03, 0.22); pivot.add(arm);
+    // long flight feathers fanned out from the wrist, shorter ones towards the body, a second row on top
+    for (let i = 0; i < 6; i++) wing(0.72 - i * 0.035, 0.17, 0.62 - i * 0.02, -i * 0.006, 0.2 - i * 0.035, 0.02 + i * 0.24, i & 1 ? mid : dark);
+    for (let i = 0; i < 5; i++) wing(0.52, 0.18, 0.56 - i * 0.1, -0.02, 0.14, 1.32 + i * 0.06, i & 1 ? dark : mid);
+    for (let i = 0; i < 6; i++) wing(0.27, 0.15, 0.68 - i * 0.1, 0.03, 0.2, 0.75 + i * 0.13, i & 1 ? blue : mid);
     g.add(pivot);
   }
   compact(g);

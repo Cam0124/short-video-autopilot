@@ -568,7 +568,7 @@ export class World {
         for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam); cover[0] = Math.min(cover[0], (c.x + 1) * W / 2); cover[1] = Math.max(cover[1], (c.x + 1) * W / 2); }
       }
       const edge = (g) => px * g.sprite.userData.aspect / 2, clear = (g) => g.building || g.sx + edge(g) < cover[0] || g.sx - edge(g) > cover[1];
-      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && !((mid || shot.camera === 'chase') && Math.abs(g.sx - face.x) < edge(g) + 150 && Math.abs(g.sy - face.y) < 130) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
+      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && !(shot.camera === 'chase' && g.person !== this.running?.[0]) && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && !((mid || shot.camera === 'chase') && Math.abs(g.sx - face.x) < edge(g) + 150 && Math.abs(g.sy - face.y) < 130) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
       ok.sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
       for (const g of ok) {
         const half = px * g.sprite.userData.aspect / 2;
@@ -1192,7 +1192,7 @@ export class World {
       }
       case 'chase': {   // everyone runs around the square and the camera runs ahead of them
         const dir = this.runDir ?? turn, a = this.runAngle(t, s, dir) + dir * 1.2;
-        cam.position.set(Math.cos(a) * 3.15, 1.0, Math.sin(a) * 3.15); const b = this.runAngle(t, s, dir) - dir * 0.1; look = new THREE.Vector3(Math.cos(b) * 1.8, 0.78, Math.sin(b) * 1.8); cam.fov = 47; half = 7; focus = new THREE.Vector3(0, 0, 0); break;
+        cam.position.set(Math.cos(a) * 3.15, 1.0, Math.sin(a) * 3.15); const b = this.runAngle(t, s, dir) - dir * 0.08; look = new THREE.Vector3(Math.cos(b) * 1.8, 0.78, Math.sin(b) * 1.8); cam.fov = 47; half = 7; focus = new THREE.Vector3(0, 0, 0); break;
       }
       case 'pip': {
         const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), d = s.react ? lerp(3.9, 3.4, e) : lerp(4.9, 3.9, e);   // closer when it cuts to Pip's reaction

@@ -55,95 +55,12 @@ jobs:
   produce:
     needs: list
     if: needs.list.outputs.niches != '[]'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
         niche: ${{ fromJson(needs.list.outputs.niches) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - name: Install ffmpeg and fonts
-        timeout-minutes: 10
-        run: |
-          # man-db re-indexing after apt installs can hang for a long time on hosted runners
-          sudo rm -f /var/lib/man-db/auto-update
-          for i in 1 2 3; do  # a package server sometimes hangs, so give up on it and ask again
-            sudo timeout -k 10 170 sh -c 'apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg fonts-inter >/dev/null' && break
-            sudo dpkg --configure -a || true
-          done
-          command -v ffmpeg
-      - run: pip install -q -r requirements.txt
-      - uses: actions/setup-node@v4
-        with: { node-version: "22", cache: npm, cache-dependency-path: render3d/package-lock.json }
-      - name: Install the 3D renderer (uses the runner's preinstalled Chrome)
-        run: cd render3d && npm ci --no-audit --no-fund
-      - name: Cache the free voice and word-timing models
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/kokoro
-          key: kokoro-v1.0-align1
-      - name: Get the private story state
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: python3 scripts/private_state.py pull
-      - name: Make the video
-        id: make
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
-        run: |
-          set -o pipefail
-          ready=""
-          # read from the event file, not from an env line, because the log prints those
-          script=$(jq -r '.inputs.script // ""' "$GITHUB_EVENT_PATH")
-          if [ -n "$script" ]; then printf %s "$script" | base64 -d | gunzip > ready.json && ready="--script-file ready.json --backup"; fi
-          # the last line holds the title and description, so it goes to the file only
-          python -u -m autopilot produce --niche "${{ matrix.niche }}" $ready | tee run.log | { grep --line-buffered -v '^{' || true; }
-          tail -n1 run.log > meta.json
-      - name: Send for review
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          status=$(jq -r .status meta.json)
-          id=$(jq -r .id meta.json); niche=$(jq -r .niche meta.json)
-          if [ "$status" = "pending_review" ]; then
-            tag="review-$niche-$id"
-            gh release create "$tag" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
-              --title "Review: $(jq -r .title meta.json)" --notes "Pending review" --draft
-            python scripts/review_issue.py meta.json "$tag" > body.md
-            gh label create review --color FFD400 --force >/dev/null
-            gh issue create --title "[$(jq -r .niche_name meta.json)] $(jq -r .title meta.json)" --body-file body.md --label review
-          elif [ "$status" = "scheduled" ]; then
-            # keep a copy of every episode; a draft, so that only accounts with write access see it before it is posted
-            gh release create "episode-$niche-$id" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
-              --title "Posted: $(jq -r .title meta.json)" --notes "Scheduled on YouTube" --draft
-          fi
-      - name: Save history
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          for i in 1 2 3 4 5 6 7 8; do python3 scripts/private_state.py push && exit 0; sleep $((i * 10)); done
-          # not a failed run: retry.yml would make and post the same day again
-          echo "::error::The episode is scheduled but the story was not saved. Fix this before the next episode."
-      - name: Reply to new comments
-        # last, and capped: a slow Gemini must never cost the episode or the minutes
-        continue-on-error: true
-        timeout-minutes: 6
-        env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
-          LLM_PATIENCE: short
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          python -m autopilot engage --niche "${{ matrix.niche }}" $([ -s ready.json ] && echo --drafts ready.json)
-          # remember who was answered, or the next run answers them again
-          python3 scripts/private_state.py push
+    uses: ./.github/workflows/make.yml
+    with:
+      niche: ${{ matrix.niche }}
+    secrets: inherit

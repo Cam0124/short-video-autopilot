@@ -8,7 +8,7 @@ const lerp = THREE.MathUtils.lerp, clamp = THREE.MathUtils.clamp;
 // open: eyelids, big: eye size, smile: eyes closed in joy, brow and worry: height and tilt of the brows (worry below 0 is anger),
 // beak: how far open, wing: raised, flap: beating, hop: jumping, lean: forward, tilt: head to one side, shake: trembling, squash: crouching,
 // sweat and tear: drops, up: looking at the sky
-const REST = { open: 1, big: 1, smile: 0, brow: 0, worry: 0, beak: 0.12, wing: 0.12, flap: 0, hop: 0.22, lean: 0, tilt: 0, shake: 0, squash: 0, sweat: 0, tear: 0, up: 0 };
+const REST = { open: 1, big: 1, smile: 0, brow: 0, worry: 0, beak: 0.12, wing: 0.12, flap: 0, hop: 0.22, lean: 0, tilt: 0, shake: 0, squash: 0, sweat: 0, tear: 0, up: 0, run: 0 };
 export const MOODS = {
   calm: {},
   happy: { smile: 1, brow: 0.5, beak: 0.75, wing: 1.2, flap: 0.8, hop: 0.36 },
@@ -18,6 +18,8 @@ export const MOODS = {
   angry: { open: 0.74, brow: -0.5, worry: -1.2, beak: 0.35, wing: 0.55, flap: 0.1, hop: 0.07, lean: 0.12, shake: 0.35, squash: 0.03 },
   curious: { big: 1.07, brow: 0.6, beak: 0.1, wing: 0.1, hop: 0, lean: 0.1, tilt: 0.24 },
   amazed: { big: 1.18, brow: 1, beak: 0.65, wing: 0.5, hop: 0, lean: -0.2, up: 1 },
+  asleep: { open: 0, big: 0.92, brow: -0.2, worry: 0.3, beak: 0.2, wing: 0, hop: 0, lean: 0.16, tilt: 0.16, squash: 0.17 },
+  running: { big: 1.12, brow: 0.6, worry: 0.5, beak: 0.7, wing: 0.95, flap: 0.7, hop: 0, lean: 0.24, run: 1 },
 };
 
 export function buildPip() {
@@ -79,9 +81,9 @@ export function posePip(g, t, moodAt, excited = 0) {
   const ph = (t * 1.55) % 1, air = Math.sin(Math.PI * clamp((ph - 0.18) / 0.64, 0, 1)), calm = clamp(f.hop / 0.2, 0, 1);
   const land = ph < 0.18 ? -0.16 * Math.sin((ph / 0.18) * Math.PI) : ph > 0.82 ? -0.2 * Math.sin(((ph - 0.82) / 0.18) * Math.PI) : 0.07 * air;
   const sq = 1 + land * calm + Math.sin(t * 3.1) * 0.012 * (1 - calm) - f.squash;
-  g.position.y = air * (f.hop + excited * 0.08) * Math.min(1, calm + excited);
+  g.position.y = air * (f.hop + excited * 0.08) * Math.min(1, calm + excited) + Math.abs(Math.sin(t * 12)) * 0.09 * f.run;
   body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
-  body.rotation.set(f.lean - f.up * 0.12, Math.sin(t * 38) * 0.03 * f.shake, Math.sin(t * 1.55 * Math.PI) * 0.05 * calm + f.tilt * clamp(Math.sin(t * 0.7 + 1) * 3, -1, 1) + Math.sin(t * 41) * 0.012 * f.shake);
+  body.rotation.set(f.lean - f.up * 0.12, Math.sin(t * 38) * 0.03 * f.shake, Math.sin(t * 1.55 * Math.PI) * 0.05 * calm + f.tilt * clamp(Math.sin(t * 0.7 + 1) * 3, -1, 1) + Math.sin(t * 41) * 0.012 * f.shake + Math.sin(t * 12) * 0.13 * f.run);
   body.position.x = Math.sin(t * 44) * 0.012 * f.shake;
   const blink = (t + 0.4) % 2.7 < 0.13 && f.big < 1.1 ? 0.08 : 1, joy = f.smile > 0.5;
   for (const e of eyes) { e.visible = !joy; e.scale.set(f.big, f.big * Math.max(0.08, f.open * blink) * clamp(1 - f.smile * 1.9, 0.05, 1), f.big); e.rotation.x = -0.3 * f.up; }

@@ -2,7 +2,7 @@
 // so every frame can be rendered independently and the result is deterministic.
 import * as THREE from 'three';
 import * as P from './props.js';
-import { U, rocky, smokeMaterial, SKIES, WATER_TINT, soften, reflectionScene, skyMaterial, cloudMaterial, waterMaterial, glowSprite } from './look.js';
+import { U, rocky, smokeMaterial, SKIES, WATER_TINT, soften, reflectionScene, paintSky, skyMaterial, cloudMaterial, waterMaterial, glowSprite } from './look.js';
 import { buildPip, posePip } from './pip.js';
 import { Lens } from './post.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -60,7 +60,7 @@ export class World {
     P.setScene({ env: pm.fromScene(reflectionScene(this.sky), 0.01).texture, isNight: w.time_of_day === 'night' });
     this.byId = {};
     this.animated = [];
-    this.hidden = [];
+    this.hidden = []; this.away = new Set();   // out of the picture for one frame, and for one shot
     this.acted = [];
     this.lamps = [];
     this.buildSky();
@@ -127,6 +127,7 @@ export class World {
     this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(this.sky.sunColor, this.sky.sun);
     this.sunDir = new THREE.Vector3(...this.sky.sunDir).normalize();
+    paintSky(this.renderer, this.skyMat, this.sunDir);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.radius = 2.5;
@@ -240,17 +241,45 @@ export class World {
         l.position.set(Math.cos(a) * e + Math.sin(k * 2) * 0.05, -0.7 - k * 0.2, Math.sin(a) * e + Math.cos(k * 2) * 0.05); this.scenery.add(l);
       }
     }
+    this.dressEdge(wall);
     if (this.water !== null) this.buildWater();
     for (let i = 0; i < 4; i++) {
       const a = i * Math.PI / 2 + 0.4, l = P.lamp(); this.lamps.push(l); l.position.set(Math.cos(a) * 2.55, 0, Math.sin(a) * 2.55); this.island.add(l);
     }
   }
 
+  // grass hanging over the rim, and stones and roots showing in the soil under it
+  dressEdge(wall) {
+    const rng = rngFrom(53), TAU = Math.PI * 2, pos = [], nor = [], col = [], idx = [], c = new THREE.Color(), tones = ['#4fae3e', '#6cc94b', '#8bdc5a', '#3f9a3c'];
+    for (let i = 0; i < 4200; i++) {
+      const a = (i / 4200) * TAU + rng() * 0.004, e = this.edge(a), out = [Math.cos(a), Math.sin(a)], side = [-out[1], out[0]], clump = 0.5 + 0.5 * Math.sin(a * 23 + Math.sin(a * 7) * 2);
+      const len = (0.35 + rng() * 0.45) * (0.55 + clump * 0.8), w = 0.05 + rng() * 0.035, lean = (rng() - 0.5) * 0.35, start = rng() * 0.09, n = pos.length / 3; c.set(tones[i % 4]);
+      for (let k = 0; k < 4; k++) {   // each blade starts on the lawn, bends over the rim and hangs down
+        const u = k / 3, low = i % 5 < 3, r = low ? e * 1.022 + 0.04 + 0.1 * Math.sin(u * 2.2) : e * (0.992 - start * 0.12) + 0.2 * Math.sin(u * 1.9), y = (low ? -0.24 - start * 2.5 : -0.13) + 0.05 * Math.sin(u * 3) - len * u * (low ? 1.1 : u * 1.15), ww = w * [0.22, 1, 0.72, 0.05][k], s = lean * u * len;
+        for (const q of [-1, 1]) { pos.push(out[0] * r + side[0] * (s + q * ww), y, out[1] * r + side[1] * (s + q * ww)); nor.push(out[0] * 0.6, 0.8, out[1] * 0.6); const l = 0.62 + u * 0.46; col.push(c.r * l, c.g * l, c.b * l); }
+        if (k) { const m = n + k * 2; idx.push(m - 2, m, m - 1, m - 1, m, m + 1); }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+    const fringe = new THREE.Mesh(g, soften(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { ground: false, sheen: 0 })); fringe.receiveShadow = true; fringe.renderOrder = 49; this.island.add(fringe);
+    const parts = new THREE.Group(), put = (geo, color, a, y, d, opt = { ground: false }) => { const m = P.mesh(P.raw(geo), color, opt); m.position.set(Math.cos(a) * d, y, Math.sin(a) * d); m.rotation.y = -a; parts.add(m); return m; };
+    for (let i = 0; i < 90; i++) {
+      const a = rng() * TAU, y = 0.75 + rng() * 1.75, s = 0.08 + rng() * rng() * 0.3;
+      put(P.jitter(new THREE.DodecahedronGeometry(s, 0), s * 0.35, rng), ['#d9c3a5', '#b59a86', '#a493a8', '#e6d6bd'][i % 4], a, -0.2 - y, this.edge(a) * wall(y) * 0.995).scale.x = 0.7;
+    }
+    for (let i = 0; i < 34; i++) {
+      const a = rng() * TAU, e = this.edge(a), y = 0.5 + rng() * 0.5, len = 0.8 + rng() * 1.5, sway = (rng() - 0.5) * 0.9, pts = [];
+      for (let k = 0; k <= 5; k++) { const u = k / 5, yy = y + len * u; pts.push(new THREE.Vector3(e * wall(Math.min(yy, 2.6)) + 0.03 + 0.12 * Math.sin(u * 5 + i), -0.2 - yy, sway * u + 0.09 * Math.sin(u * 9 + i))); }
+      put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.028 + rng() * 0.035, 6), i % 2 ? '#7c4f36' : '#97694a', a, 0, 0);
+    }
+    this.scenery.add(parts);
+  }
+
   // the pond, its stream to the edge and the waterfall into the clouds
   buildWater() {
     const a = this.water, c = Math.cos(a), s = Math.sin(a), e = this.edge(a), pd = 4.5;
     const flow = new THREE.Group(); flow.rotation.y = -a; this.scenery.add(flow);  // +x is the flow direction
-    const pond = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40), waterMaterial({ speed: 0.06, stripes: 5 }));
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(1.25, 40), waterMaterial({ speed: 0.06, stripes: 5, pond: 1 }));
     pond.rotation.x = -Math.PI / 2; pond.position.set(pd, 0.035, 0); flow.add(pond);
     const strip = (pts, w0, w1, opt) => {
       const p = [], u = [], ix = [];
@@ -294,15 +323,27 @@ export class World {
       const x = rng() * S, y = rng() * S, l = 5 + rng() * 9; g.strokeStyle = ['rgba(48,142,52,0.35)', 'rgba(190,240,120,0.4)', 'rgba(94,196,70,0.5)'][i % 3]; g.lineWidth = 2 + rng() * 2;
       g.beginPath(); g.moveTo(x, y); g.lineTo(x + (rng() - 0.5) * 6, y - l); g.stroke();
     }
-    const path = (x0, z0, x1, z1) => {
+    // sandy paths with flat stones laid in them; all the sand goes down first so crossings look like one path
+    const path = (x0, z0, x1, z1, stones) => {
       const mx = (x0 + x1) / 2 + (z1 - z0) * 0.14, mz = (z0 + z1) / 2 - (x1 - x0) * 0.14;
-      for (const [w, c] of [[1.0, 'rgba(70,140,50,0.5)'], [0.84, '#c79a5e'], [0.68, '#e3c083']]) {
+      if (stones) {
+        const L = Math.hypot(x1 - x0, z1 - z0), n = Math.round(L / 0.36);
+        for (let i = 0; i < n; i++) for (const q of [-1, 1]) {
+          const u = (i + 0.5 + q * 0.22) / n, v = 1 - u, dx = 2 * v * (mx - x0) + 2 * u * (x1 - mx), dz = 2 * v * (mz - z0) + 2 * u * (z1 - mz), dl = Math.hypot(dx, dz) || 1, o = q * 0.18 + (rng() - 0.5) * 0.07;
+          const x = v * v * x0 + 2 * u * v * mx + u * u * x1 - (dz / dl) * o, z = v * v * z0 + 2 * u * v * mz + u * u * z1 + (dx / dl) * o, rx = (0.13 + rng() * 0.035) * k, ry = (0.125 + rng() * 0.03) * k, tone = ['#f1dcb4', '#e2c79a', '#f7e8cb', '#d5b98f'][Math.floor(rng() * 4)];
+          const pts = []; for (let j = 0; j < 7; j++) { const b = (j / 7) * 6.283, r = 0.86 + rng() * 0.26; pts.push([Math.cos(b) * rx * r, Math.sin(b) * ry * r]); }
+          const blob = (dy, c, s) => { g.fillStyle = c; g.beginPath(); for (let j = 0; j <= 7; j++) { const p = pts[j % 7], p2 = pts[(j + 1) % 7], ax = (p[0] + p2[0]) / 2 * s, ay = (p[1] + p2[1]) / 2 * s + dy; if (j) g.quadraticCurveTo(p[0] * s, p[1] * s + dy, ax, ay); else g.moveTo(ax, ay); } g.fill(); };
+          g.save(); g.translate(X(x), X(z)); g.rotate(Math.atan2(dz, dx)); blob(3, 'rgba(110,74,42,0.55)', 1.08); blob(0, tone, 1); blob(-1.5, 'rgba(255,250,232,0.4)', 0.66); g.restore();
+        }
+        return;
+      }
+      for (const [w, c] of [[1.04, 'rgba(70,140,50,0.5)'], [0.86, '#b98a52'], [0.76, '#cda06a']]) {
         g.strokeStyle = c; g.lineWidth = w * k; g.beginPath(); g.moveTo(X(x0), X(z0)); g.quadraticCurveTo(X(mx), X(mz), X(x1), X(z1)); g.stroke();
       }
       for (let i = 0; i < 20; i++) { const u = rng(), v = 1 - u, x = v * v * x0 + 2 * u * v * mx + u * u * x1, z = v * v * z0 + 2 * u * v * mz + u * u * z1;
         g.fillStyle = i % 2 ? 'rgba(180,136,84,0.7)' : 'rgba(250,226,176,0.8)'; g.beginPath(); g.ellipse(X(x + (rng() - 0.5) * 0.5), X(z + (rng() - 0.5) * 0.5), 5 + rng() * 6, 4 + rng() * 4, rng() * 3, 0, 7); g.fill(); }
     };
-    for (const b of this.spec.world?.buildings || []) if (b.x !== undefined) { const d = Math.hypot(b.x, b.z) || 1; path((b.x / d) * 1.9, (b.z / d) * 1.9, b.x * (1 - 0.35 / d), b.z * (1 - 0.35 / d)); }
+    for (const stones of [false, true]) for (const b of this.spec.world?.buildings || []) if (b.x !== undefined) { const d = Math.hypot(b.x, b.z) || 1; path((b.x / d) * 1.9, (b.z / d) * 1.9, b.x * (1 - 0.35 / d), b.z * (1 - 0.35 / d), stones); }
     // round cobbled plaza
     const disc = (r, c) => { g.fillStyle = c; g.beginPath(); g.arc(X(0), X(0), r * k, 0, 7); g.fill(); };
     disc(2.5, 'rgba(70,140,50,0.55)'); disc(2.38, '#b98f5c'); disc(2.28, '#cfa874');
@@ -504,10 +545,18 @@ export class World {
       g.sprite.position.copy(v); g.sprite.scale.set(h * g.sprite.userData.aspect, h, 1);
       const s = v.clone().project(cam), top = 1 - 2 * 440 / H;
       if (g.building && s.y > top) { s.y = top; g.sprite.position.copy(s.clone().unproject(cam)); }   // taller than the frame: hang the tag below the stats
+      if (g.person && shot.camera === 'crowd') {   // near the side of the picture the tag waits at the edge until its owner has left
+        const room = 1 - (px * g.sprite.userData.aspect + 30) / W, x = Math.abs(s.x), to = x <= room ? x : x <= 1 ? room : room + x - 1;
+        if (to !== x) { s.x = Math.sign(s.x) * to; g.sprite.position.copy(s.clone().unproject(cam)); }
+      }
       g.sx = (s.x + 1) * W / 2; g.sy = (1 - s.y) * H / 2; g.depth = s.z; return s.z < 1;
     };
     const late = this.tags.some((g) => g.person && g.person.joinAt !== undefined && !g.shown && t >= g.person.joinAt + 0.15);
     if (cut || late) {
+      // the camera travels past the crowd, so names are picked for the middle of the shot, not for its first frame
+      const mid = shot.camera === 'crowd' && !this.joinIn(shot), was = [cam.position.clone(), cam.quaternion.clone(), cam.fov];
+      if (mid) { const { look } = this.pose((shot.start + shot.end) / 2, shot); cam.updateProjectionMatrix(); cam.lookAt(look); cam.updateMatrixWorld(); }
+      const eyes = this.pip.position.clone().setY(this.pip.position.y + 0.92); this.island.localToWorld(eyes).project(cam); const face = { x: (eyes.x + 1) * W / 2, y: (1 - eyes.y) * H / 2 };   // no name over Pip's eyes
       const kept = [], rank = (g) => (g.person ? (g.person.joinAt !== undefined ? 0 : 2) : 1);
       // villagers standing behind the subject get no tag, or it would float in front of it
       const subject = shot.camera === 'pip' ? this.pip : close && this.byId[shot.target], cover = [1e9, -1e9];
@@ -516,12 +565,13 @@ export class World {
         for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam); cover[0] = Math.min(cover[0], (c.x + 1) * W / 2); cover[1] = Math.max(cover[1], (c.x + 1) * W / 2); }
       }
       const edge = (g) => px * g.sprite.userData.aspect / 2, clear = (g) => g.building || g.sx + edge(g) < cover[0] || g.sx - edge(g) > cover[1];
-      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
+      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && !(mid && Math.abs(g.sx - face.x) < edge(g) + 150 && Math.abs(g.sy - face.y) < 130) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
       ok.sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
       for (const g of ok) {
         const half = px * g.sprite.userData.aspect / 2;
-        if (kept.length < 14 && kept.every((k) => Math.abs(k.sx - g.sx) > half + k.half + 8 || Math.abs(k.sy - g.sy) > px + 6)) { g.half = half; g.shown = true; kept.push(g); }
+        if (kept.length < 14 && kept.every((k) => Math.abs(k.sx - g.sx) > half + k.half + (close ? 8 : 40) || Math.abs(k.sy - g.sy) > px + (close ? 6 : 26))) { g.half = half; g.shown = true; kept.push(g); }
       }
+      if (mid) { cam.position.copy(was[0]); cam.quaternion.copy(was[1]); cam.fov = was[2]; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); }
     }
     for (const g of this.tags) g.sprite.visible = g.shown && put(g);
   }
@@ -537,7 +587,7 @@ export class World {
 
   buildRival() {
     // the crows' island on the horizon: a crooked castle in a dead forest, lit from inside, with a giant crow on top
-    const g = new THREE.Group(), rng = rngFrom(23), lit = { ground: false, emissive: '#7a55c8', emissiveIntensity: 0.16 }, rock = { rock: true, flatShading: true, emissive: '#5b49a0', emissiveIntensity: 0.3 };
+    const g = new THREE.Group(), rng = rngFrom(23), wallOf = { ground: false, surface: 'stone', emissive: '#7a55c8', emissiveIntensity: 0.16 }, tiled = { ...wallOf, surface: 'tiles' }, lit = { ground: false, emissive: '#7a55c8', emissiveIntensity: 0.16 }, rock = { rock: true, flatShading: true, emissive: '#5b49a0', emissiveIntensity: 0.3 };
     const put = (geo, color, x, y, z, opt = lit) => { const m = P.mesh(geo, color, opt); m.position.set(x, y, z); g.add(m); return m; };
     put(P.raw(P.jitter(new THREE.CylinderGeometry(7.2, 6.6, 1.1, 26), 0.5, rng, true)), '#6b5f96', 0, 0, 0, rock);
     put(P.raw(P.jitter(new THREE.CylinderGeometry(6.7, 6.9, 0.3, 26), 0.3, rng, true)), '#5d6a6e', 0, 0.6, 0);
@@ -548,11 +598,11 @@ export class World {
     const tower = (x, z, r, h, lean, eyes) => {
       const t = new THREE.Group(); t.position.set(x, 0.6, z); t.rotation.z = lean; g.add(t);
       const add = (geo, c, y, opt = lit, dx = 0, dz = 0) => { const m = P.mesh(geo, c, opt); m.position.set(dx, y, dz); t.add(m); return m; };
-      add(P.raw(P.jitter(new THREE.CylinderGeometry(r * 0.86, r * 1.12, h, 12, 5), r * 0.12, rng, true)), '#6a5c93', h / 2);
-      add(P.raw(new THREE.CylinderGeometry(r * 1.2, r * 0.9, r * 0.7, 12)), '#7b6ca6', h + r * 0.3);
+      add(P.raw(P.jitter(new THREE.CylinderGeometry(r * 0.86, r * 1.12, h, 20, 6), r * 0.07, rng, true)), '#7566a3', h / 2, wallOf);
+      add(P.raw(new THREE.CylinderGeometry(r * 1.2, r * 0.9, r * 0.7, 20)), '#8576b3', h + r * 0.3, wallOf);
       for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.283; add(new THREE.BoxGeometry(r * 0.36, r * 0.42, r * 0.3), '#8a7ab8', h + r * 0.85, lit, Math.cos(a) * r * 1.06, Math.sin(a) * r * 1.06).rotation.y = -a; }
       const hat = [[1.12, 0], [0.62, 0.9], [0.3, 1.75], [0.02, 2.7]].map(([q, y]) => new THREE.Vector2(q * r, y * r));
-      const roof = add(P.raw(new THREE.LatheGeometry(hat, 14)), '#c04a78', h + r * 0.7); const p = roof.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / (2.7 * r); p.setX(i, p.getX(i) + y * y * r * 0.7 * (lean > 0 ? -1 : 1)); } roof.geometry.computeVertexNormals();
+      const roof = add(P.raw(new THREE.LatheGeometry(hat, 24)), '#cf4f82', h + r * 0.7, tiled); const p = roof.geometry.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) / (2.7 * r); p.setX(i, p.getX(i) + y * y * r * 0.7 * (lean > 0 ? -1 : 1)); } roof.geometry.computeVertexNormals();
       for (let i = 0; i < (eyes ? 0 : 3); i++) add(P.raw(new THREE.CapsuleGeometry(r * 0.15, r * 0.32, 4, 10).scale(1, 1, 0.5)), '#ffb347', h * (0.35 + i * 0.22), glow('#ff9a2e'), (i % 2 ? 1 : -1) * r * 0.32, r * (0.98 - i * 0.03));
     };
     tower(0, -0.6, 1.75, 5.6, 0, true); tower(-3.1, 0.3, 0.95, 3.9, 0.1); tower(3.2, 0.1, 1.05, 4.6, -0.09); tower(-1.9, -2.6, 0.8, 6.2, 0.05); tower(2.1, -2.8, 0.75, 5.4, -0.04);
@@ -560,7 +610,7 @@ export class World {
     // gate shaped like a beak, with a wall on both sides
     put(P.raw(new THREE.ConeGeometry(0.95, 1.5, 4).rotateY(Math.PI / 4).scale(1, 1, 0.5)), '#ff9d2e', 0, 3.2, 1.35).rotation.x = 2.5;
     put(new THREE.BoxGeometry(1.25, 1.7, 0.5), '#2a1f4a', 0, 1.4, 1.3); windowAt(0, 1.3, 1.5, 0.75, 1.3);
-    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const h = 1.1 + (i % 2) * 0.35; put(new THREE.BoxGeometry(0.75, h, 0.5), i % 2 ? '#6f6199' : '#7f70ab', s * (1.15 + i * 0.78), 0.6 + h / 2, 2.2 - i * 0.16).rotation.y = -s * 0.12; }
+    for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const h = 1.1 + (i % 2) * 0.35; put(new THREE.BoxGeometry(0.75, h, 0.5), i % 2 ? '#6f6199' : '#7f70ab', s * (1.15 + i * 0.78), 0.6 + h / 2, 2.2 - i * 0.16, wallOf).rotation.y = -s * 0.12; }
     // dead trees, crystals, nests and torches
     const branch = (o, len, w, depth) => { const b = P.mesh(P.raw(new THREE.CylinderGeometry(w * 0.6, w, len, 6).translate(0, len / 2, 0)), '#584a78', lit); o.add(b); if (depth) for (const k of [-1, 1]) { const n = new THREE.Group(); n.position.y = len * (0.72 + rng() * 0.25); n.rotation.set((rng() - 0.5) * 0.9, 0, k * (0.5 + rng() * 0.5)); o.add(n); branch(n, len * 0.68, w * 0.6, depth - 1); } };
     for (const [x, z, k] of [[-5.3, 1.6, 1.3], [5.4, 1.4, 1.45], [-4.4, 3.6, 0.9], [4.2, 3.7, 1.0], [0.9, 5.2, 0.7], [-5.6, -1.6, 1.5], [5.7, -1.9, 1.3]]) { const t = new THREE.Group(); t.position.set(x, 0.6, z); t.rotation.y = rng() * 6; branch(t, k, 0.16 * k, 3); g.add(t); }
@@ -613,15 +663,16 @@ export class World {
   }
 
   cullMeadow() {
-    const cam = this.camera, v = new THREE.Vector3(), pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+    const cam = this.camera, v = new THREE.Vector3(), small = new THREE.Matrix4(), pv = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     for (const { inst, spots } of this.meadow) {
       let n = 0;
       for (const s of spots) {
         v.copy(s.at).applyMatrix4(cam.matrixWorldInverse); const near = -v.z; if (near < -0.5) continue;
         v.copy(s.at).applyMatrix4(pv); const room = 1 + 0.6 / Math.max(0.3, near) * 2.6;
         if (near > 0.5 && (Math.abs(v.x) > room || Math.abs(v.y) > room)) continue;
-        if (near < 1.6) continue;   // a blade right at the lens is only a green smear
-        inst.setMatrixAt(n, s.m); inst.setColorAt(n++, s.c);
+        if (near < 1.3) continue;   // a blade right at the lens is only a green smear, so it shrinks away as the camera comes near
+        const k = smooth((near - 1.3) / 0.8);
+        inst.setMatrixAt(n, k < 1 ? small.copy(s.m).scale(v.setScalar(k)) : s.m); inst.setColorAt(n++, s.c);
       }
       inst.count = n; inst.instanceMatrix.needsUpdate = true; if (n) inst.instanceColor.needsUpdate = true;
     }
@@ -822,7 +873,7 @@ export class World {
     su.top.value = mix(sky.top, st.top); su.mid.value = mix(sky.mid, st.mid); su.horizon.value = mix(sky.horizon, st.horizon); su.glow.value = mix(sky.glow, st.glow);
     su.sunDir.value.copy(this.sunDir); su.stars.value = sky.stars * (1 - storm); su.flash.value = flash;
     cu.light.value = mix(sky.cloud, st.cloud); cu.dark.value = mix(sky.cloudDark, st.cloudDark); cu.far.value = mix(sky.horizon, st.horizon); cu.sunDir.value.copy(this.sunDir); cu.flash.value = flash;
-    su.light.value = cu.light.value; su.dark.value = cu.dark.value; su.drift.value = t * 0.012;
+    su.light.value = cu.light.value; su.dark.value = cu.dark.value; su.drift.value = -t * 0.0005;
     this.scene.fog.color.copy(su.horizon.value);
     WATER_TINT.value = mix(sky === SKIES.night ? '#8f9ff0' : sky === SKIES.sunset ? '#ffd9d0' : '#ffffff', '#b9c3e6');
     this.sun.intensity = THREE.MathUtils.lerp(sky.sun, st.sun, storm); this.sun.color.copy(mix(sky.sunColor, st.sunColor));
@@ -838,36 +889,28 @@ export class World {
       else if (o.name === 'spinY') o.rotation.y = t * 1.6;
       else if (o.name === 'spinX') o.rotation.x = t * 13;
       else if (o.name === 'swing') o.rotation.z = Math.sin(t * 2.2 + o.id) * 0.12;
-      else if (o.name === 'bob') o.position.y = o.userData.y + Math.sin(t * 2.5 + o.id) * 0.12;
+      else if (o.name === 'bob') o.position.y = o.userData.y + Math.sin(t * 2.5 + (o.userData.phase ?? o.id)) * 0.12;
       else if (o.name === 'flag') o.rotation.y = Math.sin(t * 4 + o.id) * 0.25;
       else if (o.name === 'sway') { o.rotation.z = Math.sin(t * 1.3 + o.id) * (0.05 + storm * 0.18); o.rotation.x = Math.cos(t * 1.1 + o.id) * (0.03 + storm * 0.12); }
       else if (o.name === 'flicker') o.scale.set(1 + Math.sin(t * 17) * 0.08, 1 + Math.sin(t * 13 + 1) * 0.16, 1 + Math.cos(t * 11) * 0.08);
     }
 
     // crowd: idle bounce, cheer jumps
-    let cheer = 0;
-    for (const e of this.events) if (e.type === 'cheer' || e.type === 'build' || (e.type === 'coins' && !e.lost) || e.type === 'fireworks' || e.type === 'fire') {
-      const d = t - e.t; if (d > 0 && d < 2.2) cheer = Math.max(cheer, 1 - d / 2.2);
-    }
-    for (const e of this.events) if (e.type === 'join' && t > e.t && t < e.t + 3) cheer = Math.max(cheer, 0.55);
-    // an attack sends them running about with their arms up
-    let panic = 0;
-    for (const e of this.events) if (e.type === 'attack') panic = Math.max(panic, clamp((t - e.t) / 0.3, 0, 1) * clamp((e.t + 4 - t) / 0.6, 0, 1));
-    const feel = this.moodAt(t), low = !cheer && !panic && feel === 'sad', startled = !cheer && !panic && (feel === 'scared' || feel === 'shocked');
+    const { cheer, panic, low, fright } = this.crowdFeel(t), W = this.walked(t), filmed = this.shotAt(t).camera === 'crowd', toStage = Math.atan2(Math.cos(this.stage), Math.sin(this.stage));
     if (this.crowd) {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
       this.people.forEach((pp, i) => {
         // stroll around a small loop; stop and jump when there is something to cheer for
-        const a = pp.phase + t * pp.speed * pp.dir / Math.max(0.35, pp.loop), step = t * 9 + pp.phase * 3;
+        const a = pp.phase + W * pp.speed * pp.dir / Math.max(0.35, pp.loop), step = (pp.spot ? t : W) * 9 + pp.phase * 3;
         const hop = Math.abs(Math.sin(t * 7 + pp.phase)) * 0.45 * cheer * (pp.jump > 0.25 ? 1 : 0.35);
         const at = pp.spot, x = at ? at.x : pp.x + Math.cos(a) * pp.loop, z = at ? at.z : pp.z + Math.sin(a) * pp.loop, walk = 1 - Math.min(1, cheer * 1.5);
         // cheering or filmed up close, they turn to the audience
-        const face = at ? at.face + Math.sin(t * 0.9 + pp.phase) * 0.3 : cheer > 0.05 || this.shotAt(t).camera === 'crowd' ? Math.atan2(Math.cos(this.stage), Math.sin(this.stage)) + Math.sin(pp.phase * 5) * 0.7
-          : Math.atan2(-Math.sin(a) * pp.dir, Math.cos(a) * pp.dir);
-        const squash = 1 + (cheer > 0.05 ? (hop > 0.04 ? 0.08 : -0.1) * cheer : 0);
-        q.setFromEuler(e3.set(low ? 0.16 : startled ? -0.07 : 0, face + Math.sin(t * 13 + pp.phase * 4) * 0.5 * panic + (startled ? Math.sin(t * 40 + pp.phase * 9) * 0.04 : 0), Math.sin(step) * (at && !panic ? 0.045 : 0.11) * walk));
-        const wave = startled ? 0.5 + 0.2 * pp.jump : at && !panic && !low && pp.jump > 0.55 ? 0.75 : 0;   // some wave at the camera
-        this.limbs.setXY(i, low ? -0.2 : clamp(Math.max(cheer * 1.6 * (pp.jump > 0.25 ? 1 : 0.5), panic, wave) + Math.sin(t * 15 + pp.phase * 5) * 0.12 * Math.max(cheer, panic, wave), 0, 1), Math.sin(step) * 0.7 * walk * (at ? 0.25 : 1));
+        const along = Math.atan2(-Math.sin(a) * pp.dir, Math.cos(a) * pp.dir), toUs = toStage + Math.sin(pp.phase * 5) * 0.7, arc = Math.atan2(Math.sin(toUs - along), Math.cos(toUs - along));
+        const face = at ? at.face + Math.sin(t * 0.9 + pp.phase) * 0.3 : along + arc * (filmed ? 1 : smooth(clamp(cheer / 0.4, 0, 1)));
+        const squash = 1 + (0.18 * clamp(hop / 0.1, 0, 1) - 0.1) * cheer;
+        q.setFromEuler(e3.set(low * 0.16 - fright * 0.07, face + Math.sin(t * 13 + pp.phase * 4) * 0.5 * panic + fright * Math.sin(t * 32 + pp.phase * 9) * 0.035, Math.sin(step) * (at ? 0.045 + 0.065 * panic : 0.11) * walk));
+        const wave = Math.max(fright * (0.5 + 0.2 * pp.jump), at && pp.jump > 0.55 ? 0.75 * (1 - panic) * (1 - low) * (1 - fright) : 0);   // some wave at the camera
+        this.limbs.setXY(i, -0.2 * low + clamp(Math.max(cheer * 1.6 * (pp.jump > 0.25 ? 1 : 0.5), panic, wave) + Math.sin(t * 15 + pp.phase * 5) * 0.12 * Math.max(cheer, panic, wave), 0, 1), Math.sin(step) * 0.7 * walk * (at ? 0.25 : 1));
         p.set(x, Math.abs(Math.sin(step)) * (0.035 + panic * 0.07) * walk + hop, z); sc.set(pp.size / Math.sqrt(squash), pp.size * squash, pp.size / Math.sqrt(squash));
         if (pp.joinAt !== undefined) {   // new villagers drop in from the sky and pop to full size
           const k = clamp((t - pp.joinAt) / 0.5, 0, 1); p.y += (1 - bounce(k)) * 3; sc.multiplyScalar(t < pp.joinAt ? 0.0001 : 0.4 + 0.6 * k);
@@ -883,7 +926,7 @@ export class World {
     this.pip.position.set(1.2 + Math.sin(t * 0.4) * 0.6, 0, 2.6 + Math.cos(t * 0.4) * 0.4);
     this.pip.rotation.y = 0.45 + Math.sin(t * 0.55) * 0.55;
     if (this.pipSpot) { this.pip.position.x = this.pipSpot.x; this.pip.position.z = this.pipSpot.z; this.pip.rotation.y = this.pipSpot.face + Math.sin(t * 0.8) * 0.25; }
-    posePip(this.pip, t, (q) => this.moodAt(q), cheer);
+    const from = this.shotAt(t).start; posePip(this.pip, t, (q) => this.moodAt(Math.max(q, from)), cheer);   // a cut shows the new face at once
 
     // events
     for (const cr of this.crows) cr.visible = false;
@@ -906,7 +949,7 @@ export class World {
         if (e.drift.visible) {
           const M = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(), far = ['flyin', 'establish', 'topdown', 'sky', 'under', 'rival'].includes(this.shotAt(t).camera) ? 2.6 : 1;   // big enough to see from afar
           e.drift.userData.v.forEach((c, i) => {
-            const u = Math.max(0, d - c.wait), y = 0.25 + (c.up * u + 0.55 * u * u) * Math.sqrt(far), k = Math.min(1, d / 0.25) * 1.15 * far;
+            const u = Math.max(0, d - c.wait), y = 0.25 + (c.up * u + 0.55 * u * u) * Math.sqrt(far), k = Math.min(1, d / 0.25, (4.5 - d) / 0.6) * 1.15 * far;
             M.compose(new THREE.Vector3(c.x + Math.sin(u * 2.2 + c.p) * 0.3 * Math.min(1, u), y, c.z + Math.cos(u * 1.9 + c.p) * 0.3 * Math.min(1, u)), q.setFromEuler(eu.set(1.35 + Math.sin(u * 3 + c.p) * 0.5, 0, u * 3 + c.p)), new THREE.Vector3(k, k, k));
             e.drift.setMatrixAt(i, M);
           });
@@ -939,7 +982,7 @@ export class World {
           const a = this.stage + (k - 4.5) * 0.3, off = (wave - 1.5) * 0.9 + 0.45, at = (q) => { const w = q * 2 - 1; return new THREE.Vector3(h.at.x + Math.cos(a) * -w * 9 + off, 1.1 + wave * 0.35 + w * w * 8, h.at.z + Math.sin(a) * -w * 9); };
           cr.position.copy(at(u)); cr.lookAt(at(u + 0.03));
           const f = Math.sin(d * 19 + k); cr.children.forEach((c) => { if (c.name === 'wingL') c.rotation.z = f * 0.6; if (c.name === 'wingR') c.rotation.z = -f * 0.6; });
-          cr.scale.setScalar(1.9);
+          cr.scale.setScalar(1.9 * smooth(clamp(Math.min(u, 1 - u) / 0.14, 0, 1)));   // grows out of the distance
         });
       } else if (e.type === 'shield') {
         const k = clamp(d / 0.5, 0, 1) * clamp((4 - d) / 0.8, 0, 1); e.dome.visible = k > 0;
@@ -947,7 +990,7 @@ export class World {
       } else if (e.type === 'visitor') {
         // a trader blimp glides past the island
         const u = d / 6; this.trader.visible = u >= 0 && u < 1;
-        if (this.trader.visible) { const a = -0.9 + u * 1.9 + this.stage, r = this.R * 0.7; this.trader.position.set(Math.cos(a) * r, 5.0 + Math.sin(t * 1.4) * 0.25, Math.sin(a) * r); this.trader.rotation.set(0, -a - Math.PI / 2, Math.sin(t) * 0.05); }
+        if (this.trader.visible) { const a = -0.9 + u * 1.9 + this.stage, r = this.R * 0.7; this.trader.position.set(Math.cos(a) * r, 5.0 + Math.sin(t * 1.4) * 0.25, Math.sin(a) * r); this.trader.rotation.set(0, -a - Math.PI / 2, Math.sin(t) * 0.05); this.trader.scale.setScalar(1.05 * smooth(clamp(Math.min(d, 6 - d) / 0.7, 0, 1))); }
       } else if (e.type === 'crow_flyby') {
         // the flock swoops around the island, close enough to see in any shot
         this.crows.forEach((cr, k) => {
@@ -956,7 +999,7 @@ export class World {
           const at = (q) => { const a = this.stage - 1.1 + q * 0.62 + k * 0.3, r = this.R * (0.62 + 0.22 * Math.sin(q * 0.9 + k * 1.3)) + 14 * Math.max(0, 0.5 - q) + 16 * Math.max(0, q - 4); return new THREE.Vector3(Math.cos(a) * r, 3.6 + (k % 3) * 0.7 + Math.sin(q * 1.7 + k) * 0.8 + Math.max(0, q - 4) * 6, Math.sin(a) * r); };
           cr.position.copy(at(dd)); cr.lookAt(at(dd + 0.08));
           const f = Math.sin(dd * 15 + k); cr.children.forEach((c) => { if (c.name === 'wingL') c.rotation.z = f * 0.75; if (c.name === 'wingR') c.rotation.z = -f * 0.75; });
-          cr.scale.setScalar(2);
+          cr.scale.setScalar(2 * smooth(clamp(Math.min(dd, 4.6 - dd) / 0.4, 0, 1)));
         });
       }
     }
@@ -1044,9 +1087,9 @@ export class World {
     if (!this.crowd || s.camera !== 'crowd' || this.joinIn(s)) return;
     this.pose(t, s);
     const a = this.crowdSide + this.crowdTurn * 0.17, face = Math.atan2(Math.cos(a), Math.sin(a)), spots = [];
-    const spot = (out, side) => ({ x: Math.cos(a) * out - Math.sin(a) * side, z: Math.sin(a) * out + Math.cos(a) * side, face });
+    const spot = (out, side) => ({ x: Math.cos(a) * out - Math.sin(a) * side, z: Math.sin(a) * out + Math.cos(a) * side, face, out, side });
     for (const [out, n, gap] of [[1.5, 3, 0.62], [0.75, 4, 0.6], [-0.25, 4, 0.72], [-1.1, 5, 0.68]]) for (const i of [1, 0, 2, 3, 4].filter((q) => q < n)) spots.push(spot(out + (i % 2) * 0.16, (i - (n - 1) / 2) * gap));
-    const pip = spot(0.3, 0.62); for (let i = spots.length - 1; i >= 0; i--) if (Math.hypot(spots[i].x - pip.x, spots[i].z - pip.z) < 0.68) spots.splice(i, 1);
+    const pip = spot(1.05, 0.06); for (let i = spots.length - 1; i >= 0; i--) if (Math.hypot(spots[i].x - pip.x, spots[i].z - pip.z) < 0.68 || spots[i].out > pip.out && Math.abs(spots[i].side - pip.side) < 0.45) spots.splice(i, 1);
     const ready = this.people.filter((pp) => pp.joinAt === undefined || pp.joinAt < s.start - 1);
     ready.sort((p, q) => (q.name ? 1 : 0) - (p.name ? 1 : 0)).slice(0, spots.length).forEach((pp, i) => { pp.spot = spots[i]; });
     this.pipSpot = pip;
@@ -1075,7 +1118,7 @@ export class World {
   sideFor(s, target, seed, d) {
     if (s !== this.sideShot) {
       this.sideShot = s;
-      this.side = this.openAngle(this.outward(target, seed), [0, 0.35, -0.35, 0.7, -0.7, 1, -1], (a) => this.backdrop(new THREE.Vector3(target.x + Math.cos(a) * d, 1, target.z + Math.sin(a) * d), target, s.target));
+      this.side = this.openAngle(this.outward(target, seed), [0, 0.35, -0.35, 0.7, -0.7, 1, -1], (a) => this.backdrop(new THREE.Vector3(target.x + Math.cos(a) * d, 1, target.z + Math.sin(a) * d), target, s.target) + 0.2 * this.lost(new THREE.Vector3(target.x + Math.cos(a) * d, 1.2, target.z + Math.sin(a) * d), target));
     }
     return this.side;
   }
@@ -1115,7 +1158,7 @@ export class World {
         if (s !== this.pipShot) {
           this.pipShot = s;
           this.pipSide = this.openAngle(0.45, [0.3, -0.3, 0.9, -0.9, 1.5, -1.5, 2.1, -2.1], (q) =>
-            Math.max(0, 1.5 - room(q)) * 2 + this.backdrop(new THREE.Vector3(stand.x + Math.sin(q) * 4.4, 1, stand.z + Math.cos(q) * 4.4), stand));
+            Math.max(0, 1.5 - room(q)) * 2 + this.backdrop(new THREE.Vector3(stand.x + Math.sin(q) * 4.4, 1, stand.z + Math.cos(q) * 4.4), stand) + 0.15 * this.lost(new THREE.Vector3(stand.x + Math.sin(q) * 4.4, 1, stand.z + Math.cos(q) * 4.4), stand));
         }
         const side = this.pipSide;
         this.pip.rotation.y = side + Math.sin(t * 0.9) * 0.3;
@@ -1151,7 +1194,7 @@ export class World {
       }
       case 'sky': {
         // low hero angle: the island against a big sky
-        orbit(seed + turn * e * 0.25, R * 2.05, lerp(2.2, 3.4, e)); look = new THREE.Vector3(0, lerp(2.2, 4.2, e), 0); cam.fov = 50; wide(); break;
+        orbit(seed + turn * e * 0.25, R * 2.05, lerp(2.6, 3.8, e)); look = new THREE.Vector3(0, lerp(3.3, 5.0, e), 0); cam.fov = 50; wide(); break;
       }
       default: { // establish: wide slow orbit
         orbit(seed + turn * e * 0.4, lerp(R * 3.1, R * 2.85, e), R * lerp(1.35, 1.15, e)); look = new THREE.Vector3(0, -0.3, 0); cam.fov = 42; wide();
@@ -1172,7 +1215,7 @@ export class World {
 
   placeCamera(t) {
     const s = this.shotAt(t), R = this.R, cam = this.camera;
-    if (s !== this.lastShot) this.blocking = this.crowdBlocking(s);
+    if (s !== this.lastShot) { this.blocking = this.crowdBlocking(s); this.clearShot(s); }
     const { look, half, lift, focus, joinShot, depth } = this.pose(t, s);
     this.depth = depth; this.wideShot = half >= R;
     if (this.blocking.size) { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const i of this.blocking) for (const layer of this.crowd) layer.setMatrixAt(i, none); }
@@ -1191,25 +1234,11 @@ export class World {
     if (Math.round(t * (this.spec.fps || 30)) % 2 === 0 || s !== this.lastShot || Math.abs(t - (this.lastT ?? -9)) > 0.05) { this.aimSun(focus, half); this.renderer.shadowMap.needsUpdate = true; }
     const cut = s !== this.lastShot;
     this.lastShot = s; this.lastT = t;
-    this.clearView(cam.position, look, joinShot, s.camera === 'pip' ? this.pip.position : null);
-    // a building at the lens or in front of the subject would fill the frame
-    const line = new THREE.Line3(cam.position, look), q = new THREE.Vector3(), c = new THREE.Vector3();
-    if (half < R) for (const [id, o] of Object.entries(this.byId)) {
-      if (id === s.target || !o.visible) continue;
-      c.copy(o.position).setY(0.7); line.closestPointToPoint(c, true, q);
-      // in the foreground and inside the picture (with a margin, so it never pops while visible)
-      const fx = look.x - cam.position.x, fz = look.z - cam.position.z, len = Math.hypot(fx, fz) || 1, ox = c.x - cam.position.x, oz = c.z - cam.position.z;
-      const ahead = (ox * fx + oz * fz) / len, side = Math.abs(ox * -fz + oz * fx) / len, r = this.spanOf(o);
-      const front = s.target && s.camera !== 'crowd' && ahead > -r && ahead < len * 0.85 && side - r < Math.max(0, ahead) * 0.3 + 0.3;
-      if (front || q.distanceTo(c) < Math.max(1.35, this.spanOf(o) + 0.35) && q.distanceTo(look) > Math.max(0.6, this.spanOf(o) * 0.6)) { o.visible = false; this.hidden.push(o); }
-    }
-    // nothing small right in front of the lens either
-    for (const l of this.lamps) {
-      c.copy(l.position).setY(look.y); line.closestPointToPoint(c, true, q);
-      l.visible = Math.hypot(l.position.x - cam.position.x, l.position.z - cam.position.z) > 3 && (half >= R || (s.camera === 'crowd' && l.position.x * cam.position.x + l.position.z * cam.position.z < 0) || Math.hypot(q.x - c.x, q.z - c.z) > 0.8 || q.distanceTo(look) < 0.6);
-    }
+    for (const g of this.decor) g.visible = !this.away.has(g);
+    for (const l of this.lamps) l.visible = !this.away.has(l);
+    for (const o of Object.values(this.byId)) if (this.away.has(o) && o.visible) { o.visible = false; this.hidden.push(o); }
+    this.pip.visible = !this.away.has(this.pip);
     for (const ev of this.events) if (ev.stars && ev.building.id !== s.target && half < R) { ev.stars.visible = false; ev.dust.visible = false; }
-    this.pip.visible = s.camera === 'pip' || !joinShot && cam.position.distanceTo(this.pip.position) > (['closeup', 'push', 'pan'].includes(s.camera) ? Math.max(3.6, cam.position.distanceTo(look) * 0.8) : 3.6);
     this.act(t, s);
     // in close shots the lamp light comes from beside the camera, so faces are lit and not only backs
     if (this.lampLight) { if (half < R) this.lampLight.position.lerpVectors(look, cam.position, 0.55).add(new THREE.Vector3(0.8, 1.3, 0)); else this.lampLight.position.set(0, 2.6, 0); }
@@ -1277,21 +1306,67 @@ export class World {
     }
   }
 
-  // hide trees that would block the shot (between the camera and what it looks at, or right at the lens)
-  clearView(from, to, row = false, pip = null) {   // row: new villagers stand side by side, so clear a wider strip
-    const seg = to.clone().sub(from), len2 = seg.lengthSq();
-    const p = new THREE.Vector3();
-    for (const g of this.decor) {
-      let block = false;
-      for (const y of g.userData.low ? [0.3] : [0.4, 1.6, 2.8]) {  // trunk, middle and canopy of the tree
-        p.set(g.position.x, y, g.position.z);
-        const u = clamp(p.clone().sub(from).dot(seg) / len2, 0, 1);
-        const dist = p.distanceTo(from.clone().addScaledVector(seg, u));
-        if ((u > 0 && (row || u < 0.95) && dist < (row ? 2.3 : g.userData.low ? 1.25 : 1.9)) || p.distanceTo(from) < (g.userData.low ? 2 : 3.2)) block = true;
-        if (pip && Math.hypot(g.position.x - pip.x, g.position.z - pip.z) < 1.15) block = true;
-      }
-      g.visible = !block;
+  // Does this tree, bush or rock stand between the camera and what it looks at, or right at the lens?
+  inWay(g, from, to, row = false, pip = null) {   // row: new villagers stand side by side, so clear a wider strip
+    const seg = to.clone().sub(from), len2 = seg.lengthSq(), p = new THREE.Vector3(), low = g.userData.low;
+    if (pip && Math.hypot(g.position.x - pip.x, g.position.z - pip.z) < 1.15) return true;
+    for (const y of low ? [0.3] : [0.4, 1.6, 2.8]) {   // trunk, middle and canopy of the tree
+      p.set(g.position.x, y, g.position.z);
+      const u = clamp(p.clone().sub(from).dot(seg) / len2, 0, 1), dist = p.distanceTo(from.clone().addScaledVector(seg, u));
+      if ((u > 0 && (row || u < 0.95) && dist < (row ? 2.3 : low ? 1.1 : 1.6)) || p.distanceTo(from) < (low ? 2 : 3.2)) return true;
     }
+    return false;
+  }
+
+  // Everything that has to step aside for a shot is chosen once, for the whole path of the camera, so nothing vanishes or pops
+  // up while you watch. Wide shots hide nothing.
+  clearShot(s) {
+    const away = this.away = new Set(), last = Math.max(s.start, s.end - 0.02), builds = Object.entries(this.byId), c = new THREE.Vector3(), q = new THREE.Vector3(), N = 6;
+    for (let i = 0; i <= N; i++) {
+      const { look, half, joinShot } = this.pose(s.start + (last - s.start) * (i / N), s), cam = this.camera.position, wide = half >= this.R, line = new THREE.Line3(cam.clone(), look);
+      const near = ['closeup', 'push', 'pan'].includes(s.camera) ? Math.max(4, cam.distanceTo(look) * 0.8 + 0.4) : 4;
+      if (s.camera !== 'pip' && (joinShot || !this.pipSpot && cam.distanceTo(this.pip.position) < near)) away.add(this.pip);
+      if (wide) continue;
+      for (const g of this.decor) if (!away.has(g) && this.inWay(g, cam, look, joinShot, s.camera === 'pip' ? this.pip.position : null)) away.add(g);
+      const fx = look.x - cam.x, fz = look.z - cam.z, len = Math.hypot(fx, fz) || 1;
+      for (const [id, o] of builds) {   // a building at the lens or in front of the subject would fill the frame
+        if (id === s.target || away.has(o)) continue;
+        c.copy(o.position).setY(0.7); line.closestPointToPoint(c, true, q);
+        const ox = c.x - cam.x, oz = c.z - cam.z, ahead = (ox * fx + oz * fz) / len, side = Math.abs(ox * -fz + oz * fx) / len, r = this.spanOf(o);
+        const front = s.target && s.camera !== 'crowd' && ahead > -r && ahead < len * 0.85 && side - r < Math.max(0, ahead) * 0.3 + 0.3;
+        if (front || q.distanceTo(c) < Math.max(1.35, r + 0.35) && q.distanceTo(look) > Math.max(0.6, r * 0.6)) away.add(o);
+      }
+      for (const l of this.lamps) {   // nothing small right in front of the lens either
+        c.copy(l.position).setY(look.y); line.closestPointToPoint(c, true, q);
+        const clear = Math.hypot(l.position.x - cam.x, l.position.z - cam.z) > 3 && ((s.camera === 'crowd' && l.position.x * cam.x + l.position.z * cam.z < 0) || Math.hypot(q.x - c.x, q.z - c.z) > 0.8 || q.distanceTo(look) < 0.6);
+        if (!clear) away.add(l);
+      }
+    }
+  }
+
+  // how many trees a camera at this spot would have to do without: angles that keep the scenery win
+  lost(from, to) { return this.decor.reduce((n, g) => n + (this.inWay(g, from, to) ? 1 : 0), 0); }
+
+  // The mood of the crowd as amounts that rise and fall smoothly: cheer (0 to 1), panic, sadness and fright.
+  crowdFeel(t) {
+    let cheer = 0, panic = 0;
+    const swell = (d, len) => clamp(d / 0.2, 0, 1) * (1 - d / len);
+    for (const e of this.events) {
+      const d = t - e.t; if (d <= 0) continue;
+      if ((e.type === 'cheer' || e.type === 'build' || (e.type === 'coins' && !e.lost) || e.type === 'fireworks' || e.type === 'fire') && d < 2.2) cheer = Math.max(cheer, swell(d, 2.2));
+      if (e.type === 'join' && d < 3) cheer = Math.max(cheer, 0.55 * clamp(d / 0.2, 0, 1) * clamp((3 - d) / 0.5, 0, 1));
+      if (e.type === 'attack') panic = Math.max(panic, clamp(d / 0.3, 0, 1) * clamp((4 - d) / 0.6, 0, 1));
+    }
+    const calm = (1 - clamp(cheer * 4, 0, 1)) * (1 - panic), N = 24, from = this.shotAt(t).start; let low = 0, fright = 0;
+    for (let i = 0; i < N; i++) { const m = this.moodAt(Math.max(t - i * 0.0125, from)); if (m === 'sad') low += 1 / N; if (m === 'scared' || m === 'shocked') fright += 1 / N; }
+    return { cheer, panic, low: low * calm, fright: fright * calm };
+  }
+
+  // How long the villagers have been walking by time t: they stand still while they cheer, so their feet never slide.
+  walked(t) {
+    const step = 1 / 60;
+    if (!this.walkTable) { this.walkTable = [0]; for (let i = 0; i * step < (this.spec.duration || 60) + 2; i++) this.walkTable.push(this.walkTable[i] + step * (1 - Math.min(1, this.crowdFeel(i * step).cheer * 1.5))); }
+    const k = clamp(t / step, 0, this.walkTable.length - 2), i = Math.floor(k); return this.walkTable[i] + (this.walkTable[i + 1] - this.walkTable[i]) * (k - i);
   }
 
   renderAt(t) {

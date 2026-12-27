@@ -25,7 +25,7 @@ from .config import ROOT, Niche
 from .voice import Word, duration
 
 RENDER3D = ROOT / "render3d"
-FPS = 24  # the software renderer draws every frame, so this sets the GitHub minutes used
+FPS = 60  # smooth motion; the renderer draws several frames side by side, and render time grows with this number
 
 # footprint radius of each buildable prop, mirrors CATALOG in render3d/props.js
 FOOTPRINT = {
@@ -603,7 +603,7 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     if ep.question:
         png = workdir / "question.png"
         hud.question_card(ep.question, png)
-        inputs += ["-loop", "1", "-t", f"{total:.2f}", "-i", str(png)]
+        inputs += ["-loop", "1", "-framerate", str(FPS), "-t", f"{total:.2f}", "-i", str(png)]
         graph.append(f"{cur}[{idx}:v]overlay=x='-1080*pow(1-min(1,max(0,(t-{ask_start:.2f})/0.3)),3)':y=0:enable='gte(t,{ask_start:.2f})'[ask]")
         cur, idx = "[ask]", idx + 1
     graph.append(f"{cur}ass={ass.name}:fontsdir={ROOT / 'assets' / 'fonts'}[vid]")
@@ -616,7 +616,7 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     subprocess.run([
         "ffmpeg", "-y", "-loglevel", "error", *inputs, "-filter_complex", ";".join(graph),
         "-map", "[vid]", "-map", "[a]", "-t", f"{total:.3f}",
-        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "10M", "-bufsize", "20M", "-r", str(FPS), "-pix_fmt", "yuv420p",
+        "-c:v", "libx264", "-preset", "medium", "-crf", "20", "-maxrate", "14M", "-bufsize", "28M", "-r", str(FPS), "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(final),
     ], check=True, cwd=workdir)
     return final

@@ -35,7 +35,11 @@ def own_channel(auth: dict) -> dict:
     r.raise_for_status()
     items = r.json().get("items", [])
     if len(items) != 1 or items[0]["snippet"].get("customUrl", "").lower() != HANDLE:
-        sys.exit("The token belongs to a different channel. Nothing was changed.")
+        found = items[0]["snippet"] if items else {}
+        why = ("no channel at all" if not items else "the island channel" if "island" in found.get("customUrl", "").lower()
+               else "a channel with the right name but another handle" if found.get("title", "").strip().lower() == "the why department"
+               else "a different channel")   # its name stays out of the log, which is public
+        sys.exit(f"The token opens {why}. Nothing was changed.")
     return items[0]
 
 

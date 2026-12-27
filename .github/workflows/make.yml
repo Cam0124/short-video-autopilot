@@ -53,7 +53,7 @@ jobs:
           python -u -m autopilot produce --niche "$NICHE" $ready --prepare pack
           parts='[]'
           if [ -f pack/world.json ]; then
-            parts='[1,2,3,4,5,6,7,8,9,10,11,12]'
+            parts=$(seq 16 | jq -sc .)  # a frame takes 2 to 3 seconds there; at most 20 machines run at once
             [ -s ready.json ] && cp ready.json pack/
             mkdir -p sealed
             tar -C pack -cz . | openssl enc -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -out sealed/pack
@@ -70,6 +70,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
+      fail-fast: false
       matrix:
         part: ${{ fromJson(needs.prepare.outputs.parts) }}
     steps:
@@ -92,7 +93,7 @@ jobs:
         run: |
           mkdir -p pack out
           openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -in sealed/world | tar -C pack -xz
-          node render3d/render.mjs "$PWD/pack/world.json" "$PWD/pack/part-$PART.mp4" --fps 60 --budget 1200 --part "$PART/$PARTS"
+          node render3d/render.mjs "$PWD/pack/world.json" "$PWD/pack/part-$PART.mp4" --fps 60 --budget 1500 --workers 2 --part "$PART/$PARTS"
           # with few shots, some parts are empty
           if [ -f "pack/part-$PART.mp4" ]; then openssl enc -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -in "pack/part-$PART.mp4" -out "out/part-$PART"; fi
       - uses: actions/upload-artifact@v4
@@ -121,6 +122,11 @@ jobs:
       - name: Get the private story state
         env: { GH_TOKEN: "${{ github.token }}" }
         run: python3 scripts/private_state.py pull
+      - if: env.PARTS == '[]'
+        uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: render3d/package-lock.json }
+      - if: env.PARTS == '[]'
+        run: cd render3d && npm ci --no-audit --no-fund
       - if: env.PARTS != '[]'
         uses: actions/download-artifact@v4
         with: { pattern: "pa*-${{ inputs.niche }}*", path: sealed, merge-multiple: true }
@@ -133,6 +139,7 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
           PACK_KEY: ${{ secrets.YT_CLIENT_SECRET }}
+          CHROME_PATH: /usr/bin/google-chrome
           NICHE: ${{ inputs.niche }}
         run: |
           set -o pipefail
@@ -143,6 +150,9 @@ jobs:
             for f in sealed/part-*; do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -in "$f" -out "pack/$(basename "$f").mp4"; done
             if [ -s pack/ready.json ]; then cp pack/ready.json ready.json; fi
             how="--finish pack"
+          else
+            script=$(jq -r '.inputs.script // ""' "$GITHUB_EVENT_PATH")
+            if [ -n "$script" ]; then printf %s "$script" | base64 -d | gunzip > ready.json && how="--script-file ready.json --backup"; fi
           fi
           # the last line holds the title and description, so it goes to the file only
           python -u -m autopilot produce --niche "$NICHE" $how | tee run.log | { grep --line-buffered -v '^{' || true; }

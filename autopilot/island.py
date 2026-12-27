@@ -25,7 +25,7 @@ from .config import ROOT, Niche
 from .voice import Word, duration
 
 RENDER3D = ROOT / "render3d"
-RENDER_SECONDS = 50 * 60  # a slower machine draws fewer frames per second to finish in this time
+RENDER_SECONDS = 35 * 60  # a slower machine draws fewer frames per second to finish in this time
 FPS = 60  # smooth motion; the renderer draws several frames side by side, and render time grows with this number
 
 # footprint radius of each buildable prop, mirrors CATALOG in render3d/props.js

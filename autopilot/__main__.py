@@ -91,7 +91,7 @@ def finish(args, niche, vs, final, video_id, workdir) -> int:
     status = "pending_review" if review else "scheduled"
     result = None
     if not review and not args.no_publish:
-        result = publish.publish(niche, vs, final, publish.next_slot(niche, _taken_slots(niche.slug)))
+        result = publish.publish(niche, vs, final, publish.next_slot(niche, _taken_slots(niche.slug), late=True))
     elif args.no_publish:
         status = "rendered"
     state.record(niche.slug, video_id, vs.topic, vs.title, status, _post_refs(result))
@@ -129,7 +129,7 @@ def do_publish(args) -> int:
         vs = series.Episode.model_validate_json(raw)
     else:
         vs = scriptmod.VideoScript.model_validate_json(raw)
-    when = None if args.now else publish.next_slot(niche, _taken_slots(niche.slug))
+    when = None if args.now else publish.next_slot(niche, _taken_slots(niche.slug), late=True)
     result = publish.publish(niche, vs, Path(args.video), when)
     if args.id:
         state.set_status(niche.slug, args.id, "scheduled", _post_refs(result))

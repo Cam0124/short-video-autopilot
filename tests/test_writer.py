@@ -77,7 +77,7 @@ class Writer(unittest.TestCase):
     def produce(self, script: Path):
         """The episode that a run given this script would render."""
         used = []
-        args = types.SimpleNamespace(script_file=str(script), backup=True, no_publish=True)
+        args = types.SimpleNamespace(prepare=None, finish=None, script_file=str(script), backup=True, no_publish=True)
         again = mock.Mock(title="again")
         stop = lambda ep: used.append("written again" if ep is again else ep) or (_ for _ in ()).throw(InterruptedError)
         with mock.patch.object(island, "write_episode", return_value=(again, [])), mock.patch.object(cli.scriptmod, "full_narration", side_effect=stop), \

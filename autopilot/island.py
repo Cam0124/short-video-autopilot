@@ -613,6 +613,14 @@ def render(spec: dict, workdir: Path) -> Path:
     return out
 
 
+def join(parts: list[Path], out: Path) -> Path:
+    """Puts the parts that render.mjs --part made on different machines back together, in order."""
+    listing = out.with_suffix(".txt")
+    listing.write_text("".join(f"file '{p.resolve()}'\n" for p in parts))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", str(listing), "-c", "copy", str(out)], check=True)
+    return out
+
+
 def _fmt(n: int) -> str:
     return f"{n:,}"
 
@@ -695,15 +703,21 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
     return final
 
 
+def follower_count(niche: Niche) -> int:
+    try:
+        from . import direct
+        return direct.follower_count(niche) or 0
+    except Exception:
+        return 0
+
+
 def produce(niche: Niche, ep: WorldEpisode, words: list[Word], voice_mp3: Path, workdir: Path,
-            comments: list[dict] | None = None, followers: int | None = None) -> tuple[Path, dict]:
-    """Renders one episode. Returns the final video and the world after it (commit it once rendered)."""
+            comments: list[dict] | None = None, followers: int | None = None, plan: Path | None = None,
+            world_mp4: Path | None = None) -> tuple[Path, dict] | None:
+    """Renders one episode. Returns the final video and the world after it (commit it once rendered).
+    With plan, it stops once it has saved there what the renderer needs; with world_mp4, the 3D part is already rendered."""
     if followers is None:
-        try:
-            from . import direct
-            followers = direct.follower_count(niche) or 0
-        except Exception:
-            followers = 0
+        followers = follower_count(niche)
     before = _world(niche)
     after, per_beat = _apply(before, ep)
     before["_built"] = [s["built"] for s in per_beat if s["built"]]
@@ -711,9 +725,12 @@ def produce(niche: Niche, ep: WorldEpisode, words: list[Word], voice_mp3: Path, 
     total = max(duration(voice_mp3) + 0.6, 0 if getattr(ep, "short", False) else MIN_SECONDS)
     spans = scene_spans(ep.scenes, words, total)
     spec = build_spec(niche, before, ep, spans, followers)
+    if plan:
+        plan.write_text(json.dumps(spec))
+        return None
     print(f"[island] rendering {len(spec['shots'])} shots, {len(spec['events'])} events, {total:.1f}s")
     bed = sound.bed(spec, after["day"], workdir / "bed.wav", music=not _pick_music())  # a licensed track in assets/music replaces the made-up one
-    world_mp4 = render(spec, workdir)
+    world_mp4 = world_mp4 or render(spec, workdir)
     featured = None
     if comments and 0 <= ep.featured_comment < len(comments):
         featured = comments[ep.featured_comment]

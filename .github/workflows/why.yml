@@ -1,0 +1,115 @@
+name: The Why Department
+
+# The explainer channel. It has its own token (YT_REFRESH_TOKEN_WHY) and never sees the island's.
+#   check  is the token saved, and does it open the right channel
+#   page   set the banner and the bio
+#   make   voice, 3D and sound; the video waits in the draft release why-<name>. Don't start one near 14:20 or 19:20 UTC, when the island is made
+#   post   upload the video from why-<name>, public at `when`, or private without it
+on:
+  workflow_dispatch:
+    inputs:
+      action: { type: choice, options: [check, page, make, post], required: true }
+      name: { description: "Episode name, letters and _ only" }
+      episode: { description: "make: <name>.py, <name>_film.py and <name>.json (tar.gz, base64)" }
+      frames: { description: "make: a draft release that already has frames.tar, to skip the 3D part" }
+      when: { description: "post: publish time, such as 2026-12-29T00:00:00Z" }
+
+permissions:
+  contents: write
+
+env:
+  NAME: ${{ inputs.name }}
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  channel:
+    if: inputs.action != 'make'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -q requests
+      - if: inputs.action == 'post'
+        run: gh release download "why-$NAME" -D ready
+      - env:
+          ACTION: ${{ inputs.action }}
+          WHEN: ${{ inputs.when }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_WHY: ${{ secrets.YT_REFRESH_TOKEN_WHY }}
+        run: |
+          if [ "$ACTION" = post ]; then python why/youtube.py post "ready/$NAME.mp4" "ready/$NAME.json" ${WHEN:+"$WHEN"}
+          else python why/youtube.py "$ACTION"; fi
+
+  build:   # everything is built once, so the same tree and fur are in every frame
+    if: inputs.action == 'make'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env: { KEY: "${{ secrets.YT_CLIENT_SECRET }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/cache@v4
+        with: { path: ~/.cache/kokoro, key: kokoro-v1.0-align1 }
+      - run: pip install -q -r requirements.txt
+      - name: Voice
+        run: |
+          mkdir episode
+          jq -r .inputs.episode "$GITHUB_EVENT_PATH" | base64 -d | tar xz -C episode   # from the file, because the log prints env lines
+          python why/voice.py "episode/$NAME"
+      - if: inputs.frames == ''
+        run: bash why/blender.sh
+      - if: inputs.frames == ''
+        run: PYTHONPATH=why python "episode/$NAME.py" x --build episode/store.blend | grep -E 'stored|Error'
+      - run: bash why/seal.sh close pack episode
+      - uses: actions/upload-artifact@v4
+        with: { name: pack, path: pack, retention-days: 1, compression-level: 0 }
+
+  render:
+    needs: build
+    if: inputs.frames == ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env: { KEY: "${{ secrets.YT_CLIENT_SECRET }}" }
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/download-artifact@v4
+        with: { name: pack }
+      - run: bash why/seal.sh open pack && bash why/blender.sh
+      - name: Draw every 16th frame, so all parts take about as long
+        run: |
+          set -o pipefail
+          last=$(jq '(.total * 24 | floor) - 1' "episode/$NAME.json")
+          PYTHONPATH=why python "episode/$NAME.py" frames ${{ matrix.part }} "$last" 16 --store episode/store.blend | grep -E '^frame|Error'
+          bash why/seal.sh close part-${{ matrix.part }} frames
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ matrix.part }}", path: "part-${{ matrix.part }}", retention-days: 1, compression-level: 0 }
+
+  film:
+    needs: [build, render]
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.render.result == 'success' || needs.render.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env: { KEY: "${{ secrets.YT_CLIENT_SECRET }}", FROM: "${{ inputs.frames }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: bash scripts/install_ffmpeg.sh && pip install -q -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with: { path: got, merge-multiple: true }
+      - run: |
+          for f in got/*; do bash why/seal.sh open "$f"; done
+          if [ -n "$FROM" ]; then gh release download "$FROM" -p frames.tar && mkdir -p frames && tar xf frames.tar -C frames --strip-components 1; fi
+          python why/film.py frames "episode/$NAME" "$NAME.mp4"
+          gh release delete "why-$NAME" --yes 2>/dev/null || true   # an older try of the same episode
+          gh release create "why-$NAME" "$NAME.mp4" "episode/$NAME.json" --title "Explainer: $NAME" --notes "Never publish this release." --draft

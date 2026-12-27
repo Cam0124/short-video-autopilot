@@ -1,40 +1,49 @@
-name: Research similar channels
+# Branch only, never merge: a workflow can be started by hand only if its file name exists on main, so this borrows one.
+name: Explainer render
 
 on:
-  schedule:
-    - cron: "40 13 * * 1"   # Mondays 6:40 AM Denver, before the weekly report
   workflow_dispatch:
-  push:
-    paths: [autopilot/rivals.py, .github/workflows/research.yml]
+    inputs:
+      episode: { description: "Packed episode (tar.gz, base64)", required: true }
+      name: { description: "Episode file name", required: true }
+      frames: { description: "Number of frames", required: true }
 
 permissions:
   contents: write
 
-concurrency:
-  group: research-${{ github.ref }}
-
 jobs:
-  research:
+  render:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install -q -r requirements.txt
-      - name: Find top Shorts
-        env:
-          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
-          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: |
+        with: { python-version: "3.13" }
+      - run: |
+          sudo rm -f /var/lib/man-db/auto-update
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxrender1 libxi6 libxkbcommon0 libsm6 libegl1 libgl1 libxxf86vm1 libxfixes3 >/dev/null
+          pip install -q bpy==5.3.1 numpy
+      - run: |
           set -o pipefail
-          for f in niches/*.yaml; do
-            python -m autopilot rivals --niche "$(basename "$f" .yaml)" | tee -a "$GITHUB_STEP_SUMMARY"
-          done
-      - name: Save history
+          jq -r .inputs.episode "$GITHUB_EVENT_PATH" | base64 -d | tar xz -C explain3d
+          n=$(jq -r .inputs.name "$GITHUB_EVENT_PATH"); t=$(jq -r .inputs.frames "$GITHUB_EVENT_PATH")
+          # every job draws each 12th frame, so they all take about as long
+          python "explain3d/$n.py" frames ${{ matrix.part }} $((t - 1)) 12 | grep -E '^frame|Error'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 1 }
+  film:
+    needs: render
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: all, pattern: frames-*, merge-multiple: true }
+      - env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
-          git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
-          git add state/research && git commit -m "state: weekly research" || exit 0
-          for i in 1 2 3; do git pull --rebase -q origin "$GITHUB_REF_NAME" && git push -q && exit 0; sleep 5; done
-          exit 1
+          ls all | wc -l
+          tar cf frames.tar all
+          gh release create "explainer-${{ github.run_number }}" frames.tar --title "Explainer frames" --notes "Not finished" --draft

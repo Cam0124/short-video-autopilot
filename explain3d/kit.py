@@ -1,20 +1,10 @@
-"""One scene ("How many ducks to lift a house?") in four looks: toy, clay, felt, paper.
-usage: python scene.py <style> <out dir> <first> <last> [step] [--scale 100] [--spp 32]"""
-import bpy, bmesh, math, random, sys, os, time
+"""Building kit for the absurd explainer channel: felt materials, characters, props, sets, light, camera and the render loop.
+An episode imports this, builds its shots and calls render(). Everything is made in code, so there are no asset files."""
+import bpy, bmesh, math, random, sys, os, time, json
 import numpy as np
 from mathutils import Vector, Matrix, Euler, noise
-
-raw, args, FLAGS = sys.argv[1:], [], {}
-while raw:
-    a = raw.pop(0)
-    if a in ('--scale', '--spp'): FLAGS[a[2:]] = int(raw.pop(0))
-    elif not a.startswith('--'): args.append(a)
-opt = lambda n, d: FLAGS.get(n, d)
-STYLE, OUT = args[0], args[1]
-FIRST, LAST = int(args[2]), int(args[3])
-STEP = int(args[4]) if len(args) > 4 else 1
-FPS, TOTAL = 24, 264
-CUTS = [0, 2.32, 4.45, 6.40, 11.0]
+STYLE = os.environ.get('STYLE', 'felt')
+FPS = 24
 R = random.Random(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene
@@ -263,7 +253,7 @@ def feet(g, hang=False):
             for a in (-.5, 0, .5): g.ball((x + math.sin(a) * .09, -.02 - math.cos(a) * .09, .022), (.03, .1, .016), 'foot', (0, 0, a), seg=10)
             g.ball((x, -.09, .016), (.075, .07, .011), 'foot', seg=12)
 
-def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., voxel=None):
+def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., voxel=None, bar=True):
     body = fuse(torso, voxel or (.018 if hero else .035), 8 if not P else 2, faces=(420 if hero else 260) if P else None, lumps=.012 if C else 0)
     g = Geo(); g.slot('white'); g.add(body, 'white')
     if mallard:
@@ -277,7 +267,7 @@ def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., vo
         g.bm.faces.ensure_lookup_table()
         for f in g.bm.faces[k:]: f.material_index = g.slot('body2')
     feet(g, fly is not None)
-    if hero and fly is not None: g.tube((-.26, .27, -.10), (.26, .27, -.10), .022, 'trunk')
+    if hero and bar and fly is not None: g.tube((-.26, .27, -.10), (.26, .27, -.10), .022, 'trunk')
     me = g.mesh('duck')
     if F: me = join([me, strands(me, 60000 if hero else 4000, .038 if hero else .05, .0011 if hero else .004, curl=.9, skip=('eye', 'black', 'lid', 'beak', 'foot'), clear=[(e, .118) for e in EYES]), strands(me, 40000 if hero else 900, .012, .0009, skip=('eye', 'black', 'white', 'head', 'body2', 'ring', 'lid'))], 'duck')
     return me
@@ -400,79 +390,7 @@ def cloud(seed):
     m = fuse(puff, .13, 4, faces=170 if P else None, lumps=.12 if not P else 0); m.materials.clear(); m.materials.append(M['cloud'])
     return join([m, strands(m, 26000, .3, .012, curl=1.4)], 'cloud') if F else m
 
-t0 = time.time()
-rig = bpy.data.objects.new('rig', None); COL.objects.link(rig)
-HOUSE = obj(house(), 'house', parent=rig)
-dirt = fuse(lump_dirt, .11, 2, faces=500 if P else None, lumps=.09); dirt.materials.clear(); dirt.materials.append(M['dirt'])
-DIRT = obj(dirt, 'dirt', parent=rig)
-obj(ground(), 'ground')
-def crater(g): g.ball((0, 0, .02), (4.1, 3.5, .10), 'dirt', seg=40)
-CR = obj(fuse(crater, .1, 1, lumps=.07), 'crater'); CR.data.materials.clear(); CR.data.materials.append(M['dirt'])
-if C: obj(grass(2600, h=.30, w=.06), 'grass')
-elif P: obj(grass(5200, h=.36, w=.055), 'grass')
-elif F: obj(grass(90000, h=.20, w=.007), 'grass')
-else: obj(grass(120000, h=.26, w=.014), 'grass')
-LAWN = obj(lawn(*{'toy': (70000, .28, .02), 'clay': (2600, .34, .07), 'felt': (70000, .24, .012), 'paper': (5000, .4, .065)}[STYLE]), 'lawn')
-g = Geo()   # path stones, fence, flowers
-for k in range(38):
-    y = -3.9 - k * .82
-    for s in (-1, 1): g.ball((.5 * math.sin(y * .45) + s * .42 + R.uniform(-.08, .08), y + s * .16, .03), (.42, .36, .06), 'path', (0, 0, R.uniform(-.5, .5)), seg=16)
-for s in (-1, 1):
-    for k in range(15):
-        x = s * (1.9 + k * .62)
-        g.box((x, -6.6, .48), (.2, .07, .95), 'trim'); g.box((x, -6.6, 1.0), (.142, .07, .142), 'trim', (0, math.pi / 4, 0))
-    for z in (.32, .72): g.box((s * 6.3, -6.54, z), (9.2, .06, .11), 'trim')
-for k in range(90):
-    x, y = R.uniform(-7, 7), R.uniform(-13, -3.4)
-    if on_path(x, y) or abs(y + 6.6) < .3: continue
-    c = R.choice(('pink', 'yellow', 'eye')); g.tube((x, y, 0), (x, y, .26), .012, 'leaf', seg=5)
-    for a in range(5): g.ball((x + .05 * math.cos(a * 1.257), y + .05 * math.sin(a * 1.257), .27), (.04, .04, .02), c, seg=8)
-    g.ball((x, y, .285), .026, 'yellow' if c != 'yellow' else 'beak', seg=8)
-obj(g.mesh('bits'), 'bits')
-trees = [tree(1), tree(2), pine(3)]
-for k in range(64):
-    for _ in range(50):
-        x, y = R.uniform(-34, 34), R.uniform(-1, 46)
-        if (abs(x) > 6.8 or y > 9) and not (abs(abs(x) - 15) < 5 and abs(y - 9) < 5): break
-    o = obj(trees[k % 3], 'tree', (x, y, height(x, y))); o.rotation_euler.z = R.uniform(0, 6); o.scale = [R.uniform(.9, 1.55)] * 3
-h2 = house('wall2', True)
-for x, y, r in ((-15, 9, .35), (15.5, 10, -.4)): o = obj(h2, 'near', (x, y, height(x, y) - .1)); o.rotation_euler.z = r; o.scale = [.95] * 3
-if P:
-    for k, (y, h, c) in enumerate(((30, 7, '#5fb08a'), (40, 11, '#8cc79b'), (52, 15.5, '#bfdcae'), (66, 21, '#f0c79a'))):
-        M['sheet%d' % k] = mat('sheet%d' % k, c); g = Geo(); xs = np.linspace(-75, 75, 90)
-        g.prism([(-75, -3)] + [(x, h * (.62 + .30 * math.sin(x * .085 + k * 2.1) + .12 * math.sin(x * .21 + k))) for x in xs] + [(75, -3)], y, y + .35, 'sheet%d' % k); obj(g.mesh('sheet'), 'sheet')
-    M['sunp'] = mat('sunp', '#ffcf4a', emit=.25); M['sunq'] = mat('sunq', '#ffe08c', emit=.2); g = Geo(); g.tube((-13, 78, 47), (-13, 78.4, 47), 9, 'sunp', seg=40); g.tube((-13, 79, 47), (-13, 79.4, 47), 12, 'sunq', seg=40); obj(g.mesh('sun'), 'sun')
-clouds = [cloud(k) for k in range(3)]; CLOUDS = []
-for k in range(26):
-    o = obj(clouds[k % 3], 'cloud', (R.uniform(-60, 60), R.uniform(34, 78), R.uniform(12, 62))); o.scale = [R.uniform(1.3, 3.0)] * 3; CLOUDS.append(o)
-print('set', round(time.time() - t0, 1))
-
-# ---------- ducks ----------
-FLAPS = [math.radians(a) for a in (52, 38, 12, -14, -32, -20, 6, 34)]
-CROWD = [[duck(f, lid=.42, mallard=m) for f in FLAPS] for m in (False, True)]
-SIT = [duck(None, lid=l, look=(0, 0)) for l in (.46, .95)]
-HEROES = {}
-def hero_mesh(key):
-    if key not in HEROES: fly, lid, lx, ly, op = key; HEROES[key] = duck(fly, lid, (lx, ly), True, open_=op)
-    return HEROES[key]
-HERO = obj(hero_mesh((None, .45, 0, 0, 0)), 'hero')
-SMALL = []   # the hero's row of colleagues on the roof
-for k in range(9): SMALL.append(obj(SIT[0], 'sit'))
-SWARM = []
-for k in range(26000):
-    if len(SWARM) >= 300: break
-    a, z = R.uniform(0, math.tau), R.random(); u = R.random() ** .5; rad = (2.6 + 8.0 * math.sin(math.pi * min(1, .16 + z * .72))) * u
-    p = Vector((math.cos(a) * rad, math.sin(a) * rad * .8, 11.8 + z * 15))
-    if any((p - d['p']).length < 1.85 for d in SWARM): continue
-    SWARM.append(dict(o=obj(CROWD[int(R.random() < .16)][0], 'd'), m=0, p=p, ph=R.randrange(8), yaw=R.uniform(-.9, .9), late=R.uniform(0, 1), s=R.uniform(1.1, 1.35)))
-print('flock', len(SWARM))
-for d in SWARM: d['m'] = 1 if d['o'].data in CROWD[1] else 0
 ROPE = obj(bpy.data.meshes.new('rope'), 'rope'); ROPE.data.materials.append(M['rope'])
-ANCHORS = [Vector((x * s, y, 7.35 - abs(x) * .86 + .3)) for s in (-1, 1) for x in (.3, 1.2, 2.2, 3.2) for y in (-2.9, -1.2, .8, 2.7)]
-clods = Geo(); clods.ball((0, 0, 0), .2, 'dirt', seg=8); clod = clods.mesh('clod')
-CLODS = [dict(o=obj(clod, 'clod'), x=R.uniform(-3.2, 3.2), y=R.uniform(-2.9, 1), t=R.uniform(.1, 2.6), s=R.uniform(.35, 1.5)) for _ in range(70)]
-print('ducks', round(time.time() - t0, 1))
-
 WOB = [0]
 def ropes(pairs, r=.018):
     V, Fc = [], []
@@ -512,66 +430,24 @@ def aim(at, to, lens, fstop, focus=None, roll=0):
     cam.lens = lens; cam.dof.aperture_fstop = fstop; cam.dof.focus_distance = ((Vector(focus) if focus is not None else to) - at).length
 def hide(o, h): o.hide_render = h
 
-def pose(frame):
-    f = frame - frame % 2 if C or P else frame   # clay and paper move in steps, like a model touched between photos
-    t = f / FPS; shot = max(i for i in range(4) if t >= CUTS[i] - 1e-6); u = t - CUTS[shot]; dur = CUTS[shot + 1] - CUTS[shot]
-    rnd = random.Random(f)
-    if C:
-        for k, s in enumerate(BOIL): s.default_value = (f // 2 % 5) * .035
-    HERO.scale = (1, 1, 1); rig.location = (0, 0, 0); rig.rotation_euler = (0, 0, 0)
-    for o in SMALL: hide(o, shot != 2)
-    for d in SWARM: hide(d['o'], shot != 3)
-    for d in CLODS: hide(d['o'], True)
-    hide(HERO, shot == 3); hide(LAWN, shot < 2); hide(CR, shot != 3); hide(DIRT, shot != 3); hide(ROPE, shot in (0, 2))
-    for k, o in enumerate(CLOUDS): o.rotation_euler.z = .02 * math.sin(t * .5 + k)
-    if shot == 0:
-        # a deadpan duck in front of the house: looks back at it, then at you
-        blink = 1 if abs(u - 1.72) < .07 else .47
-        look = (0, 0) if u > .75 else (.45, .05); HERO.data = hero_mesh((None, blink, *look, 0.))
-        HERO.location = (.18, -10.2, .05); HERO.rotation_euler = (0, .03 * math.sin(u * 5), -.32 + .32 * ease((u - .45) / .4) + .0)
-        HERO.scale = (1, 1, 1 + .018 * math.sin(u * 7)); k = ease(u / dur)
-        aim((.05 - .25 * k, -13.6 + .45 * k, .80), (.10, -10.2, 1.42), 38, 2.0, (.15, -10.7, 1.1))
-    elif shot == 1:
-        # one duck, one rope, no result
-        q = FLAPS[(f // (2 if C or P else 1)) % 8]; HERO.data = hero_mesh((q, .12 if u % .9 > .12 else .95, 0, -.25, .30 if u > .5 else 0))
-        jig = Vector((.05 * math.sin(u * 23), .04 * math.sin(u * 17), .13 * math.sin(u * 14))); p = Vector((-.15, -2.2, 9.35)) + jig
-        HERO.location = p; HERO.rotation_euler = (-.10, .10 * math.sin(u * 15), .12); HERO.scale = [1.15] * 3
-        WOB[0] = u * 30; ropes([(Vector((.0, -2.35, 7.55)), p + Vector((-.02, .33, -.12)), .035)], .02)
-        k = ease(u / dur); aim((-1.5 + .5 * k, -9.4 + .5 * k, 9.2), (-.05, -2.2, 9.15), 42, 2.8, (-.15, -2.6, 10))
-    elif shot == 2:
-        hide(HERO, True)
-        for k, o in enumerate(SMALL):   # they settle along both slopes and stare
-            s = (k - 4); x = s * .74; o.data = SIT[1 if abs(u - .7 - .07 * k) < .06 else 0]
-            drop = max(0, 1 - (u + .25 - .03 * k) / .3) ; o.location = (x, -2.95, 7.60 - abs(x) * .86 + (.18 if s == 0 else .12) + 3 * drop * drop + (.05 * abs(math.sin(u * 9 + k)) if False else 0))
-            o.rotation_euler = (0, .05 * math.sin(u * 4 + k), .10 * s * .25); o.scale = [1.02] * 3
-        k = ease(u / dur); thud = max(0, 1 - abs(u - 1.0) * 6) * .05
-        aim((-2.6 + .9 * k, -21.5 + 2.8 * k, 1.5 + thud), (0, -2, 5.0 + thud), 36, 5.6, (0, -3, 4))
-    else:
-        # the whole flock
-        up = ease((u - .35) / 4.0) * 7.0 + (.10 * math.sin(u * 40) * (u < .6)); rig.location = (.05 * math.sin(u * 2.1), 0, up)
-        rig.rotation_euler = (.018 * math.sin(u * 2.3), .035 * math.sin(u * 1.7 + 1), 0); m = Matrix.Translation(rig.location) @ rig.rotation_euler.to_matrix().to_4x4(); pairs = []
-        for i, d in enumerate(SWARM):
-            o = d['o']; k = ease((u + .8 - d['late'] * .7) / .8)
-            p = d['p'] + Vector((.22 * math.sin(u * 3 + i), .22 * math.cos(u * 2.6 + i * 1.7), .25 * math.sin(u * 5 + i * 2.1) + up - 5 * (1 - k)))
-            o.data = CROWD[d['m']][(f // (2 if C or P else 1) + d['ph']) % 8]; o.location = p; o.rotation_euler = (-.15, .12 * math.sin(u * 6 + i), d['yaw']); o.scale = [d['s']] * 3
-            if i % 3 == 0: pairs.append((m @ ANCHORS[i // 3 % len(ANCHORS)], p + Vector((0, .28, -.02)), .0))
-        ropes(pairs, .022)
-        for d in CLODS:
-            w = u - .3 - d['t']; z0 = up_at(d['t'] + .3) - .9; z = z0 - 4.9 * w * w
-            if w > 0 and z > 0: hide(d['o'], False); d['o'].location = (d['x'], d['y'], z); d['o'].scale = [d['s']] * 3; d['o'].rotation_euler = (w * 5, w * 3, d['x'])
-        k = ease(u / 3.6); aim((-4.2 + 2.2 * k, -23 - 9.5 * k, 1.3), (0, 0, 6.6 + 8.2 * k), 30 - 4.5 * k, 8, (0, -2, 6 + up))
-up_at = lambda u: ease((u - .35) / 4.0) * 7.0
-
 # ---------- render ----------
-r = scn.render; r.engine = 'CYCLES'; cy = scn.cycles; cy.device = 'CPU'; cy.samples = opt('spp', 32); cy.use_adaptive_sampling = True; cy.adaptive_threshold = .04
+r = scn.render; r.engine = 'CYCLES'; cy = scn.cycles; cy.device = 'CPU'; cy.samples = 20; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .04
 cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
 cy.max_bounces = 5; cy.diffuse_bounces = 3; cy.glossy_bounces = 2; cy.transmission_bounces = 1; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 4; cy.blur_glossy = 1
-r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, opt('scale', 100); r.use_persistent_data = False
+r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, 75; r.use_persistent_data = False
 r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 96
 scn.view_settings.view_transform = 'Khronos PBR Neutral'
 scn.view_settings.exposure = {'toy': .28, 'clay': .5, 'felt': .42, 'paper': .22}[STYLE]
-os.makedirs(OUT, exist_ok=True)
-for fr in (range(FIRST, LAST + 1, STEP) if '--at' not in sys.argv else [int(x) for x in os.environ.get('AT', '20,78,140,200').split(',')]):
-    p = os.path.join(OUT, f'{fr:04d}.jpg')
-    if os.path.exists(p) and '--force' not in sys.argv: continue
-    s = time.time(); pose(fr); r.filepath = p; bpy.ops.render.render(write_still=True); print('frame', fr, round(time.time() - s, 1), flush=True)
+
+def render(pose, total):
+    """python episode.py <out dir> <first> <last> [step], or --at 10,20,30; --scale and --spp for drafts"""
+    a, f = [], {}
+    raw = sys.argv[1:]
+    while raw:
+        x = raw.pop(0)
+        if x in ('--at', '--scale', '--spp'): f[x[2:]] = raw.pop(0)
+        else: a.append(x)
+    r.resolution_percentage = int(f.get('scale', 75)); cy.samples = int(f.get('spp', 20)); os.makedirs(a[0], exist_ok=True)
+    frames = [int(x) for x in f['at'].split(',')] if 'at' in f else range(int(a[1]), min(int(a[2]), total - 1) + 1, int(a[3]) if len(a) > 3 else 1)
+    for fr in frames:
+        s = time.time(); pose(fr); r.filepath = os.path.join(a[0], f'{fr:04d}.jpg'); bpy.ops.render.render(write_still=True); print('frame', fr, round(time.time() - s, 1), flush=True)

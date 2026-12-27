@@ -783,7 +783,7 @@ export class World {
         const n = 700;   // short slanted streaks
         e.drops = Array.from({ length: n }, () => { const a = this.rng() * 6.283, d = 2.8 + 8 * Math.sqrt(this.rng()); return [Math.cos(a) * d, this.rng() * 26, Math.sin(a) * d]; });
         e.rain = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.006, 0.011, 0.8, 4).rotateZ(-0.1), new THREE.MeshBasicMaterial({ color: '#eaf2ff', transparent: true, opacity: 0.42, toneMapped: false }), n);
-        e.rain.frustumCulled = false; e.rain.visible = false; this.overlay.add(e.rain);   // close to the lens and never blurred away
+        e.rain.frustumCulled = false; e.rain.visible = false; this.overlay.add(e.rain);   // close to the lens
         e.bolts = [0, 1, 2].map((k) => {
           const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#fffbe0', toneMapped: false, fog: false });
           let p = new THREE.Vector3(0, 26, 0);
@@ -1243,24 +1243,14 @@ export class World {
         orbit(seed + turn * e * 0.5, lerp(R * 3.0, R * 2.45, e), R * lerp(1.35, 0.95, e)); look = new THREE.Vector3(0, -0.3, 0); cam.fov = 42; wide();
       }
     }
-    return { look, half, lift, focus, joinShot, depth: this.depthFor(s, look, target) };
-  }
-
-  // what is sharp: the subject in close shots, nearly everything in wide ones (just enough blur to feel like a tiny model)
-  depthFor(s, look, target) {
-    const cam = this.camera.position, d = cam.distanceTo(look);
-    if (CLOSE.includes(s.camera)) return { at: cam.distanceTo(target), zone: Math.min(0.45, 0.1 + this.targetSize(s.target) * 0.55 / d), strength: 1.5 };
-    if (s.camera === 'pip' || s.camera === 'chase') return { at: d, zone: 0.16, strength: 1.6 };
-    if (s.camera === 'crowd') return { at: d * 0.82, zone: 0.24, strength: 1.3 };
-    if (s.camera === 'rival') return { at: d, zone: 0.3, strength: 0.4 };
-    return { at: d, zone: 0.3, strength: 0.7 };
+    return { look, half, lift, focus, joinShot };
   }
 
   placeCamera(t) {
     const s = this.shotAt(t), R = this.R, cam = this.camera;
     if (s !== this.lastShot) { this.blocking = this.crowdBlocking(s); this.clearShot(s); }
-    const { look, half, lift, focus, joinShot, depth } = this.pose(t, s);
-    this.depth = depth; this.wideShot = half >= R;
+    const { look, half, lift, focus, joinShot } = this.pose(t, s);
+    this.wideShot = half >= R;
     if (this.blocking.size) { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const i of this.blocking) for (const layer of this.crowd) layer.setMatrixAt(i, none); }
     // handheld drift, plus a thump when a building lands or the ground breaks
     cam.position.x += Math.sin(t * 1.7) * 0.05; cam.position.y += Math.sin(t * 2.3) * 0.04;
@@ -1455,7 +1445,7 @@ export class World {
     this.animate(t);
     if (this.shotAt(t) !== this.lastShot) { this.gather(t, this.shotAt(t)); this.animate(t); }
     this.placeCamera(t);
-    this.lens.render(this.scene, this.camera, { focus: this.depth, reach: this.wideShot ? 0.9 : 0.42, tint: this.sky.shade });
+    this.lens.render(this.scene, this.camera, { reach: this.wideShot ? 0.9 : 0.42, tint: this.sky.shade });
     this.renderer.autoClear = false; this.renderer.render(this.overlay, this.camera); this.renderer.autoClear = true;
     return this.renderer.domElement.toDataURL('image/jpeg', 0.93);
   }

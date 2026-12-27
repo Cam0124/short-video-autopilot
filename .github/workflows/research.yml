@@ -12,26 +12,41 @@ permissions:
   contents: write
 
 jobs:
-  render:
+  build:   # everything is built once, so the same tree and fur are in every frame
     runs-on: ubuntu-24.04
-    timeout-minutes: 110
-    strategy:
-      fail-fast: false
-      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.13" }
-      - run: |
+      - run: &tools |
           sudo rm -f /var/lib/man-db/auto-update
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxrender1 libxi6 libxkbcommon0 libsm6 libegl1 libgl1 libxxf86vm1 libxfixes3 >/dev/null
           pip install -q bpy==5.3.1 numpy
+          jq -r .inputs.episode "$GITHUB_EVENT_PATH" | base64 -d | tar xz -C explain3d
+          echo "EP=$(jq -r .inputs.name "$GITHUB_EVENT_PATH")" >> "$GITHUB_ENV"
+          echo "FRAMES=$(jq -r .inputs.frames "$GITHUB_EVENT_PATH")" >> "$GITHUB_ENV"
+      - run: python "explain3d/$EP.py" x --build store.blend | grep -E 'stored|Error' && ls -la store.blend
+      - uses: actions/upload-artifact@v4
+        with: { name: store, path: store.blend, retention-days: 1, compression-level: 0 }
+  render:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: *tools
+      - uses: actions/download-artifact@v4
+        with: { name: store }
       - run: |
           set -o pipefail
-          jq -r .inputs.episode "$GITHUB_EVENT_PATH" | base64 -d | tar xz -C explain3d
-          n=$(jq -r .inputs.name "$GITHUB_EVENT_PATH"); t=$(jq -r .inputs.frames "$GITHUB_EVENT_PATH")
-          # every job draws each 12th frame, so they all take about as long
-          python "explain3d/$n.py" frames ${{ matrix.part }} $((t - 1)) 12 | grep -E '^frame|Error'
+          # every job draws each 16th frame, so they all take about as long
+          python "explain3d/$EP.py" frames ${{ matrix.part }} $((FRAMES - 1)) 16 --store store.blend | grep -E '^frame|Error'
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "frames-${{ matrix.part }}", path: frames, retention-days: 1 }

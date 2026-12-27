@@ -73,7 +73,7 @@ def mat(name, color, gloss=.35, bump=1.0, sss=.0, emit=0, rough=None, alpha=None
         b.inputs['Sheen Tint'].default_value = tuple(min(1, c * .6 + .4) for c in base[:3]) + (1,)
         if rough is None or rough > .4:
             vary(.12, 14)
-            u = bump_(noise_(70, 4, 2.).outputs[0], .7, .02); u = bump_(noise_(9, 2).outputs[0], .3, .05, u); L.new(u.outputs[0], b.inputs['Normal'])
+            u = bump_(noise_(38, 3, 1.5).outputs[0], .5, .02); u = bump_(noise_(9, 2).outputs[0], .3, .05, u); L.new(u.outputs[0], b.inputs['Normal'])
     else:
         b.inputs['Roughness'].default_value = rough if rough is not None else .85; b.inputs['Specular IOR Level'].default_value = .25
         vary(.05, 1.4)
@@ -91,6 +91,30 @@ M['tuft'] = mat('tuft', PAL['grass'], gloss=.6)
 M['tuft2'] = mat('tuft2', {'toy': '#8fd14f', 'clay': '#a9c45e', 'felt': '#9cc46f', 'paper': '#a7d59b'}[STYLE], gloss=.6)
 M['pink'] = mat('pink', '#ff7aa8'); M['yellow'] = mat('yellow', '#ffd23f'); M['bread'] = mat('bread', '#d99a52')
 M['wall2'] = mat('wall2', {'toy': '#ff9eb5', 'clay': '#8fb7a5', 'felt': '#e9b7a0', 'paper': '#bcd9e6'}[STYLE])
+
+# ---------- one build, many renderers ----------
+# Two machines never build quite the same tree or fur (the melting step differs by processor), so frames from different machines
+# would flicker. One machine builds everything with --build store.blend; the others only load it with --store store.blend.
+STORE, KEPT, SEEN, DEPTH = {}, {}, {}, [0]
+def _flag(n): return sys.argv[sys.argv.index(n) + 1] if n in sys.argv else None
+if _flag('--store'):
+    with bpy.data.libraries.load(os.path.abspath(_flag('--store'))) as (src, dst): dst.meshes = src.meshes
+    STORE = {m['key']: m for m in dst.meshes}
+def kept(fn):
+    def run(*a, **k):
+        if DEPTH[0]: return fn(*a, **k)
+        plain = all(isinstance(x, (int, float, str, bool, tuple, type(None))) for x in [*a, *k.values()])
+        key = fn.__name__ + (repr(a) + repr(sorted(k.items())) if plain else '#')
+        if not plain: SEEN[key] = SEEN.get(key, 0) + 1; key += str(SEEN[key])
+        if key in KEPT: return KEPT[key]
+        if key in STORE: me = STORE[key]
+        else:
+            if STORE: print('Error: not in the store:', key, flush=True)
+            DEPTH[0] += 1
+            try: me = fn(*a, **k)
+            finally: DEPTH[0] -= 1
+        me['key'] = key; KEPT[key] = me; return me
+    return run
 
 # ---------- geometry helpers ----------
 class Geo:
@@ -115,14 +139,14 @@ class Geo:
         ret = bmesh.ops.create_cube(s.bm, size=1); vs = ret['verts']
         for v in vs:
             if v.co.z > 0: v.co.x *= taper; v.co.y *= taper
-        j = {'toy': 0, 'clay': .018, 'felt': .012, 'paper': .004}[STYLE]
+        j = {'toy': 0, 'clay': .018, 'felt': .005, 'paper': .004}[STYLE]
         bmesh.ops.transform(s.bm, matrix=Matrix.Translation(at) @ Euler([a + R.uniform(-j, j) for a in rot]).to_matrix().to_4x4() @ Matrix.Diagonal((*size, 1)), verts=vs)
         bv = bevel if bevel is not None else min(size) * {'toy': .22, 'clay': .42, 'felt': .4, 'paper': 0}[STYLE]
-        faces = {f for v in vs for f in v.link_faces}
+        faces = dict.fromkeys(f for v in vs for f in v.link_faces)
         if bv > 0:
-            edges = list({e for v in vs for e in v.link_edges})
+            edges = list(dict.fromkeys(e for v in vs for e in v.link_edges))
             out = bmesh.ops.bevel(s.bm, geom=edges, offset=min(bv, min(size) * .48), segments=2 if min(size) < .12 else 3, profile=.5, affect='EDGES')
-            faces = {f for f in faces if f.is_valid} | set(out['faces']); faces |= {f for v in out['verts'] for f in v.link_faces}
+            faces = dict.fromkeys([f for f in faces if f.is_valid] + list(out['faces']) + [f for v in out['verts'] for f in v.link_faces])
         s._paint(faces, m, not P)
     def prism(s, pts, y0, y1, m):   # an outline in x,z pushed along y
         a = [s.bm.verts.new((x, y0, z)) for x, z in pts]; b = [s.bm.verts.new((x, y1, z)) for x, z in pts]
@@ -136,6 +160,7 @@ class Geo:
     def add(s, mesh, m=None):   # take in a finished mesh
         k = len(s.bm.faces); s.bm.from_mesh(mesh); s.bm.faces.ensure_lookup_table()
         if m: s._paint(s.bm.faces[k:], m, not P)
+    @kept
     def mesh(s, name):
         bmesh.ops.recalc_face_normals(s.bm, faces=s.bm.faces); me = bpy.data.meshes.new(name); s.bm.to_mesh(me)
         for x in s.mats: me.materials.append(x)
@@ -144,6 +169,7 @@ class Geo:
 def obj(me, name='o', at=(0, 0, 0), parent=None):
     o = bpy.data.objects.new(name, me); COL.objects.link(o); o.location = at; o.parent = parent; return o
 
+@kept
 def fuse(build, voxel, smooth=6, faces=None, lumps=0):
     """Melts overlapping shapes into one skin."""
     g = Geo(); build(g); me = g.mesh('raw'); o = obj(me)
@@ -189,6 +215,7 @@ def strands(me, count, length, width, seed=0, curl=.6, up=0, skip=(), clear=()):
     for m in me.materials: out.materials.append(fibre(m))
     return out
 
+@kept
 def join(meshes, name):
     bm = bmesh.new(); mats = []
     for me in meshes:
@@ -253,26 +280,36 @@ def feet(g, hang=False):
             for a in (-.5, 0, .5): g.ball((x + math.sin(a) * .09, -.02 - math.cos(a) * .09, .022), (.03, .1, .016), 'foot', (0, 0, a), seg=10)
             g.ball((x, -.09, .016), (.075, .07, .011), 'foot', seg=12)
 
-def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., voxel=None, bar=True):
-    body = fuse(torso, voxel or (.018 if hero else .035), 8 if not P else 2, faces=(420 if hero else 260) if P else None, lumps=.012 if C else 0)
-    g = Geo(); g.slot('white'); g.add(body, 'white')
-    if mallard:
-        g.bm.faces.ensure_lookup_table(); h, r, b2 = g.slot('head'), g.slot('ring'), g.slot('body2')
-        for f in g.bm.faces:
-            c = f.calc_center_median(); f.material_index = h if c.z > .79 else r if c.z > .74 else b2
-    bill(g, open_); eyes(g, lid, look); k = len(g.bm.faces)
-    if fly is None: folded(g)
-    else: [wing(g, s, fly) for s in (-1, 1)]
+@kept
+def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., bar=False, part='all'):
+    """part: 'all', or 'body', 'wings', 'eyes' on their own, so a hero that blinks and flaps needs few meshes."""
+    g = Geo(); g.slot('white')
+    if part in ('all', 'body'):
+        g.add(fuse(torso, .018 if hero else .035, 8, lumps=.012 if C else 0), 'white')
+        if mallard:
+            g.bm.faces.ensure_lookup_table(); h, q, b2 = g.slot('head'), g.slot('ring'), g.slot('body2')
+            for f in g.bm.faces: c = f.calc_center_median(); f.material_index = h if c.z > .79 else q if c.z > .74 else b2
+        bill(g, open_)
+    if part in ('all', 'eyes'): eyes(g, lid, look)
+    k = len(g.bm.faces)
+    if part in ('all', 'body') and fly is None: folded(g)
+    if part in ('all', 'wings') and fly is not None: [wing(g, s, fly) for s in (-1, 1)]
     if mallard:
         g.bm.faces.ensure_lookup_table()
         for f in g.bm.faces[k:]: f.material_index = g.slot('body2')
-    feet(g, fly is not None)
-    if hero and bar and fly is not None: g.tube((-.26, .27, -.10), (.26, .27, -.10), .022, 'trunk')
+    if part in ('all', 'body'):
+        feet(g, fly is not None)
+        if bar: g.tube((-.26, .27, -.10), (.26, .27, -.10), .022, 'trunk')
     me = g.mesh('duck')
-    if F: me = join([me, strands(me, 60000 if hero else 4000, .038 if hero else .05, .0011 if hero else .004, curl=.9, skip=('eye', 'black', 'lid', 'beak', 'foot'), clear=[(e, .118) for e in EYES]), strands(me, 40000 if hero else 900, .012, .0009, skip=('eye', 'black', 'white', 'head', 'body2', 'ring', 'lid'))], 'duck')
+    if F and part != 'eyes':
+        big = 60000 if part == 'body' else 26000
+        fur = [strands(me, big if hero else 4000, .038 if hero else .05, .0013 if hero else .004, curl=.9, skip=('eye', 'black', 'lid', 'beak', 'foot', 'trunk'), clear=[(e, .118) for e in EYES])]
+        if part != 'wings': fur.append(strands(me, 30000 if hero else 900, .012, .0009, skip=('eye', 'black', 'white', 'head', 'body2', 'ring', 'lid', 'trunk')))
+        me = join([me, *fur], 'duck')
     return me
 
 # ---------- the house (front faces -Y, 6.4 wide, 5.2 deep) ----------
+@kept
 def house(wall='wall', simple=False):
     g = Geo(); W, D, H = 6.4, 5.2, 4.7
     g.box((0, 0, H / 2), (W - .1, D - .1, H), wall, bevel=.02)
@@ -333,7 +370,6 @@ def house(wall='wall', simple=False):
     for s in (-1, 1): g.box((s * .95, y - .85, 1.35), (.14, .14, 2.5), 'trim'); g.box((s * .55, y - .55, 2.95), (1.35, 1.3, .12), 'roof', (0, s * .52, 0))
     g.prism([(-.95, 2.62), (.95, 2.62), (0, 3.15)], y - 1.0, y, 'trim'); g.box((0, y - .55, 2.6), (2.1, 1.05, .12), 'trim')
     me = g.mesh('house')
-    if F and not simple: me = join([me, strands(me, 260000, .05, .0028, skip=('glass', 'black', 'eye'))], 'house')
     return me
 
 def lump_dirt(g):
@@ -346,6 +382,7 @@ def height(x, y):
     d = math.hypot(x, y * .9); k = max(0, min(1, (d - 13) / 22)); k = k * k * (3 - 2 * k)
     h = k * (2.6 + 3.2 * noise.noise(Vector((x * .045, y * .045, 3.1)))) if y > -4 else k * .4
     return h + (.05 * noise.noise(Vector((x * .5, y * .5, 0))) if d > 5 else 0) + (.06 * noise.noise(Vector((x * 1.4, y * 1.4, 5))) if C else 0)
+@kept
 def ground():
     n = 220 if not P else 60; size = 62; bm = bmesh.new(); g = [[bm.verts.new((x, y, height(x, y))) for x in np.linspace(-size, size, n) ** 1] for y in np.linspace(-30, 80, n)]
     for i in range(n - 1):
@@ -353,6 +390,7 @@ def ground():
             f = bm.faces.new((g[i][j], g[i][j + 1], g[i + 1][j + 1], g[i + 1][j])); f.smooth = not P
     me = bpy.data.meshes.new('ground'); bm.to_mesh(me); bm.free(); me.materials.append(M['grass']); return me
 def on_path(x, y): return y < -2.6 and abs(x - .5 * math.sin(y * .45)) < 1.05
+@kept
 def grass(count, near=(-3.5, 3.5, -16, -3), h=.24, w=.022):
     rng = np.random.default_rng(3); V, Fc, mi = [], [], []
     while len(V) < count * 5:
@@ -366,17 +404,20 @@ def grass(count, near=(-3.5, 3.5, -16, -3), h=.24, w=.022):
     me = bpy.data.meshes.new('grass'); me.from_pydata([tuple(v) for v in V], [], Fc); me.materials.append(M['tuft']); me.materials.append(M['tuft2']); me.polygons.foreach_set('material_index', mi); return me
 def lawn(count, h, w):   # a tile of grass for the wide shot
     me = grass(count, (-17, 17, -36, -14.2), h, w); return me
+@kept
 def tree(seed):
     q = random.Random(seed)
     def crown(g):
         for k in range(13):
             a = q.uniform(0, math.tau); z = q.uniform(0, 1); g.ball((math.cos(a) * (1.0 - .55 * z), math.sin(a) * (1.0 - .55 * z), 2.5 + z * 1.7), q.uniform(.6, .9), 'leaf', seg=16)
     me = fuse(crown, .09, 3, faces=260 if P else None, lumps=.10 if not P else 0); g = Geo(); g.slot('leaf'); g.add(me, 'leaf'); g.tube((0, 0, -.2), (0, 0, 2.4), .24, 'trunk', .16, 14); m = g.mesh('tree')
-    return join([m, strands(m, 26000, .13, .007)], 'tree') if F else join([m, strands(m, 16000, .16, .035, curl=.9, skip=('trunk',))], 'tree') if T else m
+    return join([m, strands(m, 9000, .15, .016, skip=('trunk',))], 'tree') if F else join([m, strands(m, 16000, .16, .035, curl=.9, skip=('trunk',))], 'tree') if T else m
+@kept
 def pine(seed):
     g = Geo(); g.tube((0, 0, -.2), (0, 0, 1.2), .2, 'trunk')
     for k in range(4): g.tube((0, 0, .9 + k * .85), (0, 0, 2.4 + k * .85), 1.35 - k * .27, 'leaf', .05, 22 if not P else 9)
-    m = g.mesh('pine'); return join([m, strands(m, 22000, .13, .007)], 'pine') if F else m
+    m = g.mesh('pine'); return join([m, strands(m, 8000, .15, .016, skip=('trunk',))], 'pine') if F else m
+@kept
 def cloud(seed):
     q = random.Random(seed)
     def puff(g):
@@ -405,7 +446,7 @@ def ropes(pairs, r=.018):
 
 # ---------- light and camera ----------
 world = bpy.data.worlds.new('w'); scn.world = world; world.use_nodes = True; nt = world.node_tree; N, L = nt.nodes, nt.links
-SKY = {'toy': ('#fff3da', '#9fdcff', '#2f8fe8'), 'clay': ('#ffe2b8', '#a9dcec', '#58a9d6'), 'felt': ('#ffe9cf', '#bfe0ea', '#7dbad6'), 'paper': ('#fff3da', '#ffe0c0', '#f7a98a')}[STYLE]
+SKY = {'toy': ('#fff3da', '#9fdcff', '#2f8fe8'), 'clay': ('#ffe2b8', '#a9dcec', '#58a9d6'), 'felt': ('#eef6f4', '#bfe2ef', '#74b8dc'), 'paper': ('#fff3da', '#ffe0c0', '#f7a98a')}[STYLE]
 tc, sep, ramp = N.new('ShaderNodeTexCoord'), N.new('ShaderNodeSeparateXYZ'), N.new('ShaderNodeValToRGB')
 L.new(tc.outputs['Generated'], sep.inputs[0]); L.new(sep.outputs[2], ramp.inputs[0])
 e = ramp.color_ramp.elements; e[0].position = .0; e[0].color = lin(SKY[0]); e[1].position = .75; e[1].color = lin(SKY[2]); x = e.new(.22); x.color = lin(SKY[1])
@@ -431,7 +472,7 @@ def aim(at, to, lens, fstop, focus=None, roll=0):
 def hide(o, h): o.hide_render = h
 
 # ---------- render ----------
-r = scn.render; r.engine = 'CYCLES'; cy = scn.cycles; cy.device = 'CPU'; cy.samples = 20; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .04
+r = scn.render; r.engine = 'CYCLES'; cy = scn.cycles; cy.device = 'CPU'; cy.samples = 20; cy.use_adaptive_sampling = True; cy.adaptive_threshold = .02
 cy.use_denoising = True; cy.denoiser = 'OPENIMAGEDENOISE'; cy.denoising_input_passes = 'RGB_ALBEDO_NORMAL'
 cy.max_bounces = 5; cy.diffuse_bounces = 3; cy.glossy_bounces = 2; cy.transmission_bounces = 1; cy.caustics_reflective = cy.caustics_refractive = False; cy.sample_clamp_indirect = 4; cy.blur_glossy = 1
 r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, 75; r.use_persistent_data = False
@@ -445,9 +486,22 @@ def render(pose, total):
     raw = sys.argv[1:]
     while raw:
         x = raw.pop(0)
-        if x in ('--at', '--scale', '--spp'): f[x[2:]] = raw.pop(0)
+        if x in ('--at', '--scale', '--spp', '--build', '--store'): f[x[2:]] = raw.pop(0)
         else: a.append(x)
-    r.resolution_percentage = int(f.get('scale', 75)); cy.samples = int(f.get('spp', 20)); os.makedirs(a[0], exist_ok=True)
+    r.resolution_percentage = int(f.get('scale', 85)); cy.samples = int(f.get('spp', 28)); os.makedirs(a[0], exist_ok=True)
+    if 'build' in f:   # touch every frame once so every pose is in the store
+        for fr in range(total): s = time.time(); pose(fr); fr % 60 == 0 and print('posed', fr, len(KEPT), round(time.time() - s, 1), round(time.time()), flush=True)
+        print('writing', flush=True)
+        for m in KEPT.values(): m.use_fake_user = True
+        bpy.data.libraries.write(os.path.abspath(f['build']), set(KEPT.values()), compress=True); print('stored', len(KEPT), round(os.path.getsize(f['build']) / 1e6), 'MB'); return
     frames = [int(x) for x in f['at'].split(',')] if 'at' in f else range(int(a[1]), min(int(a[2]), total - 1) + 1, int(a[3]) if len(a) > 3 else 1)
     for fr in frames:
         s = time.time(); pose(fr); r.filepath = os.path.join(a[0], f'{fr:04d}.jpg'); bpy.ops.render.render(write_still=True); print('frame', fr, round(time.time() - s, 1), flush=True)
+
+class Hero:
+    """A close-up duck. wear() changes pose and expression; move it with .at"""
+    def __init__(s): s.at = obj(None, 'hero'); s.body, s.wings, s.eyes = (obj(bpy.data.meshes.new('x'), n, parent=s.at) for n in ('body', 'wings', 'eyes')); s.all = [s.body, s.wings, s.eyes]; s.hidden = True
+    def wear(s, fly=None, lid=.47, lx=0, ly=0, op=0, mallard=False, bar=True):
+        s.body.data = duck(None if fly is None else 0., .45, (0, 0), True, mallard, op, bar and fly is not None, 'body')
+        s.eyes.data = duck(None, round(lid, 2), (round(lx, 2), round(ly, 2)), True, part='eyes'); s.wings.hide_render = fly is None
+        if fly is not None: s.wings.data = duck(fly, .45, (0, 0), True, mallard, part='wings')

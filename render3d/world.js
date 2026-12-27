@@ -8,6 +8,9 @@ import { Lens } from './post.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const W = 1080, H = 1920;
+const ACTS = ['float', 'shake', 'spin', 'hop', 'grow', 'shrink', 'glow'];   // what a building does in a shot
+const CLOSE = ['closeup', 'push', 'pan', 'meet'];   // shots of one building
+const PEOPLE = { sleep: 'asleep', run: 'running', dance: 'happy', stare: 'amazed' };   // what everyone does in a shot, and Pip's face for it
 
 // how everyone takes an event: a first reaction, then the one that stays, in seconds
 const FEELS = {
@@ -26,7 +29,7 @@ const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
 const easeOut = (x) => 1 - Math.pow(1 - x, 3);
 function elastic(x) { if (x <= 0) return 0; if (x >= 1) return 1; return Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI) / 3) + 1; }
 
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), LEFT = new THREE.Vector3(1, 0, 0), AHEAD = new THREE.Vector3(0, 0, 1), Q = new THREE.Quaternion();
 const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // bounces to rest, for parts landing on each other
 function bounce(x) { if (x >= 1) return 1; if (x < 0.55) return (x / 0.55) ** 2; if (x < 0.82) return 1 - 0.09 * (1 - ((x - 0.685) / 0.135) ** 2); return 1 - 0.025 * (1 - ((x - 0.91) / 0.09) ** 2); }
@@ -465,10 +468,10 @@ export class World {
         ...[[-0.105, 0.625, 0.094, 0.5, 0.5], [-0.045, 0.648, 0.118, 0.62, 0.22], [0.035, 0.645, 0.12, 0.6, -0.35], [0.1, 0.622, 0.098, 0.52, -0.62], [-0.15, 0.575, 0.045, 0.5, 0.25], [0.15, 0.575, 0.045, 0.5, -0.25]].map(([x, y, z, k, r]) => [new THREE.SphereGeometry(0.072, 12, 9).scale(0.72, k * 1.25, 0.55).rotateZ(r).rotateX(-0.25).translate(x, y, z), W0]), [sph(0.055, 0, 0.69, -0.03), W0, 10],
         [sph(0.15, 0, 0.45, -0.075, 1.12, 1.35, 0.75), W0, 11], [sph(0.07, 0.185, 0.56, -0.02), W0, 12], [sph(0.07, -0.185, 0.56, -0.02), W0, 12],
         ...[-1, 0, 1].map((k) => [new THREE.ConeGeometry(0.06, 0.17, 7).rotateZ(-k * 0.5).translate(k * 0.075, 0.73, 0), W0, 14])]),
-      face: people([[sph(0.024, 0.062, 0.52, 0.146, 1, 1.35, 0.6), '#1d1626'], [sph(0.024, -0.062, 0.52, 0.146, 1, 1.35, 0.6), '#1d1626'],
+      face: people([[sph(0.024, 0.062, 0.52, 0.146, 1, 1.35, 0.6), '#1d1626', 4], [sph(0.024, -0.062, 0.52, 0.146, 1, 1.35, 0.6), '#1d1626', 4],
         [sph(0.026, 0.103, 0.475, 0.125, 1, 0.6, 0.5), '#ff8f8a'], [sph(0.026, -0.103, 0.475, 0.125, 1, 0.6, 0.5), '#ff8f8a'],
         [sph(0.055, 0.065, 0.045, 0.02, 1, 0.75, 1.35), '#5a3b2e'], [sph(0.055, -0.065, 0.045, 0.02, 1, 0.75, 1.35), '#5a3b2e'],
-        [sph(0.0095, 0.07, 0.534, 0.16), '#ffffff'], [sph(0.0095, -0.054, 0.534, 0.16), '#ffffff'],
+        [sph(0.0095, 0.07, 0.534, 0.16), '#ffffff', 4], [sph(0.0095, -0.054, 0.534, 0.16), '#ffffff', 4],
         [new THREE.CapsuleGeometry(0.0062, 0.03, 3, 6).rotateZ(1.42).translate(0.064, 0.573, 0.15), '#4a2a20'], [new THREE.CapsuleGeometry(0.0062, 0.03, 3, 6).rotateZ(-1.42).translate(-0.064, 0.573, 0.15), '#4a2a20'],
         // clothes: collar and buttons, a dress with a trim, a striped shirt, dungarees
         [new THREE.TorusGeometry(0.082, 0.017, 7, 20).rotateX(1.571).translate(0, 0.352, 0.004), '#fff6e6', 31], [new THREE.TorusGeometry(0.172, 0.0115, 6, 26).rotateX(1.571).translate(0, 0.09, 0), '#fff6e6', 31], [new THREE.TorusGeometry(0.118, 0.012, 6, 22).rotateX(1.571).translate(0, 0.226, 0), '#fff6e6', 31],
@@ -565,7 +568,7 @@ export class World {
         for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam); cover[0] = Math.min(cover[0], (c.x + 1) * W / 2); cover[1] = Math.max(cover[1], (c.x + 1) * W / 2); }
       }
       const edge = (g) => px * g.sprite.userData.aspect / 2, clear = (g) => g.building || g.sx + edge(g) < cover[0] || g.sx - edge(g) > cover[1];
-      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && !(mid && Math.abs(g.sx - face.x) < edge(g) + 150 && Math.abs(g.sy - face.y) < 130) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
+      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && !(shot.camera === 'chase' && g.person !== this.running?.[0]) && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && !((mid || shot.camera === 'chase') && Math.abs(g.sx - face.x) < edge(g) + 150 && Math.abs(g.sy - face.y) < 130) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
       ok.sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
       for (const g of ok) {
         const half = px * g.sprite.userData.aspect / 2;
@@ -850,6 +853,7 @@ export class World {
 
   // What Pip and the villagers feel at time t: first what is happening right now, then what the script says about the shot.
   moodAt(t) {
+    const act = PEOPLE[this.shotAt(t).act]; if (act) return act;
     let mood = null, latest = -1e9;
     for (const e of this.events) {
       const d = t - e.t, feel = FEELS[e.type === 'coins' && e.lost ? 'lost' : e.type]; if (!feel || d < 0 || e.t < latest) continue;
@@ -863,6 +867,8 @@ export class World {
     this.hidden = [];
     for (const o of this.acted) o.scale.setScalar(o.userData.base);
     this.acted = [];
+    for (const o of this.moved || []) { o.position.y = o.userData.rest.y; o.position.x = o.userData.rest.x; o.rotation.y = o.userData.rest.turn; o.rotation.z = 0; }
+    this.moved = [];
     const storm = this.storminess(t);
     U.time.value = t; U.wind.value = 0.35 + storm * 0.8;
     // sky + light blend towards storm
@@ -896,7 +902,9 @@ export class World {
     }
 
     // crowd: idle bounce, cheer jumps
-    const { cheer, panic, low, fright } = this.crowdFeel(t), W = this.walked(t), filmed = this.shotAt(t).camera === 'crowd', toStage = Math.atan2(Math.cos(this.stage), Math.sin(this.stage));
+    const { cheer, panic, low, fright, sleep, stare } = this.crowdFeel(t), W = this.walked(t);
+    this.runAlong(t);
+    const filmed = this.shotAt(t).camera === 'crowd', toStage = Math.atan2(Math.cos(this.stage), Math.sin(this.stage));
     if (this.crowd) {
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e3 = new THREE.Euler(), sc = new THREE.Vector3(), p = new THREE.Vector3();
       this.people.forEach((pp, i) => {
@@ -909,13 +917,14 @@ export class World {
         const face = at ? at.face + Math.sin(t * 0.9 + pp.phase) * 0.3 : along + arc * (filmed ? 1 : smooth(clamp(cheer / 0.4, 0, 1)));
         const squash = 1 + (0.18 * clamp(hop / 0.1, 0, 1) - 0.1) * cheer;
         q.setFromEuler(e3.set(low * 0.16 - fright * 0.07, face + Math.sin(t * 13 + pp.phase * 4) * 0.5 * panic + fright * Math.sin(t * 32 + pp.phase * 9) * 0.035, Math.sin(step) * (at ? 0.045 + 0.065 * panic : 0.11) * walk));
+        if (sleep || stare) { const drop = smooth(clamp(sleep * 1.5 - pp.jump * 0.5, 0, 1)); if (stare) q.multiply(Q.setFromAxisAngle(LEFT, -0.3 * stare)); if (drop) q.multiply(Q.setFromAxisAngle(AHEAD, 1.42 * drop * pp.dir)); pp.down = drop; } else pp.down = 0;   // they nod off one after the other, or look up
         const wave = Math.max(fright * (0.5 + 0.2 * pp.jump), at && pp.jump > 0.55 ? 0.75 * (1 - panic) * (1 - low) * (1 - fright) : 0);   // some wave at the camera
-        this.limbs.setXY(i, -0.2 * low + clamp(Math.max(cheer * 1.6 * (pp.jump > 0.25 ? 1 : 0.5), panic, wave) + Math.sin(t * 15 + pp.phase * 5) * 0.12 * Math.max(cheer, panic, wave), 0, 1), Math.sin(step) * 0.7 * walk * (at ? 0.25 : 1));
-        p.set(x, Math.abs(Math.sin(step)) * (0.035 + panic * 0.07) * walk + hop, z); sc.set(pp.size / Math.sqrt(squash), pp.size * squash, pp.size / Math.sqrt(squash));
+        this.limbs.setXY(i, -0.2 * low - pp.down + (1 - pp.down) * clamp(Math.max(cheer * 1.6 * (pp.jump > 0.25 ? 1 : 0.5), panic, wave) + Math.sin(t * 15 + pp.phase * 5) * 0.12 * Math.max(cheer, panic, wave), 0, 1), Math.sin(step) * 0.7 * walk * (at ? 0.25 : 1));
+        p.set(x, Math.abs(Math.sin(step)) * (0.035 + panic * 0.07) * walk * (1 - pp.down) + hop + 0.15 * pp.down, z); sc.set(pp.size / Math.sqrt(squash), pp.size * squash, pp.size / Math.sqrt(squash));
         if (pp.joinAt !== undefined) {   // new villagers drop in from the sky and pop to full size
           const k = clamp((t - pp.joinAt) / 0.5, 0, 1); p.y += (1 - bounce(k)) * 3; sc.multiplyScalar(t < pp.joinAt ? 0.0001 : 0.4 + 0.6 * k);
         }
-        if (pp.name) pp.at = (pp.at || new THREE.Vector3()).set(p.x, p.y + 0.82 * pp.size + pp.lift, p.z);
+        if (pp.name) pp.at = (pp.at || new THREE.Vector3()).set(p.x, p.y + (0.82 - 0.42 * pp.down) * pp.size + pp.lift, p.z);
         m.compose(p, q, sc); for (const layer of this.crowd) layer.setMatrixAt(i, m);
       });
       for (const layer of this.crowd) layer.instanceMatrix.needsUpdate = true;
@@ -925,7 +934,8 @@ export class World {
     // Pip wanders near the plaza; the face and the body show the mood
     this.pip.position.set(1.2 + Math.sin(t * 0.4) * 0.6, 0, 2.6 + Math.cos(t * 0.4) * 0.4);
     this.pip.rotation.y = 0.45 + Math.sin(t * 0.55) * 0.55;
-    if (this.pipSpot) { this.pip.position.x = this.pipSpot.x; this.pip.position.z = this.pipSpot.z; this.pip.rotation.y = this.pipSpot.face + Math.sin(t * 0.8) * 0.25; }
+    if (this.pipSpot) { this.pip.position.x = this.pipSpot.x; this.pip.position.z = this.pipSpot.z; this.pip.rotation.y = this.pipSpot.face + Math.sin(t * 0.8) * (this.pipSpot.away ? 0.1 : 0.25) + (this.pipSpot.away || 0) * (this.pipSpot.away ? 1 - smooth((t - this.pipSpot.from) / 0.45) : 0); }
+    if (this.pipRun) { this.pip.position.x = this.pipRun.x; this.pip.position.z = this.pipRun.z; this.pip.rotation.y = this.pipRun.face; }
     const from = this.shotAt(t).start; posePip(this.pip, t, (q) => this.moodAt(Math.max(q, from)), cheer);   // a cut shows the new face at once
 
     // events
@@ -1083,7 +1093,21 @@ export class World {
   // for a shot of the villagers, some of them (named ones first) and Pip gather in front of the camera
   gather(t, s) {
     for (const pp of this.people || []) pp.spot = null;
-    this.pipSpot = null;
+    this.pipSpot = this.pipRun = null; this.running = null; this.runDir = undefined;
+    if (s.camera === 'chase') {
+      this.runDir = Math.sin(s.start * 7.1) > 0 ? 1 : -1;
+      this.running = (this.people || []).filter((pp) => pp.joinAt === undefined || pp.joinAt < s.start - 1).sort((p, q) => (q.name ? 1 : 0) - (p.name ? 1 : 0)).slice(0, 7); return;
+    }
+    if (s.camera === 'meet' && this.byId[s.target]) {
+      this.meetShot = null; this.pose(t, s);
+      const o = this.byId[s.target], a = this.side, r = this.spanOf(o);
+      const spot = (side) => ({ x: o.position.x + Math.cos(a) * (r + 0.75) - Math.sin(a) * side * Math.min(1.15, r * 0.45 + 0.35), z: o.position.z + Math.sin(a) * (r + 0.75) + Math.cos(a) * side * Math.min(1.15, r * 0.45 + 0.35), side });
+      const room = (p) => Math.min(1, ...this.occupied.slice(1).filter(([x, z]) => Math.hypot(x - o.position.x, z - o.position.z) > 0.3).map(([x, z, q]) => Math.hypot(p.x - x, p.z - z) - q));
+      const turn = Math.sin(s.start * 7.1) > 0 ? 1 : -1, best = [spot(turn), spot(-turn)].reduce((p, q) => (room(q) > room(p) + 0.1 ? q : p));
+      this.meetShot = s; this.meetSide = best.side;
+      const us = Math.atan2(Math.cos(a), Math.sin(a)), it = Math.atan2(o.position.x - best.x, o.position.z - best.z), arc = Math.atan2(Math.sin(it - us), Math.cos(it - us));
+      this.pipSpot = { x: best.x, z: best.z, face: us, away: Math.sign(arc) * 1.15, from: s.start + (s.end - s.start) * 0.42 }; return;
+    }
     if (!this.crowd || s.camera !== 'crowd' || this.joinIn(s)) return;
     this.pose(t, s);
     const a = this.crowdSide + this.crowdTurn * 0.17, face = Math.atan2(Math.cos(a), Math.sin(a)), spots = [];
@@ -1095,17 +1119,27 @@ export class World {
     this.pipSpot = pip;
   }
 
+  // where Pip is on the lap around the square, and the villagers strung out behind
+  runAngle(t, s, dir) { return this.stage + Math.sin(s.start * 13.37) * 2 + dir * (t - s.start) * 0.75; }
+  runAlong(t) {
+    const s = this.shotAt(t); if (!this.running || s.camera !== 'chase') return;
+    const on = (back, r) => { const a = this.runAngle(t, s, this.runDir) - this.runDir * back; return { x: Math.cos(a) * r, z: Math.sin(a) * r, face: Math.atan2(-Math.sin(a) * this.runDir, Math.cos(a) * this.runDir) }; };
+    this.pipRun = on(0, 1.95);
+    this.running.forEach((pp, i) => { pp.spot = on(0.42 + i * 0.2 + 0.03 * Math.sin(t * 2.1 + i * 2), i % 2 ? 1.62 : 2.22); });
+  }
+
   joinIn(s) { return this.events.find((ev) => ev.type === 'join' && ev.t >= s.start - 0.1 && ev.t < s.end); }
 
   // villagers who would stand at the lens or in front of the subject at any point of this shot
   crowdBlocking(s) {
     const out = new Set(), last = Math.max(s.start, s.end - 0.05);
-    if (!this.crowd || !['closeup', 'push', 'pan', 'pip', 'crowd'].includes(s.camera)) return out;
+    if (!this.crowd || ![...CLOSE, 'pip', 'crowd', 'chase'].includes(s.camera)) return out;
     for (const t of [s.start, (s.start + last) / 2, last]) {
       const { look } = this.pose(t, s), c = this.camera.position, dx = look.x - c.x, dz = look.z - c.z, len = Math.hypot(dx, dz) || 1;
       const subject = s.camera === 'pip' ? len : s.camera === 'crowd' ? 0 : len * 0.75;
       this.people.forEach((pp, i) => {
         if (pp.spot) return;
+        if (s.camera === 'chase') { if (Math.hypot(pp.x, pp.z) < 2.9 + pp.loop) out.add(i); return; }
         if (pp.joinAt !== undefined && pp.joinAt >= s.start - 0.1 && pp.joinAt < s.end) return;
         const x = pp.x - c.x, z = pp.z - c.z, ahead = (x * dx + z * dz) / len, side = Math.abs(x * -dz + z * dx) / len;
         if (Math.hypot(x, z) - pp.loop < 2.4 || (ahead > 0 && ahead < subject && side - pp.loop < 0.75)) out.add(i);
@@ -1141,7 +1175,7 @@ export class World {
         look = new THREE.Vector3(0, lerp(-3, 0, k), 0); cam.fov = lerp(52, 40, k); wide(); break;
       }
       case 'topdown': {
-        orbit(seed + turn * e * 0.35, lerp(R * 1.5, R * 1.3, e), lerp(R * 2.5, R * 2.2, e)); look = new THREE.Vector3(0, 0, 0); cam.fov = 44; wide(); break;
+        orbit(seed + turn * e * 0.5, lerp(R * 1.45, R * 1.2, e), lerp(R * 2.4, R * 1.55, e)); look = new THREE.Vector3(0, 0, 0); cam.fov = 44; wide(); break;
       }
       case 'closeup': case 'push': {
         const size = this.targetSize(s.target), close = s.camera === 'closeup';
@@ -1150,6 +1184,15 @@ export class World {
         cam.position.set(target.x + Math.cos(a) * d, target.y + size * 0.28 + (close ? 0.75 : lerp(2.0, 0.9, easeOut(u))) + size * 0.75 * this.flatness(s.target), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6;
         if (this.fireIn(s)) { cam.position.x += Math.cos(a) * size * 0.7; cam.position.z += Math.sin(a) * size * 0.7; look.y += size * 0.3; look.lerp(this.tipAt(s.target, look.y), 0.75); }   // room above and beside it for the shot
         break;
+      }
+      case 'meet': {   // Pip next to a building, looking up at it and then at us
+        const size = this.targetSize(s.target), base = size * 1.35 + 3, a = this.sideFor(s, target, seed, base) + (s === this.meetShot ? this.meetSide : turn) * lerp(0.02, 0.16, e), d = base * lerp(1.1, 1, e);
+        cam.position.set(target.x + Math.cos(a) * d, 1.25 + size * 0.12 + size * 0.5 * this.flatness(s.target), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6;
+        look.y = Math.max(0.9, target.y * 0.9); break;
+      }
+      case 'chase': {   // everyone runs around the square and the camera runs ahead of them
+        const dir = this.runDir ?? turn, a = this.runAngle(t, s, dir) + dir * 1.2;
+        cam.position.set(Math.cos(a) * 3.15, 1.0, Math.sin(a) * 3.15); const b = this.runAngle(t, s, dir) - dir * 0.08; look = new THREE.Vector3(Math.cos(b) * 1.8, 0.78, Math.sin(b) * 1.8); cam.fov = 47; half = 7; focus = new THREE.Vector3(0, 0, 0); break;
       }
       case 'pip': {
         const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), d = s.react ? lerp(3.9, 3.4, e) : lerp(4.9, 3.9, e);   // closer when it cuts to Pip's reaction
@@ -1197,7 +1240,7 @@ export class World {
         orbit(seed + turn * e * 0.25, R * 2.05, lerp(2.6, 3.8, e)); look = new THREE.Vector3(0, lerp(3.3, 5.0, e), 0); cam.fov = 50; wide(); break;
       }
       default: { // establish: wide slow orbit
-        orbit(seed + turn * e * 0.4, lerp(R * 3.1, R * 2.85, e), R * lerp(1.35, 1.15, e)); look = new THREE.Vector3(0, -0.3, 0); cam.fov = 42; wide();
+        orbit(seed + turn * e * 0.5, lerp(R * 3.0, R * 2.45, e), R * lerp(1.35, 0.95, e)); look = new THREE.Vector3(0, -0.3, 0); cam.fov = 42; wide();
       }
     }
     return { look, half, lift, focus, joinShot, depth: this.depthFor(s, look, target) };
@@ -1206,8 +1249,8 @@ export class World {
   // what is sharp: the subject in close shots, nearly everything in wide ones (just enough blur to feel like a tiny model)
   depthFor(s, look, target) {
     const cam = this.camera.position, d = cam.distanceTo(look);
-    if (['closeup', 'push', 'pan'].includes(s.camera)) return { at: cam.distanceTo(target), zone: Math.min(0.45, 0.1 + this.targetSize(s.target) * 0.55 / d), strength: 1.5 };
-    if (s.camera === 'pip') return { at: d, zone: 0.16, strength: 1.6 };
+    if (CLOSE.includes(s.camera)) return { at: cam.distanceTo(target), zone: Math.min(0.45, 0.1 + this.targetSize(s.target) * 0.55 / d), strength: 1.5 };
+    if (s.camera === 'pip' || s.camera === 'chase') return { at: d, zone: 0.16, strength: 1.6 };
     if (s.camera === 'crowd') return { at: d * 0.82, zone: 0.24, strength: 1.3 };
     if (s.camera === 'rival') return { at: d, zone: 0.3, strength: 0.4 };
     return { at: d, zone: 0.3, strength: 0.7 };
@@ -1261,10 +1304,11 @@ export class World {
   // Builds react: a bounce when the camera cuts to one, and a squash and kick when it fires. Runs after the camera is placed,
   // so the framing never wobbles with them.
   act(t, s) {
+    this.play(t, s);
     const cam = this.camera, squash = (o, k) => { const b = o.userData.base ?? (o.userData.base = o.scale.x); o.scale.set(b * (1 - k * 0.5), b * (1 + k), b * (1 - k * 0.5)); this.acted.push(o); };
     const o = this.byId[s.target], d = t - s.start - 0.08;
     const busy = this.events.some((e) => (e.type === 'build' && e.building?.id === s.target && t < e.t + 2.2) || (e.type === 'remove' && e.id === s.target) || (e.type === 'fire' && e.id === s.target));
-    if (o && !busy && ['closeup', 'push', 'pan'].includes(s.camera) && d > 0 && d < 0.8) squash(o, Math.sin(d * 17) * Math.exp(-d * 5.5) * 0.12);
+    if (o && !busy && !ACTS.includes(s.act) && CLOSE.includes(s.camera) && d > 0 && d < 0.8) squash(o, Math.sin(d * 17) * Math.exp(-d * 5.5) * 0.12);
     for (const e of this.events) if (e.type === 'fire' && e.flare) {
       const q = t - e.t, from = this.byId[e.id], on = q >= 0 && q < 2.2 && from.visible, CHARGE = 0.4;
       for (const m of [...e.beam, ...e.flare]) m.visible = false;
@@ -1306,6 +1350,41 @@ export class World {
     }
   }
 
+  // What the building in the picture does because the story says so: it floats, shakes, spins, hops, grows, shrinks or glows.
+  play(t, s) {
+    const o = this.byId[s.target], built = this.events.find((e) => e.type === 'build' && e.building.id === s.target), d = t - Math.max(s.start, built ? built.t + 1.95 : 0), k = smooth(d / 0.55), aura = this.aura || (this.aura = [glowSprite('#ffe48a', 1, 1), glowSprite('#ffffff', 1, 1), ...Array.from({ length: 12 }, () => glowSprite('#fff0a8', 1, 1))]);
+    if (!aura[0].parent) for (const g of aura) this.scene.add(g);
+    for (const g of aura) g.visible = false;
+    this.dream(t, s);
+    if (!o || !ACTS.includes(s.act) || !o.visible || d <= 0 || this.fireIn(s)) return;
+    const size = this.targetSize(s.target), scale = (k1) => { const b = o.userData.base ?? (o.userData.base = o.scale.x); o.scale.setScalar(b * k1); this.acted.push(o); };
+    o.userData.rest = { x: o.position.x, y: o.position.y, turn: o.rotation.y }; this.moved.push(o);
+    if (s.act === 'float') { o.position.y += k * size * (0.2 + 0.03 * Math.sin(d * 2.4)); o.rotation.z = k * 0.07 * Math.sin(d * 1.7); o.rotation.y += k * 0.16 * Math.sin(d * 0.9); }
+    if (s.act === 'shake') { o.position.x += k * Math.sin(t * 47) * 0.028 * size * 0.5; o.rotation.z = k * Math.sin(t * 39) * 0.022; }
+    if (s.act === 'spin') o.rotation.y += 2.6 * (d < 0.55 ? 0.55 * (d / 0.55) ** 2 / 2 : d - 0.275);
+    if (s.act === 'hop') { const u = (d * 1.9) % 1, air = Math.sin(Math.PI * clamp((u - 0.14) / 0.72, 0, 1)), b = o.userData.base ?? (o.userData.base = o.scale.x), sq = 0.1 * k * (air > 0 ? air * 0.7 : -Math.sin(Math.PI * (u < 0.14 ? u : 1 - u) / 0.14)); o.position.y += k * air * size * 0.16; o.scale.set(b * (1 - sq / 2), b * (1 + sq), b * (1 - sq / 2)); this.acted.push(o); }
+    if (s.act === 'grow') scale(1 + 0.3 * elastic(clamp((d - 0.25) / 1.1, 0, 1)));
+    if (s.act === 'shrink') scale(1 - 0.52 * elastic(clamp((d - 0.25) / 1.1, 0, 1)));
+    if (s.act === 'glow') {
+      const mid = this.targetPos(s.target), back = mid.clone().sub(this.camera.position).normalize(), beat = k * (0.85 + 0.15 * Math.sin(t * 5));
+      aura[0].visible = aura[1].visible = true;
+      aura[0].position.copy(mid).addScaledVector(back, size * 0.7); aura[0].scale.setScalar(size * 2.1 * beat); aura[0].material.opacity = 0.5 * beat;
+      aura[1].position.copy(mid).addScaledVector(back, -size * 0.6); aura[1].scale.setScalar(size * 1.5 * beat); aura[1].material.opacity = 0.16 * beat;
+      for (let i = 0; i < 12; i++) { const g = aura[i + 2], u = (t * 0.45 + i * 0.618) % 1, a = i * 2.4; g.visible = true; g.position.set(o.position.x + Math.cos(a) * size * 0.55, u * size * 1.15, o.position.z + Math.sin(a) * size * 0.55); g.scale.setScalar(0.32 * k * Math.sin(Math.PI * u)); }
+    }
+  }
+
+  // Zs rise from whoever sleeps
+  dream(t, s) {
+    if (!this.zs) {
+      const c = document.createElement('canvas'); c.width = c.height = 96; const x = c.getContext('2d'); x.font = '84px "Lilita One", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineWidth = 12; x.lineJoin = 'round'; x.strokeStyle = '#2a1f45'; x.strokeText('Z', 48, 52); x.fillStyle = '#ffffff'; x.fillText('Z', 48, 52);
+      const map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace;
+      this.zs = [0, 1, 2].map(() => { const z = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true, fog: false, toneMapped: false, depthWrite: false, depthTest: false })); z.renderOrder = 6; this.overlay.add(z); return z; });
+    }
+    const on = s.act === 'sleep' && this.pip.visible, right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.camera.quaternion);
+    this.zs.forEach((z, i) => { const q = (t - s.start) * 0.55 - i / 3, u = q % 1; z.visible = on && !this.wideShot && q > 0; if (!z.visible) return; z.position.copy(this.pip.position).addScaledVector(right, 0.3 + u * 0.35 + 0.06 * Math.sin(u * 9)).setY(1.15 + u * 0.75); z.scale.setScalar(0.14 + u * 0.16); z.material.opacity = Math.min(1, u * 6, (1 - u) * 4); });
+  }
+
   // Does this tree, bush or rock stand between the camera and what it looks at, or right at the lens?
   inWay(g, from, to, row = false, pip = null) {   // row: new villagers stand side by side, so clear a wider strip
     const seg = to.clone().sub(from), len2 = seg.lengthSq(), p = new THREE.Vector3(), low = g.userData.low;
@@ -1324,10 +1403,11 @@ export class World {
     const away = this.away = new Set(), last = Math.max(s.start, s.end - 0.02), builds = Object.entries(this.byId), c = new THREE.Vector3(), q = new THREE.Vector3(), N = 6;
     for (let i = 0; i <= N; i++) {
       const { look, half, joinShot } = this.pose(s.start + (last - s.start) * (i / N), s), cam = this.camera.position, wide = half >= this.R, line = new THREE.Line3(cam.clone(), look);
-      const near = ['closeup', 'push', 'pan'].includes(s.camera) ? Math.max(4, cam.distanceTo(look) * 0.8 + 0.4) : 4;
-      if (s.camera !== 'pip' && (joinShot || !this.pipSpot && cam.distanceTo(this.pip.position) < near)) away.add(this.pip);
+      const near = CLOSE.includes(s.camera) ? Math.max(4, cam.distanceTo(look) * 0.8 + 0.4) : 4;
+      if (s.camera !== 'pip' && (joinShot || !this.pipSpot && !this.pipRun && cam.distanceTo(this.pip.position) < near)) away.add(this.pip);
       if (wide) continue;
-      for (const g of this.decor) if (!away.has(g) && this.inWay(g, cam, look, joinShot, s.camera === 'pip' ? this.pip.position : null)) away.add(g);
+      const pal = s.camera === 'meet' && this.pipSpot ? new THREE.Vector3(this.pipSpot.x, 0.6, this.pipSpot.z) : null;
+      for (const g of this.decor) if (!away.has(g) && (this.inWay(g, cam, look, joinShot, pal || (s.camera === 'pip' ? this.pip.position : null)) || pal && this.inWay(g, cam, pal))) away.add(g);
       const fx = look.x - cam.x, fz = look.z - cam.z, len = Math.hypot(fx, fz) || 1;
       for (const [id, o] of builds) {   // a building at the lens or in front of the subject would fill the frame
         if (id === s.target || away.has(o)) continue;
@@ -1349,7 +1429,9 @@ export class World {
 
   // The mood of the crowd as amounts that rise and fall smoothly: cheer (0 to 1), panic, sadness and fright.
   crowdFeel(t) {
-    let cheer = 0, panic = 0;
+    let cheer = 0, panic = 0, sleep = 0, stare = 0;
+    const act = this.shotAt(t).act, since = smooth((t - this.shotAt(t).start) / 0.5);
+    if (act === 'dance') cheer = 0.85 * since; if (act === 'run') panic = 1; if (act === 'sleep') sleep = clamp((t - this.shotAt(t).start) / 0.9, 0, 1); if (act === 'stare') stare = since;
     const swell = (d, len) => clamp(d / 0.2, 0, 1) * (1 - d / len);
     for (const e of this.events) {
       const d = t - e.t; if (d <= 0) continue;
@@ -1359,7 +1441,7 @@ export class World {
     }
     const calm = (1 - clamp(cheer * 4, 0, 1)) * (1 - panic), N = 24, from = this.shotAt(t).start; let low = 0, fright = 0;
     for (let i = 0; i < N; i++) { const m = this.moodAt(Math.max(t - i * 0.0125, from)); if (m === 'sad') low += 1 / N; if (m === 'scared' || m === 'shocked') fright += 1 / N; }
-    return { cheer, panic, low: low * calm, fright: fright * calm };
+    return { cheer, panic, low: low * calm, fright: fright * calm, sleep, stare };
   }
 
   // How long the villagers have been walking by time t: they stand still while they cheer, so their feet never slide.

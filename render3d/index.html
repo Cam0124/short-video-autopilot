@@ -12,6 +12,8 @@ window.buildWorld = async (spec) => {
   await document.fonts.load('56px "Lilita One"').catch(() => {});
   window.world = new World(spec); return true; };
 window.renderAt = (t) => window.world.renderAt(t);
+// before the real frames: the frame rate is decided, and no shot counts as already under way
+window.settle = (fps) => { window.world.spec.fps = fps; window.world.lastShot = null; };
 window.ready = true;
 </script>
 </body>

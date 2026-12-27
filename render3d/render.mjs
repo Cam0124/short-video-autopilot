@@ -1,5 +1,6 @@
 // Renders a world spec to a silent 1080x1920 MP4.
-//   node render.mjs spec.json out.mp4 [--fps 30] [--workers 4] [--stills 12.5,20]
+//   node render.mjs spec.json out.mp4 [--fps 30] [--budget 2700] [--part 2/8] [--workers 4] [--stills 12.5,20]
+// --budget is the most seconds it may take: on a slow machine it lowers the frame rate to stay inside.
 import { chromium } from 'playwright';
 import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
@@ -12,7 +13,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const specPath = args[0], outPath = args[1];
 const opt = (name, def) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : def; };
-const fps = Number(opt('--fps', 30));
+let fps = Number(opt('--fps', 30));
 const stills = args.includes('--stills') ? opt('--stills', '').split(',').map(Number) : null;
 const spec = JSON.parse(fs.readFileSync(specPath, 'utf8'));
 spec.fps = fps;
@@ -39,7 +40,9 @@ const open = async () => {
   await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
   await page.waitForFunction('window.ready === true', null, { timeout: 60000 });
   await page.evaluate((s) => window.buildWorld(s), spec);
-  return async (t) => Buffer.from((await page.evaluate((x) => window.renderAt(x), t)).split(',')[1], 'base64');
+  const grab = async (t) => Buffer.from((await page.evaluate((x) => window.renderAt(x), t)).split(',')[1], 'base64');
+  grab.settle = (f) => page.evaluate((x) => window.settle(x), f);
+  return grab;
 };
 
 // Finishing pass in ffmpeg (cheaper here than in the software GPU): highlights glow, colours lift a little, corners darken.
@@ -55,30 +58,45 @@ if (stills) {
     if (p.status) console.error(String(p.stderr));
   }
 } else {
-  const frames = Math.ceil(spec.duration * fps);
-  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(fps), '-i', '-', '-filter_complex', GRADE, '-map', '[out]',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', outPath], { stdio: ['pipe', 'inherit', 'inherit'] });
-  // The software GPU uses about one core, so several worlds draw side by side. Each takes whole shots, because a shot's camera and
-  // name tags are settled on its first frame; finished frames wait until it is their turn in the film.
-  const starts = [0, ...(spec.shots || []).map((x) => Math.ceil(x.start * fps - 1e-6)).filter((f) => f > 0 && f < frames)].filter((f, i, all) => !i || f > all[i - 1]);
+  // The film in frames at the asked rate, cut into shots. With --part 2/8 only the second of eight shares is drawn: whole shots, about as
+  // many frames in each. The parts are the same kind of file, so they can be joined without encoding them again.
+  const total = Math.ceil(spec.duration * fps), cuts = [0, ...(spec.shots || []).map((x) => Math.ceil(x.start * fps - 1e-6)).filter((f) => f > 0 && f < total)].filter((f, i, all) => !i || f > all[i - 1]);
+  const [part, parts] = opt('--part', '1/1').split('/').map(Number), edge = (k) => k <= 0 ? 0 : k >= parts ? total : cuts.reduce((best, f) => (Math.abs(f - total * k / parts) < Math.abs(best - total * k / parts) ? f : best), 0);
+  const from = edge(part - 1), to = edge(part), t0 = from / fps, seconds = (to - from) / fps, asked = fps;
+  if (to === from) { console.log('[render3d] nothing in this part'); server.close(); process.exit(0); }
+  const mine = cuts.filter((f) => f >= from && f < to), count = Math.max(1, Math.min(mine.length, Number(opt('--workers', Math.min(4, os.cpus().length)))));
+  const grabs = await Promise.all(Array.from({ length: count }, open)), budget = Number(opt('--budget', 0));
+  if (budget) {
+    // draw a few frames from all over this part, all worlds at once, the first ones only to warm up
+    const N = 3, trial = (n, k0) => Promise.all(grabs.map(async (grab, w) => { for (let i = 0; i < n; i++) await grab(t0 + seconds * ((w + 0.5 + count * (i + k0)) / (count * (N + 1)))); }));
+    await trial(1, 0); const begun = Date.now(); await trial(N, 1);
+    const each = (Date.now() - begun) / 1000 / (N * count) * 1.2;   // the video encoder needs some of the same cores
+    fps = [fps, 30, 24].find((f) => f <= fps && seconds * f * each <= budget) ?? Math.min(fps, 24);
+    console.log(`[render3d] about ${each.toFixed(2)}s a frame, so ${fps} frames per second`);
+  }
+  await Promise.all(grabs.map((g) => g.settle(fps)));
+  const frames = Math.ceil(seconds * fps - 1e-6);
+  const ff = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-c:v', 'mjpeg', '-r', String(fps), '-i', '-', '-filter_complex', GRADE.replace('[out]', ',tpad=stop_mode=clone:stop_duration=1[out]'), '-map', '[out]',
+    '-r', String(asked), '-frames:v', String(to - from), '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '19', '-pix_fmt', 'yuv420p', '-video_track_timescale', '15360', outPath], { stdio: ['pipe', 'inherit', 'inherit'] });
+  // Several worlds draw side by side. Each takes whole shots, because a shot's camera and name tags are settled on its first frame;
+  // finished frames wait until it is their turn in the film.
+  const starts = mine.map((f) => Math.ceil((f - from) * fps / asked - 1e-6)).filter((f, i, all) => f < frames && (!i || f > all[i - 1]));
   const jobs = starts.map((f, i) => [f, starts[i + 1] ?? frames]), done = new Map(), started = Date.now(), AHEAD = 900;
-  const count = Math.max(1, Math.min(jobs.length, Number(opt('--workers', Math.min(4, os.cpus().length)))));
   let next = 0, wake = [], failed = null;
   const stir = () => { const all = wake; wake = []; all.forEach((f) => f()); }, nap = () => new Promise((r) => wake.push(r));
-  const work = async () => {
-    const grab = await open();
+  const work = async (grab) => {
     for (let job; !failed && (job = jobs.shift());) for (let i = job[0]; i < job[1] && !failed; i++) {
       while (i > next + AHEAD && !failed) await nap();
-      done.set(i, await grab(i / fps)); stir();
+      done.set(i, await grab(t0 + i / fps)); stir();
     }
   };
-  const workers = Promise.all(Array.from({ length: count }, work)).catch((e) => { failed = e; stir(); });
+  const workers = Promise.all(grabs.map(work)).catch((e) => { failed = e; stir(); });
   for (; next < frames; next++) {
     while (!done.has(next) && !failed) await nap();
     if (failed) { ff.kill(); throw failed; }
     const buf = done.get(next); done.delete(next); stir();
     if (!ff.stdin.write(buf)) await new Promise((r) => ff.stdin.once('drain', r));
-    if (next % 300 === 0) console.log(`[render3d] frame ${next}/${frames} (${((Date.now() - started) / 1000).toFixed(0)}s, ${count} at a time)`);
+    if (next % 100 === 0) console.log(`[render3d] frame ${next}/${frames} (${((Date.now() - started) / 1000).toFixed(0)}s, ${count} at a time)`);
   }
   await workers;
   ff.stdin.end();

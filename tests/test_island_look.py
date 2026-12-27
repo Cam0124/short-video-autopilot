@@ -92,6 +92,28 @@ class Moods(unittest.TestCase):
         self.assertFalse(any(s.get("react") for s in self.spec({"event": "crumble"}, {"shot": "pip"})))
 
 
+class Acts(unittest.TestCase):
+    def first(self, **beat):
+        s = Moods.spec(self, {"shot": "crowd"}, beat, length=2)[1]
+        return s["camera"], s["act"]
+
+    def test_the_writer_decides(self):
+        self.assertEqual(self.first(shot="closeup", target="b1", act="float"), ("closeup", "float"))
+        self.assertEqual(self.first(shot="crowd", act="sleep"), ("crowd", "sleep"))
+        self.assertEqual(self.first(shot="crowd", act="run"), ("chase", "run"))
+        self.assertEqual(self.first(shot="crowd", act="spin"), ("crowd", ""))  # there is no building to spin
+
+    def test_the_words_are_the_backup(self):
+        self.assertEqual(self.first(shot="closeup", target="b1", narration="The well shakes."), ("closeup", "shake"))
+        self.assertEqual(self.first(shot="closeup", target="b1", narration="A coin floats out of the well."), ("closeup", ""))
+        self.assertEqual(self.first(shot="closeup", target="b1", narration="The well never shakes."), ("closeup", ""))
+        self.assertEqual(self.first(shot="crowd", narration="Everyone fell asleep."), ("crowd", "sleep"))
+
+    def test_pip_joins_the_building_the_words_are_about(self):
+        self.assertEqual(self.first(shot="closeup", target="b1", narration="Pip sniffs the well."), ("meet", ""))
+        self.assertEqual(self.first(shot="meet"), ("pip", ""))  # nothing to meet
+
+
 class Fire(unittest.TestCase):
     def test_a_build_shoots_in_its_own_way(self):
         laser = {"type": "custom", "name": "anti crow laser", "blueprint": {"parts": [{"finish": "glow", "color": "#ff5fd2"}]}}

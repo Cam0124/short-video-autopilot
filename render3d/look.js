@@ -24,7 +24,7 @@ const NOISE = `
           return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
             mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.0), f.x), f.y), f.z); }`;
 
-// `crowd` poses villagers on the GPU: vertices tagged with `limb` are arms (-1, 1), the open mouth (2), the smile (3, a frown when the arms value is below 0) or a hairstyle
+// `crowd` poses villagers on the GPU: vertices tagged with `limb` are arms (-1, 1), the open mouth (2), the smile (3, a frown when the arms value is a little below 0), the eyes (4, they blink, and close when it is near -1) or a hairstyle
 // (10 and up) or clothes (30: everything but the dress, 31 to 33: that outfit), and each villager's `pose` holds arms raised (0 to 1), arm swing and
 // the hairstyle plus ten times the outfit.
 export function soften(m, { ground = true, wind = false, crowd = false, rim = true, sheen = 1 } = {}) {
@@ -41,7 +41,8 @@ export function soften(m, { ground = true, wind = false, crowd = false, rim = tr
         ${crowd ? `float style = mod(pose.z, 10.0), outfit = floor(pose.z * 0.1);
         if (limb > 29.0) { if (limb < 30.5 ? abs(outfit - 1.0) < 0.5 : abs(outfit - limb + 30.0) > 0.5) transformed = vec3(0.0, 0.3, 0.0); }
         else if (limb > 9.0) { if (abs(limb - 10.0 - style) > 0.5) transformed = vec3(0.0, 0.5, 0.0); }
-        else if (limb > 2.5) { if (pose.x > 0.35) transformed = vec3(0.0, 0.5, 0.0); else if (pose.x < -0.05) transformed.y = 0.872 - transformed.y; }
+        else if (limb > 3.5) { float lid = fract(uTime * 0.37 + float(gl_InstanceID) * 0.618), open = 1.0 - 0.9 * smoothstep(0.0, 0.015, lid) * (1.0 - smoothstep(0.035, 0.055, lid)); transformed.y = 0.518 + (transformed.y - 0.518) * min(open, 1.0 - 0.88 * smoothstep(0.45, 0.85, -pose.x)); }
+        else if (limb > 2.5) { if (pose.x > 0.35) transformed = vec3(0.0, 0.5, 0.0); else if (pose.x < -0.05 && pose.x > -0.4) transformed.y = 0.872 - transformed.y; }
         else if (limb > 1.5) transformed.y = 0.437 + (transformed.y - 0.437) * 1.25 * smoothstep(0.25, 0.55, pose.x);
         else if (abs(limb) > 0.5) {
           vec3 sh = vec3(limb * 0.1, 0.335, 0.0), v = (transformed - sh) * (1.0 + 0.35 * max(pose.x, 0.0));

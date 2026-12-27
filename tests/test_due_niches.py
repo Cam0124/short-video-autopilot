@@ -1,5 +1,6 @@
 import sys
 import unittest
+from unittest import mock
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -7,7 +8,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT))
 import due_niches  # noqa: E402
+from autopilot import publish  # noqa: E402
 
 at = lambda day, h, m=0: datetime(2026, 12, day, h, m, tzinfo=timezone.utc)
 videos = lambda *times: {"videos": [{"created": t.isoformat()} for t in times]}
@@ -25,6 +28,19 @@ class Slots(unittest.TestCase):
 
     def test_a_failed_first_start_leaves_the_slot_open(self):
         self.assertFalse(due_niches.made({}, at(23, 20)))
+
+    def test_an_episode_that_just_missed_its_slot_goes_out_soon(self):
+        niche = mock.Mock(timezone="America/Denver", posting_times=["10:00", "15:00"])  # 17:00 and 22:00 UTC
+
+        def when(now, **kw):
+            with mock.patch.object(publish, "datetime", mock.Mock(now=lambda tz: now.astimezone(tz))):
+                return publish.next_slot(niche, **kw).astimezone(timezone.utc)
+
+        self.assertEqual(when(at(27, 16, 10), late=True), at(27, 17))
+        self.assertEqual(when(at(27, 16, 50), late=True), at(27, 17, 10))
+        self.assertEqual(when(at(27, 17, 30), late=True), at(27, 17, 50))
+        self.assertEqual(when(at(27, 19, 40), late=True), at(27, 22))  # the 5 PM episode, made early
+        self.assertEqual(when(at(27, 17, 30)), at(27, 22))
 
     def test_slots_match_the_workflow(self):
         flow = yaml.safe_load((ROOT / ".github/workflows/produce.yml").read_text())

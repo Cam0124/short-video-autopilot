@@ -13,9 +13,20 @@ from .config import Niche, env
 API = "https://api.upload-post.com/api/upload"
 
 
-def next_slot(niche: Niche, taken: list[str] | None = None) -> datetime:
-    """The next posting time from the niche's daily slots that isn't already used."""
+LATE = timedelta(hours=2)  # an episode that missed its slot by less than this still goes out, instead of taking the next one's place
+
+
+def next_slot(niche: Niche, taken: list[str] | None = None, late: bool = False) -> datetime:
+    """The next posting time from the niche's daily slots that isn't already used. With late=True, a slot just missed counts too:
+    then the episode goes out in 20 minutes."""
     tz = ZoneInfo(niche.timezone)
+    if late:
+        soon = datetime.now(tz) + timedelta(minutes=20)
+        for hhmm in niche.posting_times:
+            h, m = map(int, hhmm.split(":"))
+            slot = soon.replace(hour=h, minute=m, second=0, microsecond=0)
+            if soon - LATE < slot <= soon and slot.isoformat() not in (taken or []):
+                return soon.replace(second=0, microsecond=0)
     now = datetime.now(tz) + timedelta(minutes=20)
     taken = set(taken or [])
     for day in range(0, 7):

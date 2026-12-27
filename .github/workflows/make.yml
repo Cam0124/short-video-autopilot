@@ -1,0 +1,200 @@
+name: Make one video
+
+# One niche's video, called by produce.yml. The 3D part is slow on GitHub's machines, so it is spread over several of them: the first job
+# writes the episode and the voice, the middle ones draw a few shots each, and the last one puts everything together and posts it.
+# What they hand on is encrypted, because the repository is public and anyone signed in to GitHub can download a run's files.
+
+on:
+  workflow_call:
+    inputs:
+      niche: { type: string, required: true }
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    outputs:
+      parts: ${{ steps.make.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install ffmpeg and fonts
+        timeout-minutes: 10
+        run: bash scripts/install_ffmpeg.sh
+      - run: pip install -q -r requirements.txt
+      - name: Cache the free voice and word-timing models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kokoro
+          key: kokoro-v1.0-align1
+      - name: Get the private story state
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 scripts/private_state.py pull
+      - name: Write the episode and the voice
+        id: make
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          PACK_KEY: ${{ secrets.YT_CLIENT_SECRET }}
+          NICHE: ${{ inputs.niche }}
+        run: |
+          set -o pipefail
+          ready=""
+          # read from the event file, not from an env line, because the log prints those
+          script=$(jq -r '.inputs.script // ""' "$GITHUB_EVENT_PATH")
+          if [ -n "$script" ]; then printf %s "$script" | base64 -d | gunzip > ready.json && ready="--script-file ready.json --backup"; fi
+          python -u -m autopilot produce --niche "$NICHE" $ready --prepare pack
+          parts='[]'
+          if [ -f pack/world.json ]; then
+            parts=$(seq 16 | jq -sc .)  # a frame takes 2 to 3 seconds there; at most 20 machines run at once
+            [ -s ready.json ] && cp ready.json pack/
+            mkdir -p sealed
+            tar -C pack -cz . | openssl enc -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -out sealed/pack
+            tar -C pack -cz world.json | openssl enc -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -out sealed/world
+          fi
+          echo "parts=$parts" >> "$GITHUB_OUTPUT"
+      - if: steps.make.outputs.parts != '[]'
+        uses: actions/upload-artifact@v4
+        with: { name: "pack-${{ inputs.niche }}", path: sealed/, retention-days: 1, compression-level: 0, overwrite: true }
+
+  render:
+    needs: prepare
+    if: needs.prepare.outputs.parts != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJson(needs.prepare.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg and fonts
+        timeout-minutes: 10
+        run: bash scripts/install_ffmpeg.sh
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: render3d/package-lock.json }
+      - name: Install the 3D renderer (uses the runner's preinstalled Chrome)
+        run: cd render3d && npm ci --no-audit --no-fund
+      - uses: actions/download-artifact@v4
+        with: { name: "pack-${{ inputs.niche }}", path: sealed }
+      - name: Draw this part
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          PACK_KEY: ${{ secrets.YT_CLIENT_SECRET }}
+          PART: ${{ matrix.part }}
+          PARTS: ${{ strategy.job-total }}
+        run: |
+          mkdir -p pack out
+          openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -in sealed/world | tar -C pack -xz
+          node render3d/render.mjs "$PWD/pack/world.json" "$PWD/pack/part-$PART.mp4" --fps 60 --budget 1500 --workers 2 --part "$PART/$PARTS"
+          # with few shots, some parts are empty
+          if [ -f "pack/part-$PART.mp4" ]; then openssl enc -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -in "pack/part-$PART.mp4" -out "out/part-$PART"; fi
+      - uses: actions/upload-artifact@v4
+        with: { name: "part-${{ inputs.niche }}-${{ matrix.part }}", path: out/, retention-days: 1, compression-level: 0, overwrite: true, if-no-files-found: ignore }
+
+  finish:
+    needs: [prepare, render]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && (needs.render.result == 'success' || needs.render.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      PARTS: ${{ needs.prepare.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install ffmpeg and fonts
+        timeout-minutes: 10
+        run: bash scripts/install_ffmpeg.sh
+      - run: pip install -q -r requirements.txt
+      - name: Cache the free voice and word-timing models
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/kokoro
+          key: kokoro-v1.0-align1
+      - name: Get the private story state
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 scripts/private_state.py pull
+      - if: env.PARTS == '[]'
+        uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: render3d/package-lock.json }
+      - if: env.PARTS == '[]'
+        run: cd render3d && npm ci --no-audit --no-fund
+      - if: env.PARTS != '[]'
+        uses: actions/download-artifact@v4
+        with: { pattern: "pa*-${{ inputs.niche }}*", path: sealed, merge-multiple: true }
+      - name: Make the video
+        id: make
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          PACK_KEY: ${{ secrets.YT_CLIENT_SECRET }}
+          CHROME_PATH: /usr/bin/google-chrome
+          NICHE: ${{ inputs.niche }}
+        run: |
+          set -o pipefail
+          how=""
+          if [ "$PARTS" != "[]" ]; then
+            mkdir -p pack
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -in sealed/pack | tar -C pack -xz
+            for f in sealed/part-*; do openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PACK_KEY -in "$f" -out "pack/$(basename "$f").mp4"; done
+            if [ -s pack/ready.json ]; then cp pack/ready.json ready.json; fi
+            how="--finish pack"
+          else
+            script=$(jq -r '.inputs.script // ""' "$GITHUB_EVENT_PATH")
+            if [ -n "$script" ]; then printf %s "$script" | base64 -d | gunzip > ready.json && how="--script-file ready.json --backup"; fi
+          fi
+          # the last line holds the title and description, so it goes to the file only
+          python -u -m autopilot produce --niche "$NICHE" $how | tee run.log | { grep --line-buffered -v '^{' || true; }
+          tail -n1 run.log > meta.json
+      - name: Send for review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          status=$(jq -r .status meta.json)
+          id=$(jq -r .id meta.json); niche=$(jq -r .niche meta.json)
+          if [ "$status" = "pending_review" ]; then
+            tag="review-$niche-$id"
+            gh release create "$tag" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
+              --title "Review: $(jq -r .title meta.json)" --notes "Pending review" --draft
+            python scripts/review_issue.py meta.json "$tag" > body.md
+            gh label create review --color FFD400 --force >/dev/null
+            gh issue create --title "[$(jq -r .niche_name meta.json)] $(jq -r .title meta.json)" --body-file body.md --label review
+          elif [ "$status" = "scheduled" ]; then
+            # keep a copy of every episode; a draft, so that only accounts with write access see it before it is posted
+            gh release create "episode-$niche-$id" "$(jq -r .video meta.json)" "$(jq -r .script meta.json)#script.json" \
+              --title "Posted: $(jq -r .title meta.json)" --notes "Scheduled on YouTube" --draft
+          fi
+      - name: Save history
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do python3 scripts/private_state.py push && exit 0; sleep $((i * 10)); done
+          # not a failed run: retry.yml would make and post the same day again
+          echo "::error::The episode is scheduled but the story was not saved. Fix this before the next episode."
+      - name: Reply to new comments
+        # last, and capped: a slow Gemini must never cost the episode or the minutes
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+          LLM_PATIENCE: short
+          NICHE: ${{ inputs.niche }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python -m autopilot engage --niche "$NICHE" $([ -s ready.json ] && echo --drafts ready.json)
+          # remember who was answered, or the next run answers them again
+          python3 scripts/private_state.py push

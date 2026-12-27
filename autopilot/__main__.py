@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import sys
+from dataclasses import asdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
@@ -30,6 +32,8 @@ def produce(args) -> int:
 
     if niche.format == "series" and niche.series.get("renderer") == "world3d":
         return produce_world(args, niche, video_id, workdir)
+    if args.prepare:
+        return 0  # only the 3D episodes are made in steps
     overlays = None
     if niche.format == "series":
         if args.script_file:
@@ -58,6 +62,20 @@ def produce(args) -> int:
 
 
 def produce_world(args, niche, video_id, workdir) -> int:
+    """The whole episode in one go, or in two steps with the slow 3D part in between, spread over several machines (make.yml):
+    --prepare writes the episode and the voice and saves them with world.json; --finish picks up from there and the rendered parts."""
+    if args.finish:
+        pack = Path(args.finish)
+        plan = json.loads((pack / "plan.json").read_text())
+        ep, comments = island.DesignedEpisode.model_validate_json((pack / "episode.json").read_text()), plan["comments"]
+        video_id, words = plan["video_id"], [voice.Word(**w) for w in plan["words"]]
+        workdir = OUT_DIR / niche.slug / video_id
+        workdir.mkdir(parents=True, exist_ok=True)
+        shutil.copy(pack / "voice.mp3", workdir / "voice.mp3")
+        parts = sorted(pack.glob("part-*.mp4"), key=lambda p: int(p.stem.split("-")[1]))
+        final, world_after = island.produce(niche, ep, words, workdir / "voice.mp3", workdir, comments, followers=plan["followers"],
+                                            world_mp4=island.join(parts, workdir / "world.mp4"))
+        return wrap_up(args, niche, ep, final, world_after, video_id, workdir)
     ep = comments = None
     if args.script_file:
         try:
@@ -76,8 +94,21 @@ def produce_world(args, niche, video_id, workdir) -> int:
     print(f"[produce] episode ready: {ep.topic}")  # run logs can be public before the episode is, so no titles or script text in them
     words = voice.synthesize(scriptmod.full_narration(ep), niche.voice_id, workdir / "voice.mp3", niche.kokoro_voice, niche.kokoro_speed,
                              niche.gemini_voice, max_seconds=45 if getattr(ep, "short", False) else 70)
+    if args.prepare:
+        pack = Path(args.prepare)
+        pack.mkdir(parents=True, exist_ok=True)
+        plan = {"video_id": video_id, "comments": comments, "words": [asdict(w) for w in words], "followers": island.follower_count(niche)}
+        (pack / "plan.json").write_text(json.dumps(plan))
+        (pack / "episode.json").write_text(ep.model_dump_json())
+        shutil.copy(workdir / "voice.mp3", pack / "voice.mp3")
+        island.produce(niche, ep, words, workdir / "voice.mp3", workdir, comments, followers=plan["followers"], plan=pack / "world.json")
+        return 0
     final, world_after = island.produce(niche, ep, words, workdir / "voice.mp3", workdir, comments,
                                         followers=0 if args.no_publish else None)
+    return wrap_up(args, niche, ep, final, world_after, video_id, workdir)
+
+
+def wrap_up(args, niche, ep, final, world_after, video_id, workdir) -> int:
     scriptmod.save(ep, workdir / "script.json")
     if not args.no_publish:
         island.commit(niche, ep, world_after)
@@ -91,7 +122,7 @@ def finish(args, niche, vs, final, video_id, workdir) -> int:
     status = "pending_review" if review else "scheduled"
     result = None
     if not review and not args.no_publish:
-        result = publish.publish(niche, vs, final, publish.next_slot(niche, _taken_slots(niche.slug)))
+        result = publish.publish(niche, vs, final, publish.next_slot(niche, _taken_slots(niche.slug), late=True))
     elif args.no_publish:
         status = "rendered"
     state.record(niche.slug, video_id, vs.topic, vs.title, status, _post_refs(result))
@@ -129,7 +160,7 @@ def do_publish(args) -> int:
         vs = series.Episode.model_validate_json(raw)
     else:
         vs = scriptmod.VideoScript.model_validate_json(raw)
-    when = None if args.now else publish.next_slot(niche, _taken_slots(niche.slug))
+    when = None if args.now else publish.next_slot(niche, _taken_slots(niche.slug), late=True)
     result = publish.publish(niche, vs, Path(args.video), when)
     if args.id:
         state.set_status(niche.slug, args.id, "scheduled", _post_refs(result))
@@ -145,6 +176,8 @@ def main(argv=None) -> int:
     a.add_argument("--script-file")
     a.add_argument("--no-publish", action="store_true", help="render only")
     a.add_argument("--backup", action="store_true", help="write a new episode if the ready script is for another day")
+    a.add_argument("--prepare", metavar="FOLDER", help="3D episodes: stop before rendering and save everything there")
+    a.add_argument("--finish", metavar="FOLDER", help="3D episodes: carry on from --prepare, with the rendered part-N.mp4 files there")
     a.add_argument("--auto-post", action="store_true", help="skip the review period")
     b = sub.add_parser("publish")
     b.add_argument("--niche", required=True, choices=all_niches())

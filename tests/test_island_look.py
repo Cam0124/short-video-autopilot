@@ -1,8 +1,31 @@
 import math
 import unittest
+from pathlib import Path
+from typing import get_args
 from unittest import mock
 
-from autopilot import island, voice
+from autopilot import designer, island, voice
+
+
+class Materials(unittest.TestCase):
+    PART = {"shape": "box", "color": "red", "x": 0, "y": 1, "z": 0, "w": 1, "h": 1, "d": 1}
+
+    def test_old_designs_stay_plain(self):
+        p = designer.Part(**self.PART)
+        self.assertEqual((p.finish, p.pattern), ("matte", "none"))
+
+    def test_materials_and_patterns_are_kept(self):
+        p = designer.Part(**self.PART, finish="cloth", pattern="stripes", color2="gold").model_dump()
+        self.assertEqual((p["finish"], p["pattern"], p["color2"]), ("cloth", "stripes", "#ffd700"))
+
+    def test_every_material_is_drawn_and_explained(self):
+        props = (Path(__file__).parent.parent / "render3d" / "props.js").read_text()
+        for field in ("finish", "pattern"):
+            for name in get_args(designer.Part.model_fields[field].annotation):
+                if name == "none":
+                    continue
+                self.assertRegex(props, rf"(\b{name}: \(|'{name}'|FINISH\.{name} )")
+                self.assertIn(name, designer.SYSTEM)
 
 
 class Water(unittest.TestCase):

@@ -32,10 +32,12 @@ class Part(BaseModel):
     rx: float = Field(default=0, description="Tilt around x in degrees")
     ry: float = Field(default=0, description="Turn around y in degrees")
     rz: float = Field(default=0, description="Tilt around z in degrees")
-    finish: Literal["matte", "shiny", "glow", "glass"] = "matte"
+    finish: Literal["matte", "shiny", "glow", "glass", "wood", "brick", "stone", "tiles", "cloth", "fur"] = "matte"
+    pattern: Literal["none", "stripes", "swirl", "dots", "checks"] = Field(default="none", description="A second colour on a matte, cloth or wood part")
+    color2: str = Field(default="#ffffff", description="Hex color of the pattern")
     motion: Literal["none", "spin", "sway", "bob"] = "none"
 
-    @field_validator("color")
+    @field_validator("color", "color2")
     @classmethod
     def _color(cls, v: str) -> str:
         # models also answer "red", "#fc0" or "rgb(255, 204, 0)"
@@ -81,7 +83,10 @@ Rules:
 - If it is a building, give it a clear door and windows so it reads as a building AND as the silly object.
 - Bright, saturated, contrasting colors. Neighbouring parts should differ in color. The island grass is #69c04a, so avoid
   that exact green next to the ground.
-- finish: glow for lights, lava and screens; shiny for metal; glass for windows and bubbles. motion: at most 3 moving parts.
+- finish is what a part is made of, and it shows up close, so choose it for each part: wood (planks), brick, stone (masonry), tiles (round roof tiles), cloth, fur (animals,
+  hair, plush toys; at most 6 parts), shiny for metal, glass for windows and bubbles, glow for lights, lava and screens, matte for painted or
+  plastic things and for food. Use at least two different finishes. motion: at most 3 moving parts.
+- pattern with color2: stripes (level bands), swirl (candy cane), dots, checks. One or two patterned parts make a design; more make a mess.
 - No text, logos or real brands. Nothing rude or gory."""
 
 

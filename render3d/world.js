@@ -115,7 +115,7 @@ export class World {
       const a = i * 0.9 + this.rng(), d = this.R * 1.55 + this.rng() * 5;
       add(Math.cos(a) * d, -this.R * 0.55 - this.rng() * 5, Math.sin(a) * d, 1.4 + this.rng() * 1.2, 0.72);
     }
-    this.clouds = new THREE.InstancedMesh(mergeVertices(new THREE.IcosahedronGeometry(1, 2).deleteAttribute('uv')), this.cloudMat, blobs.length);
+    this.clouds = new THREE.InstancedMesh(mergeVertices(new THREE.IcosahedronGeometry(1, 4).deleteAttribute('uv')), this.cloudMat, blobs.length);
     this.blobs = blobs.map(([x, y, z, r, f]) => ({ at: new THREE.Vector3(x, y, z), r, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(r, r * f, r)) }));
     this.clouds.renderOrder = 90;
     this.clouds.frustumCulled = false;
@@ -415,19 +415,28 @@ export class World {
     this.limbs = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
     // the third value is the part's `limb` tag, see soften()
     const layers = {
-      shirt: people([[new THREE.CylinderGeometry(0.09, 0.155, 0.27, 14).translate(0, 0.215, 0), W0], [sph(0.092, 0, 0.35, 0, 1, 0.6, 1), W0],
+      shirt: people([[new THREE.CylinderGeometry(0.092, 0.132, 0.17, 18).translate(0, 0.265, 0), W0], [sph(0.133, 0, 0.18, 0, 1, 0.34, 1), W0], [new THREE.CylinderGeometry(0.115, 0.178, 0.15, 20).translate(0, 0.155, 0), W0, 31], [sph(0.092, 0, 0.35, 0, 1, 0.6, 1), W0],
         [new THREE.CapsuleGeometry(0.036, 0.13, 3, 8).rotateZ(0.5).translate(0.145, 0.27, 0), W0, 1], [new THREE.CapsuleGeometry(0.036, 0.13, 3, 8).rotateZ(-0.5).translate(-0.145, 0.27, 0), W0, -1]]),
-      skin: people([[sph(0.165, 0, 0.51, 0, 1, 0.95, 0.96), W0], [sph(0.038, 0.185, 0.2, 0), W0, 1], [sph(0.038, -0.185, 0.2, 0), W0, -1], [sph(0.022, 0, 0.485, 0.16), W0]]),
-      hair: people([[new THREE.SphereGeometry(0.176, 14, 8, 0, 6.283, 0, 1.45).rotateX(-0.35).translate(0, 0.525, -0.012), W0], [sph(0.055, 0, 0.69, -0.03), W0, 10],
+      skin: people([[sph(0.165, 0, 0.51, 0, 1, 0.95, 0.96), W0], [sph(0.038, 0.185, 0.2, 0), W0, 1], [sph(0.038, -0.185, 0.2, 0), W0, -1], [sph(0.019, 0, 0.488, 0.16), W0], [sph(0.036, 0.163, 0.5, 0.0, 0.6, 1, 0.8), W0], [sph(0.036, -0.163, 0.5, 0.0, 0.6, 1, 0.8), W0],
+        [new THREE.CylinderGeometry(0.036, 0.036, 0.12, 10).translate(0.062, 0.09, 0), W0, 31], [new THREE.CylinderGeometry(0.036, 0.036, 0.12, 10).translate(-0.062, 0.09, 0), W0, 31]]),
+      hair: people([[new THREE.SphereGeometry(0.176, 22, 12, 0, 6.283, 0, 1.45).rotateX(-0.48).translate(0, 0.525, -0.012), W0],
+        // a parted fringe and a few loose locks
+        ...[[-0.105, 0.625, 0.094, 0.5, 0.5], [-0.045, 0.648, 0.118, 0.62, 0.22], [0.035, 0.645, 0.12, 0.6, -0.35], [0.1, 0.622, 0.098, 0.52, -0.62], [-0.15, 0.575, 0.045, 0.5, 0.25], [0.15, 0.575, 0.045, 0.5, -0.25]].map(([x, y, z, k, r]) => [new THREE.SphereGeometry(0.072, 12, 9).scale(0.72, k * 1.25, 0.55).rotateZ(r).rotateX(-0.25).translate(x, y, z), W0]), [sph(0.055, 0, 0.69, -0.03), W0, 10],
         [sph(0.15, 0, 0.45, -0.075, 1.12, 1.35, 0.75), W0, 11], [sph(0.07, 0.185, 0.56, -0.02), W0, 12], [sph(0.07, -0.185, 0.56, -0.02), W0, 12],
         ...[-1, 0, 1].map((k) => [new THREE.ConeGeometry(0.06, 0.17, 7).rotateZ(-k * 0.5).translate(k * 0.075, 0.73, 0), W0, 14])]),
       face: people([[sph(0.024, 0.062, 0.52, 0.146, 1, 1.35, 0.6), '#1d1626'], [sph(0.024, -0.062, 0.52, 0.146, 1, 1.35, 0.6), '#1d1626'],
         [sph(0.026, 0.103, 0.475, 0.125, 1, 0.6, 0.5), '#ff8f8a'], [sph(0.026, -0.103, 0.475, 0.125, 1, 0.6, 0.5), '#ff8f8a'],
         [sph(0.055, 0.065, 0.045, 0.02, 1, 0.75, 1.35), '#5a3b2e'], [sph(0.055, -0.065, 0.045, 0.02, 1, 0.75, 1.35), '#5a3b2e'],
-        [sph(0.008, 0.07, 0.533, 0.161), '#ffffff'], [sph(0.008, -0.054, 0.533, 0.161), '#ffffff'], [sph(0.034, 0, 0.437, 0.146, 1.05, 1, 0.5), '#6b1a2c', 2], [sph(0.02, 0, 0.42, 0.158, 1.1, 0.6, 0.45), '#ff7d86', 2],
+        [sph(0.0095, 0.07, 0.534, 0.16), '#ffffff'], [sph(0.0095, -0.054, 0.534, 0.16), '#ffffff'],
+        [new THREE.CapsuleGeometry(0.0062, 0.03, 3, 6).rotateZ(1.42).translate(0.064, 0.573, 0.15), '#4a2a20'], [new THREE.CapsuleGeometry(0.0062, 0.03, 3, 6).rotateZ(-1.42).translate(-0.064, 0.573, 0.15), '#4a2a20'],
+        // clothes: collar and buttons, a dress with a trim, a striped shirt, dungarees
+        [new THREE.TorusGeometry(0.082, 0.017, 7, 20).rotateX(1.571).translate(0, 0.352, 0.004), '#fff6e6', 31], [new THREE.TorusGeometry(0.172, 0.0115, 6, 26).rotateX(1.571).translate(0, 0.09, 0), '#fff6e6', 31], [new THREE.TorusGeometry(0.118, 0.012, 6, 22).rotateX(1.571).translate(0, 0.226, 0), '#fff6e6', 31],
+        ...[0.215, 0.262, 0.309].map((y) => [new THREE.CylinderGeometry(0.0935 + (0.35 - y) * 0.236, 0.0935 + (0.372 - y) * 0.236, 0.021, 20).translate(0, y, 0), '#fff6e6', 32]),
+        [new THREE.CylinderGeometry(0.107, 0.137, 0.115, 20, 1, false, -0.72, 1.44).translate(0, 0.24, 0.003), '#3f63b8', 33], ...[-1, 1].flatMap((k) => [[new THREE.CapsuleGeometry(0.0135, 0.075, 3, 6).rotateX(-0.32).rotateZ(-k * 0.12).translate(k * 0.056, 0.325, 0.09), '#3f63b8', 33], [sph(0.012, k * 0.054, 0.288, 0.118, 1, 1, 0.6), '#ffd23f', 33]]), [sph(0.034, 0, 0.437, 0.146, 1.05, 1, 0.5), '#6b1a2c', 2], [sph(0.02, 0, 0.42, 0.158, 1.1, 0.6, 0.45), '#ff7d86', 2],
         [new THREE.TorusGeometry(0.034, 0.0075, 5, 10, Math.PI).rotateZ(Math.PI).translate(0, 0.453, 0.153), '#5a2230', 3],
         // a straw hat for some of them
         [new THREE.CylinderGeometry(0.27, 0.28, 0.022, 20).translate(0, 0.615, -0.01), '#f4d079', 13], [new THREE.CylinderGeometry(0.125, 0.165, 0.13, 16).translate(0, 0.685, -0.01), '#f4d079', 13], [new THREE.CylinderGeometry(0.166, 0.17, 0.04, 16).translate(0, 0.645, -0.01), '#e8505b', 13]]),
+      pants: people([[new THREE.CylinderGeometry(0.128, 0.118, 0.055, 18).translate(0, 0.152, 0), W0, 30], [new THREE.CylinderGeometry(0.056, 0.054, 0.1, 12).translate(0.062, 0.095, 0), W0, 30], [new THREE.CylinderGeometry(0.056, 0.054, 0.1, 12).translate(-0.062, 0.095, 0), W0, 30]]),
     };
     this.crowd = Object.entries(layers).map(([name, geo]) => {
       geo.setAttribute('pose', this.limbs);
@@ -455,7 +464,9 @@ export class World {
       }
       const hue = who.name ? [...who.name].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7) : i;   // the same person always looks the same
       this.people.push({ x, z, loop: r1, name: who.name, joinAt, lift: joinAt !== undefined && i % 2 ? 0.26 : 0, phase: this.rng() * 6.28, dir: this.rng() < 0.5 ? -1 : 1, speed: 0.45 + this.rng() * 0.35, jump: this.rng(), size: 0.92 + this.rng() * 0.28 });
-      this.limbs.setZ(i, who.name ? (hue >>> 12) % 5 : i % 5);
+      const outfit = who.name ? (hue >>> 15) % 4 : (i * 7) % 4;
+      this.limbs.setZ(i, (who.name ? (hue >>> 12) % 5 : i % 5) + 10 * outfit);
+      this.crowd[4].setColorAt(i, c.set(outfit === 3 ? '#3f63b8' : ['#3b4a7a', '#7a5238', '#e8e0d0', '#4f8a6a', '#c65a4a'][(hue >>> 3) % 5]));
       this.crowd[0].setColorAt(i, c.set(shirts[hue % shirts.length])); this.crowd[1].setColorAt(i, c.set(skins[who.name ? (hue >>> 4) % skins.length : Math.floor(this.rng() * skins.length)]));
       this.crowd[2].setColorAt(i, c.set(hairs[who.name ? (hue >>> 8) % hairs.length : Math.floor(this.rng() * hairs.length)]));
     }
@@ -811,6 +822,7 @@ export class World {
     su.top.value = mix(sky.top, st.top); su.mid.value = mix(sky.mid, st.mid); su.horizon.value = mix(sky.horizon, st.horizon); su.glow.value = mix(sky.glow, st.glow);
     su.sunDir.value.copy(this.sunDir); su.stars.value = sky.stars * (1 - storm); su.flash.value = flash;
     cu.light.value = mix(sky.cloud, st.cloud); cu.dark.value = mix(sky.cloudDark, st.cloudDark); cu.far.value = mix(sky.horizon, st.horizon); cu.sunDir.value.copy(this.sunDir); cu.flash.value = flash;
+    su.light.value = cu.light.value; su.dark.value = cu.dark.value; su.drift.value = t * 0.012;
     this.scene.fog.color.copy(su.horizon.value);
     WATER_TINT.value = mix(sky === SKIES.night ? '#8f9ff0' : sky === SKIES.sunset ? '#ffd9d0' : '#ffffff', '#b9c3e6');
     this.sun.intensity = THREE.MathUtils.lerp(sky.sun, st.sun, storm); this.sun.color.copy(mix(sky.sunColor, st.sunColor));
@@ -824,6 +836,7 @@ export class World {
     for (const o of this.animated) {
       if (o.name === 'spin') o.rotation.z = t * 1.6;
       else if (o.name === 'spinY') o.rotation.y = t * 1.6;
+      else if (o.name === 'spinX') o.rotation.x = t * 13;
       else if (o.name === 'swing') o.rotation.z = Math.sin(t * 2.2 + o.id) * 0.12;
       else if (o.name === 'bob') o.position.y = o.userData.y + Math.sin(t * 2.5 + o.id) * 0.12;
       else if (o.name === 'flag') o.rotation.y = Math.sin(t * 4 + o.id) * 0.25;

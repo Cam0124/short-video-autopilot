@@ -18,9 +18,16 @@ export const U = {               // uniforms every material shares; World.animat
 
 // Lambert is about twice as fast as Standard in software rendering; the rim light and
 // contact shading below give back the depth it lacks.
+const NOISE = `
+        float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.55); }
+        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
+            mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.0), f.x), f.y), f.z); }`;
+
 // `crowd` poses villagers on the GPU: vertices tagged with `limb` are arms (-1, 1), the open mouth (2), the smile (3, a frown when the arms value is below 0) or a hairstyle
-// (10 and up), and each villager's `pose` holds arms raised (0 to 1), arm swing and which hairstyle they wear.
-export function soften(m, { ground = true, wind = false, crowd = false, rim = true } = {}) {
+// (10 and up) or clothes (30: everything but the dress, 31 to 33: that outfit), and each villager's `pose` holds arms raised (0 to 1), arm swing and
+// the hairstyle plus ten times the outfit.
+export function soften(m, { ground = true, wind = false, crowd = false, rim = true, sheen = 1 } = {}) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uRim = U.rim; sh.uniforms.uTime = U.time; sh.uniforms.uWind = U.wind;
     sh.vertexShader = sh.vertexShader
@@ -31,7 +38,9 @@ export function soften(m, { ground = true, wind = false, crowd = false, rim = tr
           transformed.x += sin(uTime * 2.1 + at.x * 0.8 + at.y * 0.5) * 0.5 * k * uWind;
           transformed.z += cos(uTime * 1.7 + at.x * 0.6) * 0.3 * k * uWind;
         #endif` : ''}
-        ${crowd ? `if (limb > 9.0) { if (abs(limb - 10.0 - pose.z) > 0.5) transformed = vec3(0.0, 0.5, 0.0); }
+        ${crowd ? `float style = mod(pose.z, 10.0), outfit = floor(pose.z * 0.1);
+        if (limb > 29.0) { if (limb < 30.5 ? abs(outfit - 1.0) < 0.5 : abs(outfit - limb + 30.0) > 0.5) transformed = vec3(0.0, 0.3, 0.0); }
+        else if (limb > 9.0) { if (abs(limb - 10.0 - style) > 0.5) transformed = vec3(0.0, 0.5, 0.0); }
         else if (limb > 2.5) { if (pose.x > 0.35) transformed = vec3(0.0, 0.5, 0.0); else if (pose.x < -0.05) transformed.y = 0.872 - transformed.y; }
         else if (limb > 1.5) transformed.y = 0.437 + (transformed.y - 0.437) * 1.25 * smoothstep(0.25, 0.55, pose.x);
         else if (abs(limb) > 0.5) {
@@ -51,12 +60,21 @@ export function soften(m, { ground = true, wind = false, crowd = false, rim = tr
       .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
         ${wind ? 'normal = normalize(vNormal);' : ''}`)
       .replace('#include <opaque_fragment>', `
+        ${wind || !sheen ? '' : `
+        #if NUM_DIR_LIGHTS > 0
+        { // a soft highlight where the sun hits, like vinyl toys; none in the shade
+          vec3 sunC = directionalLights[0].color, one = vec3(1.0);
+          float lit = dot(reflectedLight.directDiffuse, one) / max(1e-4, dot(diffuseColor.rgb, one) * dot(sunC, one) * 0.1061);
+          float hd = saturate(dot(normal, normalize(directionalLights[0].direction + normalize(vViewPosition))));
+          outgoingLight += sunC * (pow(hd, 60.0) * 0.085 + pow(hd, 12.0) * 0.018) * smoothstep(0.02, 0.4, lit) * ${sheen.toFixed(2)};
+        }
+        #endif`}
         float rimK = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
         ${wind || !rim ? '' : 'outgoingLight += uRim * rimK * (diffuseColor.rgb + 0.12) * 0.75;'}
         ${ground ? 'outgoingLight *= mix(0.66, 1.0, smoothstep(-0.05, 0.55, vWY));' : ''}
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `soft${ground ? 1 : 0}${wind ? 1 : 0}${crowd ? 1 : 0}`;
+  m.customProgramCacheKey = () => `soft${ground ? 1 : 0}${wind ? 1 : 0}${crowd ? 1 : 0}${rim ? 1 : 0}${sheen}`;
   return m;
 }
 
@@ -86,6 +104,54 @@ export function fur(geometry, color, { length = 0.05, layers = 10, density = 66,
   return shells;
 }
 
+// What things are made of, painted from the position on the part (`p`, in metres) so nothing needs a texture file.
+// Each returns the colour multiplier in `tone` and a height in `bump`; `q` is the position on the face you look at.
+const SURFACES = {
+  paint: 'tone = vec3(0.93 + 0.13 * n3(p * 2.3)); bump = n3(p * 9.0) * 0.004;',
+  wood: `float along = q.y, across = q.x, plank = floor(across / 0.24), seam = abs(fract(across / 0.24) - 0.5) * 2.0;
+    float ring = n3(vec3(across * 9.0 + plank * 7.0, along * 0.9, plank)), fibre = n3(vec3(across * 46.0, along * 2.2, plank * 3.0));
+    float line = 0.5 + 0.5 * sin(across * 60.0 + ring * 13.0), gap = smoothstep(1.0, 0.9, seam);
+    tone = vec3(0.86, 0.83, 0.8) * (0.84 + 0.2 * h3(vec3(plank, 3.0, 1.0)) + 0.16 * line + 0.18 * fibre) * mix(0.42, 1.0, gap); bump = (line * 0.006 + fibre * 0.004) * gap + gap * 0.018;`,
+  brick: `float row = floor(q.y / 0.17), sx = q.x / 0.36 + mod(row, 2.0) * 0.5; vec2 c = vec2(fract(sx), fract(q.y / 0.17)), id = vec2(floor(sx), row);
+    float e = min(min(c.x, 1.0 - c.x) * 0.36, min(c.y, 1.0 - c.y) * 0.17), in_ = smoothstep(0.006, 0.02, e);
+    tone = mix(vec3(1.32, 1.3, 1.26), vec3(0.78 + 0.34 * h3(vec3(id, 1.0))) * (0.9 + 0.2 * n3(p * 14.0)), in_); bump = in_ * 0.02 + n3(p * 24.0) * 0.004;`,
+  stone: `vec2 g = q / vec2(0.46, 0.32); g.x += 0.5 * mod(floor(g.y), 2.0); vec2 id = floor(g), f = fract(g); float a = 9.0, b = 9.0; vec2 who = id;
+    for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)), h = vec2(h3(vec3(id + o, 1.0)), h3(vec3(id + o, 2.0))) * 0.5 + 0.25; float r = length(o + h - f); if (r < a) { b = a; a = r; who = id + o; } else if (r < b) b = r; }
+    float in_ = smoothstep(0.03, 0.16, b - a); tone = vec3(0.8 + 0.34 * h3(vec3(who, 5.0))) * (0.88 + 0.24 * n3(p * 11.0)) * mix(0.58, 1.0, in_); bump = in_ * 0.026 + n3(p * 18.0) * 0.006;`,
+  tiles: `float row = floor(q.y / 0.19), cx = fract(q.x / 0.26 + mod(row, 2.0) * 0.5) - 0.5, cy = fract(q.y / 0.19);   // round roof tiles, each row over the one below
+    float lip = cy - 1.6 * cx * cx; vec2 id = vec2(floor(q.x / 0.26 + mod(row, 2.0) * 0.5), row); if (lip < 0.0) { row -= 1.0; id = vec2(floor(q.x / 0.26 + mod(row, 2.0) * 0.5), row); lip += 1.0; }
+    tone = vec3(0.84 + 0.26 * h3(vec3(id, 4.0))) * mix(1.08, 0.62, smoothstep(0.62, 1.0, lip)); bump = (1.0 - lip) * 0.035;`,
+  cloth: `vec2 k = q * 34.0; float weave = 0.5 + 0.5 * sin(k.x * 3.1416) * sin(k.y * 3.1416), fold = n3(vec3(q * 2.4, 1.0)); tone = vec3(0.86 + 0.16 * weave + 0.12 * fold); bump = weave * 0.005 + fold * 0.03;`,
+};
+// a second colour laid over the first, for candy stripes, polka dots, checks and swirls
+const PATTERNS = {
+  stripes: 'smoothstep(-0.5, 0.5, sin(p.y * 15.7) / max(0.02, fwidth(p.y) * 15.7))',
+  swirl: 'smoothstep(-0.5, 0.5, sin(p.y * 9.0 + atan(p.z, p.x) * 3.0) / max(0.02, fwidth(p.y) * 9.0))',
+  dots: 'smoothstep(0.02, -0.02, length(fract(vec2(q.x / 0.34 + 0.5 * mod(floor(q.y / 0.3), 2.0), q.y / 0.3)) - 0.5) - 0.27)',
+  checks: 'step(0.5, fract((floor(q.x / 0.24) + floor(q.y / 0.24)) * 0.5))',
+};
+export function surfaced(m, surface = 'paint', { pattern, color2, axis = 'y' } = {}) {
+  const base = m.onBeforeCompile, second = new THREE.Color(color2 || '#ffffff');
+  // the grain runs along the longest side of the part
+  const face = { y: 'an.x > an.y && an.x > an.z ? p.zy : an.y > an.z ? p.xz : p.xy', x: 'an.y > an.z && an.y > an.x ? p.zx : an.z > an.x ? p.yx : p.zy', z: 'an.x > an.y && an.x > an.z ? p.yz : an.y > an.z ? p.xz : p.xy' }[axis];
+  m.onBeforeCompile = (sh, r) => {
+    base(sh, r); if (pattern) sh.uniforms.second = { value: second };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vPart, vPartN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPart = position; vPartN = normal;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec3 vPart, vPartN; uniform vec3 second; ${NOISE}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 p = vPart, an = abs(vPartN), tone = vec3(1.0); vec2 q = ${face}; float bump = 0.0, near = smoothstep(0.045, 0.008, length(fwidth(p)));
+        { ${SURFACES[surface]} }
+        ${pattern ? `diffuseColor.rgb = mix(diffuseColor.rgb, second, ${PATTERNS[pattern]});` : ''}
+        diffuseColor.rgb *= mix(vec3(0.97), tone, ${surface === 'paint' ? '1.0' : 'max(0.35, near)'}); bump *= near;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 sx = dFdx(-vViewPosition), sy = dFdy(-vViewPosition), r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1);
+          normal = normalize(abs(det) * normal - sign(det) * (dFdx(bump) * r1 + dFdy(bump) * r2)); }`);
+  };
+  const key = m.customProgramCacheKey(); m.customProgramCacheKey = () => `${key}-${surface}-${pattern || ''}-${axis}`;
+  return m;
+}
+
 // layered rock: strata and stains worked out from the position, so big cliffs don't look like flat paper
 export function rocky(m) {
   const base = m.onBeforeCompile;
@@ -93,11 +159,7 @@ export function rocky(m) {
     base(sh, r);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRock;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRock = position;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec3 vRock;
-        float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.55); }
-        float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-          return mix(mix(mix(h3(i), h3(i + vec3(1, 0, 0)), f.x), mix(h3(i + vec3(0, 1, 0)), h3(i + vec3(1, 1, 0)), f.x), f.y),
-            mix(mix(h3(i + vec3(0, 0, 1)), h3(i + vec3(1, 0, 1)), f.x), mix(h3(i + vec3(0, 1, 1)), h3(i + 1.0), f.x), f.y), f.z); }`)
+        varying vec3 vRock; ${NOISE}`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float big = n3(vRock * 0.45), fine = n3(vRock * vec3(1.6, 5.0, 1.6)), layer = smoothstep(0.35, 0.65, n3(vec3(vRock.x * 0.12, vRock.y * 1.5 + big * 1.6, vRock.z * 0.12)));
         diffuseColor.rgb *= 0.72 + 0.26 * big + 0.24 * fine + 0.22 * layer;`);
@@ -153,9 +215,11 @@ export function skyMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, toneMapped: false,
     uniforms: { top: { value: new THREE.Color() }, mid: { value: new THREE.Color() }, horizon: { value: new THREE.Color() },
-      glow: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, stars: { value: 0 }, flash: { value: 0 } },
+      glow: { value: new THREE.Color() }, sunDir: { value: new THREE.Vector3(0, 1, 0) }, stars: { value: 0 }, flash: { value: 0 },
+      light: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, drift: { value: 0 } },
     vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
-    fragmentShader: `uniform vec3 top, mid, horizon, glow, sunDir; uniform float stars, flash; varying vec3 vP;
+    fragmentShader: `uniform vec3 top, mid, horizon, glow, sunDir, light, dark; uniform float stars, flash, drift; varying vec3 vP;
+      ${NOISE}
       float hash(vec3 p){ return fract(sin(dot(p, vec3(12.99,78.23,37.72)))*43758.5453); }
       void main(){
         vec3 d = normalize(vP);
@@ -165,10 +229,19 @@ export function skyMaterial() {
         float s = max(dot(d, sunDir), 0.0);
         c += glow * (pow(s, 6.0) * 0.16 + pow(s, 60.0) * 0.35);
         c = mix(c, vec3(1.0, 0.99, 0.94), smoothstep(0.9975, 0.9985, s));
+        float veil = 0.0;
+        if (h > 0.02) {   // high painted clouds on a flat layer, stretched by the wind, lit on the side of the sun
+          vec2 w = d.xz / (h + 0.22) * vec2(1.5, 2.6) + vec2(drift, 0.0);
+          vec3 q = vec3(w, drift * 0.6); q.xy += (n3(q * 0.9) - 0.5) * 1.3;
+          float a = n3(q * 1.3) * 0.56 + n3(q * 3.1) * 0.28 + n3(q * vec3(9.0, 5.0, 1.0)) * 0.16;
+          float b = n3((q + vec3(sunDir.xz * 0.28, 0.0)) * 1.3) * 0.66 + 0.17;
+          veil = smoothstep(0.47, 0.78, a) * smoothstep(0.02, 0.2, h);
+          c = mix(c, mix(dark, light, clamp(0.72 + (a - b) * 2.4, 0.0, 1.0)) + glow * pow(s, 8.0) * 0.2, veil * 0.72);
+        }
         if (stars > 0.0 && h > 0.0) {
           vec3 g = d * 90.0; vec3 id = floor(g); float r = hash(id);
           float st = step(0.985, r) * smoothstep(0.32, 0.05, length(fract(g) - 0.5));
-          c += st * stars * smoothstep(0.05, 0.4, h);
+          c += st * stars * smoothstep(0.05, 0.4, h) * (1.0 - veil);
         }
         c = mix(c, vec3(0.93, 0.94, 1.0), flash * 0.55);
         gl_FragColor = vec4(c, 1.0);
@@ -177,20 +250,24 @@ export function skyMaterial() {
   });
 }
 
-// Clouds are shaded from their normal only: soft white tops, tinted undersides, fading into the horizon.
+// Clouds: lumpy balls with soft white tops, tinted undersides, a bright edge towards the sun, fading into the horizon.
 export function cloudMaterial() {
   return new THREE.ShaderMaterial({
     toneMapped: false,
     uniforms: { light: { value: new THREE.Color() }, dark: { value: new THREE.Color() }, far: { value: new THREE.Color() },
       sunDir: { value: new THREE.Vector3(0, 1, 0) }, flash: { value: 0 } },
-    // worked out per corner, not per pixel: the shading is soft anyway and clouds fill much of the frame
-    vertexShader: `uniform vec3 light, dark, far, sunDir; uniform float flash; varying vec3 vC;
-      void main(){ mat4 mm = modelMatrix * instanceMatrix; vec3 n = normalize(mat3(mm) * (normal / vec3(1.0, 0.6, 1.0)));
-        vec4 mv = viewMatrix * mm * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+    // the light is worked out per corner; only the wisps are per pixel, because clouds fill much of the frame
+    vertexShader: `uniform vec3 light, dark, far, sunDir; uniform float flash; varying vec3 vC, vD, vQ; ${NOISE}
+      float lump(vec3 p){ return abs(n3(p * 2.6) - 0.5) * 2.0; }   // rounded bumps with creases between them
+      void main(){ mat4 mm = modelMatrix * instanceMatrix; vec3 seed = instanceMatrix[3].xyz * 0.37, e = normalize(cross(normal, vec3(0.31, 0.9, 0.2))), f = cross(normal, e);
+        float a = lump(position + seed), g1 = lump(position + e * 0.12 + seed) - a, g2 = lump(position + f * 0.12 + seed) - a;
+        vec3 bent = normalize(normal - (e * g1 + f * g2) * 0.85), n = normalize(mat3(mm) * (bent / vec3(1.0, 0.6, 1.0)));
+        vec4 mv = viewMatrix * mm * vec4(position * (0.93 + a * 0.2), 1.0); gl_Position = projectionMatrix * mv;
         float k = smoothstep(-0.45, 1.12, n.y * 0.75 + dot(n, sunDir) * 0.45);
-        vC = mix(mix(mix(dark, light, k), far, smoothstep(45.0, 190.0, -mv.z) * 0.85), vec3(1.0), flash * 0.35); }`,
-    fragmentShader: `varying vec3 vC;
-      void main(){ gl_FragColor = vec4(vC, 1.0);
+        vC = mix(mix(mix(dark, light, k), far, smoothstep(45.0, 190.0, -mv.z) * 0.85), vec3(1.0), flash * 0.35);
+        vD = (dark - light) * 0.34 * (1.0 - smoothstep(30.0, 110.0, -mv.z)); vQ = (mm * vec4(position, 1.0)).xyz; }`,
+    fragmentShader: `varying vec3 vC, vD, vQ; ${NOISE}
+      void main(){ float w = n3(vQ * 0.9) * 0.6 + n3(vQ * 2.3) * 0.4; gl_FragColor = vec4(vC + vD * (w * 1.6 - 0.62), 1.0);
         #include <colorspace_fragment>
       }`,
   });

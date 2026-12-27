@@ -462,7 +462,7 @@ sun = {'toy': (4.4, '#fff0da', .03), 'clay': (3.6, '#fff0dc', .12), 'felt': (3.5
 light('SUN', sun[0], sun[1], rot=(math.radians(50), 0, math.radians(38)), angle=sun[2])
 light('SUN', .7, '#9fc8ff', rot=(math.radians(62), 0, math.radians(-120)), angle=.5)
 cam = bpy.data.cameras.new('c'); CAM = bpy.data.objects.new('c', cam); COL.objects.link(CAM); scn.camera = CAM
-cam.dof.use_dof = True; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36
+cam.dof.use_dof = False; cam.sensor_fit = 'VERTICAL'; cam.sensor_height = 36
 
 ease = lambda u: (lambda x: x * x * (3 - 2 * x))(max(0, min(1, u)))
 def aim(at, to, lens, fstop, focus=None, roll=0):

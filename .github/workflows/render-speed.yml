@@ -1,0 +1,46 @@
+name: Render speed
+
+# Times the 3D renderer on a GitHub machine, with a made-up island. Runs by hand, or when this file changes on a branch.
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths: [".github/workflows/render-speed.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "chrome x1", workers: 1, chrome: /usr/bin/google-chrome }
+          - { name: "chrome x2", workers: 2, chrome: /usr/bin/google-chrome }
+          - { name: "chrome x4", workers: 4, chrome: /usr/bin/google-chrome }
+          - { name: "shell x1", workers: 1, chrome: "" }
+          - { name: "shell x4", workers: 4, chrome: "" }
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: render3d/package-lock.json }
+      - run: cd render3d && npm ci --no-audit --no-fund && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - if: matrix.chrome == ''
+        run: cd render3d && npx playwright install --only-shell chromium
+      - name: Render 3 seconds
+        env: { WORKERS: "${{ matrix.workers }}", CHROME: "${{ matrix.chrome }}" }
+        run: |
+          lscpu | grep -E "Model name|^CPU\(s\)|Thread|Flags" | cut -c1-120; free -g | head -2
+          python3 - <<'P'
+          import json
+          b = [dict(id=f"b{i}", type=t, x=x, z=z, rot=0.5) for i, (t, x, z) in enumerate([("lighthouse", -3.5, 4.8), ("farm", 3.9, -2.8), ("castle", 5, 3), ("house", -5, -2), ("tent", 2, 5)])]
+          cams = [("closeup", "b0"), ("establish", ""), ("pip", "pip"), ("crowd", "")]
+          shots = [dict(start=i * .75, end=(i + 1) * .75, camera=c, target=t) for i, (c, t) in enumerate(cams)]
+          json.dump(dict(seed=1, duration=3, scale=1, world=dict(size=1.31, people=19, named=[], time_of_day="sunset", water=3.4, buildings=b), shots=shots, events=[]), open("/tmp/s.json", "w"))
+          P
+          [ -n "$CHROME" ] && export CHROME_PATH="$CHROME"
+          cd render3d; time node render.mjs /tmp/s.json /tmp/s.mp4 --fps 10 --workers "$WORKERS" --budget 1

@@ -29,8 +29,8 @@ jobs:
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
         run: |
           set -o pipefail
-          for f in niches/inactive/absurd-explainer.yaml; do
-            python -m autopilot rivals --niche inactive/absurd-explainer | tee -a "$GITHUB_STEP_SUMMARY"
+          cp niches/inactive/absurd-explainer.yaml niches/; for f in niches/absurd-explainer.yaml; do
+            python -m autopilot rivals --niche absurd-explainer | tee -a "$GITHUB_STEP_SUMMARY"
           done
       - name: Save history
         run: |

@@ -9,6 +9,7 @@ series:
   start: {size: 0.35, coins: 100, villagers: 6}
   villagers_from: [youtube]    # only YouTube viewers live here; ideas from elsewhere count, but without a name (decided Dec 26)
   never_name: ["c1b66def0b088abb", "130bbe259d9acb89"]   # people never shown or read out, scrambled: python -m autopilot.config <handle or channel id>
+  short_builds: true            # length test (Cameron, Dec 27): the comment builds run ~40 s, the standalone stories keep their length
   story_slot: "10:00"           # this posting time gets a complete standalone story, the other one builds comments (decided Dec 25)
   counter_label: ""
   counter_start: "DAY 1 | 100 COINS"

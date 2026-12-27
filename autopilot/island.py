@@ -91,6 +91,26 @@ class DesignedEpisode(WorldEpisode):
     people: dict[str, dict] = Field(default_factory=dict)  # named villagers by channel id, see viewers.gather
     newcomers: list[str] = Field(default_factory=list)     # names that join on screen in this episode
     used_comments: list[str] = Field(default_factory=list)
+    short: bool = False                                    # a ~40 second comment build (series.short_builds), not padded to a minute
+
+
+# Length test (Cameron, Dec 27): the comment-build episodes run about 40 seconds; the noon stories keep their length.
+# The code adds about 30 words (welcome, subscribe, rules, question), so the writer gets about 60.
+SHORT_SWAPS = [
+    ("- 20 to 24 beats, 150 to 170 spoken words in total. Never under 145 or over 175 words.",
+     "- THIS EPISODE IS SHORT, about 40 seconds: 9 to 11 beats, 55 to 65 spoken words in total. Never under 50 or over 70 words."),
+    ("at least 7 beats with an event", "at least 5 beats with an event"),
+    ("over 3 to 6 beats, and it matters", "over 2 to 4 beats, and it matters"),
+    ("Add up to 2 of the other comments if they fit, one beat each,", "Add at most 1 of the other comments if it fits, in one beat,"),
+]
+SHORT_MAX_WORDS = 72
+
+
+def _short_system(system: str) -> str:
+    for old, new in SHORT_SWAPS:
+        assert old in system, old
+        system = system.replace(old, new)
+    return system
 
 
 def _repair(ep: WorldEpisode) -> None:
@@ -297,16 +317,18 @@ def _add_rules(ep: DesignedEpisode, day: int) -> None:
         block.insert(0, Beat(narration=viewers.welcome(ep.newcomers), shot="crowd", event="join", pop=f"+{len(ep.newcomers)} villager{'s' * (len(ep.newcomers) > 1)}"))
     # right after the top comment came to life and got its reaction, or a bit past halfway
     spot = top[-1] + 2 if top else round(len(ep.scenes) * (0.35 if story else 0.55))
-    spot = max(min(spot, len(ep.scenes) - 3), min(6, len(ep.scenes) - 3))
+    spot = max(min(spot, len(ep.scenes) - 3), min(4 if ep.short else 6, len(ep.scenes) - 3))
     ep.scenes[spot:spot] = block
     ep.scenes.append(Beat(narration=f"{ep.question} One word is enough!", shot="establish"))
     ep.description = f"{ep.description}\n\n{ep.question} The most liked comment gets built.\n\n{RULES_TEXT}"
     ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! {ADD_ME_PINNED}"
 
 
-def _problems(ep: WorldEpisode, ideas: list[dict]) -> list[str]:
+def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[str]:
     out = []
-    if sum(b.event != "none" for b in ep.scenes) < 6:
+    if short and (n := sum(len(b.narration.split()) for b in ep.scenes)) > SHORT_MAX_WORDS:
+        out.append(f"it is too long ({n} words): this episode is short, 55 to 65 words in 9 to 11 beats")
+    if sum(b.event != "none" for b in ep.scenes) < (4 if short else 6):
         out.append("it was too static: add more on-screen events")
     if not any(b.event == "build" and b.build != "none" for b in ep.scenes):
         out.append("nothing was built: build what the viewers chose")
@@ -380,17 +402,20 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     bible = niche.series.get("bible", niche.description)
     arc = None if alone else plot.current(ser, niche.name, bible, story, listing, pace=2 if niche.series.get("story_slot") else 1)
     system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
+    short = not alone and bool(niche.series.get("short_builds"))
+    if short:
+        system = _short_system(system)
     ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc) if arc else 'Today: a standalone story.'}\n\n"
            f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}")
     ep = llm.structured(system, ask, WorldEpisode)
     _repair(ep)
-    problems = _problems(ep, ideas)
+    problems = _problems(ep, ideas, short)
     if problems:
         print(f"[island] rewriting: {problems}")
         ep = llm.structured(system, f"{ask}\n\nYour last draft broke the rules: {'; '.join(problems)}.", WorldEpisode)
         _repair(ep)
-        if left := _problems(ep, ideas):
+        if left := _problems(ep, ideas, short):
             print(f"[island] still not right: {left}")
     for b in ep.scenes:
         if not 0 <= b.from_comment < len(ideas):
@@ -401,7 +426,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     if not _open_question(ep.question):
         ep.question = FALLBACK_QUESTION
 
-    ep = DesignedEpisode(**ep.model_dump())
+    ep = DesignedEpisode(**ep.model_dump(), short=short)
     for b in ep.scenes:
         if b.from_comment >= 0 and b.event == "build" and ideas[b.from_comment]["user"] != "a viewer":
             b.by = ideas[b.from_comment]["user"]
@@ -635,7 +660,7 @@ def produce(niche: Niche, ep: WorldEpisode, words: list[Word], voice_mp3: Path, 
     after, per_beat = _apply(before, ep)
     before["_built"] = [s["built"] for s in per_beat if s["built"]]
     before["size"] = after["size"]  # the island's size for this episode (new spots need the room)
-    total = max(duration(voice_mp3) + 0.6, MIN_SECONDS)
+    total = max(duration(voice_mp3) + 0.6, 0 if getattr(ep, "short", False) else MIN_SECONDS)
     spans = scene_spans(ep.scenes, words, total)
     spec = build_spec(niche, before, ep, spans, followers)
     print(f"[island] rendering {len(spec['shots'])} shots, {len(spec['events'])} events, {total:.1f}s")

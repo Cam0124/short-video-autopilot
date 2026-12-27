@@ -10,7 +10,8 @@ class ShortBuilds(unittest.TestCase):
         self.assertNotIn("150 to 170", system)
 
     def test_short_flag_survives_the_packed_script(self):
-        ep = island.DesignedEpisode(scenes=[], title="t", description="d", hashtags=[], short=True)
+        base = {k: "" for k, f in island.WorldEpisode.model_fields.items() if f.is_required()}
+        ep = island.DesignedEpisode(**{**base, "scenes": [], "hashtags": [], "sources": [], "featured_comment": -1, "time_of_day": "day"}, short=True)
         self.assertTrue(island.DesignedEpisode.model_validate(ep.model_dump()).short)
 
 

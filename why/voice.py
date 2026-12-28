@@ -1,52 +1,84 @@
-"""Speaks an episode's lines and times them: python why/voice.py <episode dir>/<name>
+"""Speaks an episode's lines and times them: python why/voice.py <episode dir>/<name> [voice]
 
-Reads name.json ({"lines": [[key, text, pause after], ...]}), writes name.wav and adds "times" and "words" to the json.
-Kokoro is free and runs here, so an episode costs nothing and needs no key."""
+Reads name.json ({"lines": [[key, text, pause after], ...]}), writes name.wav and adds "times", "words" and "total" to the json.
+The whole script is read in one go, so it flows, and the pauses are made longer afterwards where a shot needs it. With GEMINI_API_KEY
+it is one of Google's voices, on the free quota that the island channel shares: record after the island's second run of the day.
+Without the key it is Kokoro, which runs here."""
 import json
+import os
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from autopilot.voice import KOKORO_FILES, _kokoro_dir  # noqa: E402
+from autopilot import voice as V  # noqa: E402
 
-LEAD = 0.12
-
-
-def words(text: str, start: float, seconds: float) -> list:
-    """Spreads the words over the line, longer ones and the ends of sentences for longer."""
-    parts = text.split()
-    weight = [len(w) + 2 + (3 if w[-1] in ".,?!" else 0) for w in parts]
-    out, at = [], start
-    for word, w in zip(parts, weight):
-        step = seconds * w / sum(weight)
-        out.append([word, round(at, 3), round(at + step, 3)])
-        at += step
-    return out
+LEAD, RATE = 0.12, 48000
+STYLE = ("Warm, smooth and relaxed, like a friend with a great voice explaining something fun. Natural, flowing sentences that connect, "
+         "gentle ups and downs, a dry smile on the jokes. Unhurried but never slow. No shouting, no announcer voice, no choppy pauses.")
 
 
-def speak(base: Path) -> None:
+def read_aloud(text: str, out: Path, voice: str) -> None:
+    if os.environ.get("GEMINI_API_KEY"):
+        V.gemini(text, voice, out, STYLE)
+        return
     from kokoro_onnx import Kokoro
-    d = _kokoro_dir()
-    kokoro = Kokoro(str(d / KOKORO_FILES[0]), str(d / KOKORO_FILES[1]))
+    d = V._kokoro_dir()
+    audio, rate = Kokoro(str(d / V.KOKORO_FILES[0]), str(d / V.KOKORO_FILES[1])).create(text, voice=voice, speed=1.0, lang="en-us")
+    sf.write(out, audio, rate)
+
+
+def quiet_spot(audio: np.ndarray, a: float, b: float) -> int:
+    """The quietest moment between two words, where a cut can't be heard."""
+    n = int(0.02 * RATE)
+    spots = range(int(a * RATE), max(int(a * RATE) + 1, int(b * RATE) - n), n // 4)
+    return min(spots, key=lambda i: float(np.abs(audio[i:i + n]).mean())) + n // 2
+
+
+def lay_out(audio: np.ndarray, starts: list[float], lines: list) -> tuple[np.ndarray, list, list, float]:
+    """Cuts the reading at the line ends and puts at least the wanted pause there. Returns audio, times, words and length."""
+    counts = [len(text.split()) for _, text, _ in lines]
+    first = [sum(counts[:i]) for i in range(len(lines))]
+    loud = np.abs(audio) > 0.02
+    cuts = [0] + [quiet_spot(audio, max(starts[i - 1] + 0.12, starts[i] - 0.7), starts[i]) for i in first[1:]] + [len(audio)]
+    parts, times, words, at = [np.zeros(int(LEAD * RATE))], [], [], LEAD
+    for (key, text, pause), i, n, a, b in zip(lines, first, counts, cuts, cuts[1:]):
+        heard = np.where(loud[a:b])[0]
+        a, b = a + max(0, heard[0] - int(0.03 * RATE)), a + min(b - a, heard[-1] + int(0.12 * RATE))   # the reader's own silence goes
+        clip = audio[a:b].copy()
+        fade = np.linspace(0, 1, int(0.008 * RATE))
+        clip[:len(fade)] *= fade
+        clip[-len(fade):] *= fade[::-1]
+        length = len(clip) / RATE
+        begin = [min(max(0.0, s - a / RATE), length) for s in starts[i:i + n]] + [length]
+        words += [[w, round(at + s, 3), round(at + max(s + 0.08, min(e, s + 0.9)), 3)] for w, s, e in zip(text.split(), begin, begin[1:])]
+        times.append([key, round(at, 3), round(at + length, 3)])
+        parts += [clip, np.zeros(int(pause * RATE))]
+        at += length + int(pause * RATE) / RATE
+    return np.concatenate(parts), times, words, round(at, 2)
+
+
+def speak(base: Path, voice: str = "") -> None:
     ep = json.loads(base.with_suffix(".json").read_text())
-    audio, ep["times"], ep["words"], at, rate = [], [], [], LEAD, 24000
-    audio.append(np.zeros(int(LEAD * rate), "f"))
-    for key, text, pause in ep["lines"]:
-        a, rate = kokoro.create(text, voice=ep.get("voice", "am_fenrir"), speed=1.0, lang="en-us")
-        loud = np.where(np.abs(a) > 0.012)[0]
-        a = a[max(0, loud[0] - 300):loud[-1] + 900].astype("f")
-        seconds = len(a) / rate
-        ep["times"].append([key, round(at, 3), round(at + seconds, 3)])
-        ep["words"] += words(text, at, seconds)
-        audio += [a, np.zeros(int(pause * rate), "f")]
-        at += seconds + pause
-    ep["total"] = round(at, 2)
-    sf.write(base.with_suffix(".wav"), np.concatenate(audio), rate)
+    voice = voice or ep.get("voice") or ("Algieba" if os.environ.get("GEMINI_API_KEY") else "am_fenrir")
+    text = " ".join(t for _, t, _ in ep["lines"])
+    with tempfile.TemporaryDirectory() as tmp:
+        raw, clean, wav = Path(tmp) / "raw.wav", Path(tmp) / "clean.mp3", Path(tmp) / "clean.wav"
+        read_aloud(text, raw, voice)
+        V.master(raw, clean)
+        starts = [w.start for w in V.align(clean, text)]
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(clean), "-ac", "1", "-ar", str(RATE), str(wav)], check=True)
+        audio, _ = sf.read(wav)
+    audio, ep["times"], ep["words"], ep["total"] = lay_out(audio, starts, ep["lines"])
+    ep["voice"] = voice
+    sf.write(base.with_suffix(".wav"), audio, RATE)
     base.with_suffix(".json").write_text(json.dumps(ep))
+    print(f"{voice}: {ep['total']} seconds")
 
 
 if __name__ == "__main__":
-    speak(Path(sys.argv[1]))
+    speak(Path(sys.argv[1]), *sys.argv[2:3])

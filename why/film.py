@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from autopilot import sound as S  # noqa: E402
 
-FPS, SR, SIZE = 24, 48000, (1080, 1920)
+SR, SIZE = 48000, (1080, 1920)
 YELLOW, INK = "#FFE14D", "#17110f"
 
 
@@ -26,8 +26,9 @@ class Kit:
 
     def __init__(self, ep: dict):
         self.ep, self.S, self.rng, self.sr = ep, S, np.random.default_rng(4), SR
-        self.frames = int(ep["total"] * FPS)
-        self.seconds = self.frames / FPS
+        self.fps = ep.get("fps", 24)
+        self.frames = int(ep["total"] * self.fps)
+        self.seconds = self.frames / self.fps
         keys = [k for k, _, _ in ep["times"]]
         self.start = {k: max(0, a - 0.1) for k, a, _ in ep["times"]}
         self.start[keys[0]] = 0
@@ -111,11 +112,11 @@ def film(frames: Path, base: Path, out: Path) -> None:
         sys.exit(f"{len(files)} of {k.frames} frames are here")
     soundtrack(k, episode, base.with_suffix(".wav"), wav)
     strong, words = {w.upper() for w in ep.get("strong", [])}, ep["words"]
-    enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920", "-r", str(FPS), "-i", "-", "-i", str(wav),
+    enc = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920", "-r", str(k.fps), "-i", "-", "-i", str(wav),
                             "-t", str(k.seconds), "-c:v", "libx264", "-crf", "20", "-preset", "medium", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
                             "-movflags", "+faststart", str(out)], stdin=subprocess.PIPE)
     for f in range(k.frames):
-        t, im = f / FPS, Image.open(files[f]).convert("RGB").resize(SIZE, Image.LANCZOS)
+        t, im = f / k.fps, Image.open(files[f]).convert("RGB").resize(SIZE, Image.LANCZOS)
         d = ImageDraw.Draw(im, "RGBA")
         said = [i for i, w in enumerate(words) if w[1] <= t + 0.02]
         y = episode.caption_height(t, k) if hasattr(episode, "caption_height") else 1500

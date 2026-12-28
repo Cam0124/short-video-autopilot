@@ -1,6 +1,6 @@
 # The Why Department
 
-The explainer channel: questions, some silly and some sensible, answered in half a minute with felt toys. Separate from the island in every way that matters: own folder, own workflow (`why.yml`), own token (`YT_REFRESH_TOKEN_WHY`).
+The explainer channel: questions, some silly and some sensible, answered in half a minute with glossy toys (and fluffy ducks). Separate from the island in every way that matters: own folder, own workflow (`why.yml`), own token (`YT_REFRESH_TOKEN_WHY`).
 
 An episode is three files. They stay out of this public repository until the video is out.
 

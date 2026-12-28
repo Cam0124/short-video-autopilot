@@ -93,6 +93,7 @@ jobs:
             gh release download "voice-$NAME" -p "$NAME-$VOICE.*" -D take
             jq -s '.[0] + (.[1] | {times, words, total, voice})' "episode/$NAME.json" "take/$NAME-$VOICE.json" > new.json
             mv new.json "episode/$NAME.json" && mv "take/$NAME-$VOICE.wav" "episode/$NAME.wav"
+            python why/voice.py --retime "episode/$NAME"
           else python why/voice.py "episode/$NAME"; fi
       - if: inputs.frames == ''
         run: bash why/blender.sh

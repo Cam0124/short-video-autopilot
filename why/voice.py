@@ -81,5 +81,36 @@ def speak(base: Path, voice: str = "") -> None:
     print(f"{voice}: {ep['total']} seconds")
 
 
+def retime(base: Path) -> None:
+    """Speeds lines of a recording up or down, at the same pitch: "tempo" in the json, such as {"all": 1.08, "end": 0.8}."""
+    ep = json.loads(base.with_suffix(".json").read_text())
+    tempo = ep.get("tempo") or {}
+    audio, rate = sf.read(base.with_suffix(".wav"))
+    parts, times, words, at, was, n = [], [], [], 0.0, 0.0, 0
+    for (key, begin, end), (_, text, _) in zip(ep["times"], ep["lines"]):
+        speed = tempo.get(key, tempo.get("all", 1))
+        gap = audio[int(was * rate):int(begin * rate)]
+        with tempfile.TemporaryDirectory() as tmp:
+            a, b = Path(tmp) / "a.wav", Path(tmp) / "b.wav"
+            sf.write(a, audio[int(begin * rate):int(end * rate)], rate)
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(a), "-af", f"atempo={speed}", "-ar", str(rate), str(b)], check=True)
+            clip, _ = sf.read(b)
+        at += len(gap) / rate
+        count = len(text.split())
+        words += [[w, round(at + (s - begin) / speed, 3), round(at + (e - begin) / speed, 3)] for w, s, e in ep["words"][n:n + count]]
+        times.append([key, round(at, 3), round(at + len(clip) / rate, 3)])
+        parts += [gap, clip]
+        at, was, n = at + len(clip) / rate, end, n + count
+    parts.append(audio[int(was * rate):])
+    audio = np.concatenate(parts)
+    sf.write(base.with_suffix(".wav"), audio, rate)
+    ep.update(times=times, words=words, total=round(len(audio) / rate, 2))
+    base.with_suffix(".json").write_text(json.dumps(ep))
+    print(f"with its tempo: {ep['total']} seconds")
+
+
 if __name__ == "__main__":
-    speak(Path(sys.argv[1]), *sys.argv[2:3])
+    if sys.argv[1] == "--retime":
+        retime(Path(sys.argv[2]))
+    else:
+        speak(Path(sys.argv[1]), *sys.argv[2:3])

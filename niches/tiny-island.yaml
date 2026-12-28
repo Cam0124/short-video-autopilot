@@ -11,6 +11,18 @@ series:
   never_name: ["c1b66def0b088abb", "130bbe259d9acb89"]   # people never shown or read out, scrambled: python -m autopilot.config <handle or channel id>
   short_builds: true            # length test (Cameron, Dec 27): the comment builds run ~40 s, the standalone stories keep their length
   story_slot: "10:00"           # this posting time gets a complete standalone story, the other one builds comments (decided Dec 25)
+  mystery: |                    # the running mystery under every episode (Cameron wanted a plot, Dec 28); clear it to drop it
+    Question: who keeps our island in the sky? It only floats while someone far away keeps laughing, and the laughing is getting quieter.
+    Pip, our chick, is searching for the laugher. The sky vacuum hoovers up islands that went quiet, and it is coming for ours.
+    Clues, in order:
+    1. The laughing comes from far away, below the clouds, and it is fading. (shown on Day 15)
+    2. The island rises a little every time a new villager arrives.
+    3. A villager's name over their head glows when someone laughs at them.
+    4. The islands inside the vacuum's bag have no villagers left at all.
+    5. Under the island Pip finds a giant ear trumpet, pointing outward, straight at the camera.
+    6. The laughing gets louder whenever someone is watching Pip.
+    Answer, only on Day 22 or later, after the vacuum battle: the laughter is you, the viewers watching. Every subscriber lifts the island
+    higher, so the more villagers, the safer we are.
   counter_label: ""
   counter_start: "DAY 1 | 100 COINS"
   bible: |

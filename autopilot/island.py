@@ -204,6 +204,25 @@ TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said abo
 
 # ---------------- persistent world ----------------
 
+MYSTERY = """
+
+THE BIG MYSTERY runs under every episode, both the standalone stories and the comment builds. It is what keeps people coming back:
+{mystery}
+- Every episode makes sense to a stranger: one early beat (beat 2 to 5, at most 12 words) sets the mystery up in plain words, like
+  "Our island only floats while someone far away keeps laughing." Never lean on earlier episodes beyond that one line.
+- Reveal clues in the order listed, one per episode, starting with the first one the story so far has not shown. Never jump to the answer
+  before its day. Name the clue in the summary ("Clue 3: ...") so the next episode knows where we are.
+"""
+
+MYSTERY_STORY = """- This overrides "anything from earlier episodes" above for the mystery only: the story's strange rule leads to today's clue, and the
+  reveal at the end IS the clue. The question still asks what to build because of it.
+"""
+
+MYSTERY_BUILD = """- Today's build helps the search for the answer or the fight with today's threat, and shows today's clue in one or two beats near the end.
+  The comment stays the heart of the episode.
+"""
+
+
 def _world(niche: Niche) -> dict:
     ser = state.load(niche.slug).get("series") or {}
     w = ser.get("world")
@@ -416,6 +435,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     bible = niche.series.get("bible", niche.description)
     arc = None if alone else plot.current(ser, niche.name, bible, story, listing, pace=2 if niche.series.get("story_slot") else 1)
     system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
+    if niche.series.get("mystery"):  # the running mystery links both kinds of episode (Cameron, Dec 28)
+        system += MYSTERY.format(mystery=niche.series["mystery"].strip()) + (MYSTERY_STORY if alone else MYSTERY_BUILD)
     short = not alone and bool(niche.series.get("short_builds"))
     if short:
         system = _short_system(system)

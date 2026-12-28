@@ -185,7 +185,7 @@ def fuse(build, voxel, smooth=6, faces=None, lumps=0):
 
 FIB = {}
 def fibre(m):
-    if not F: return m
+    if not F or not any(n.type == 'BSDF_PRINCIPLED' for n in m.node_tree.nodes): return m
     if m.name not in FIB:
         c = m.copy(); nt = c.node_tree; out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
         tr, mx = nt.nodes.new('ShaderNodeBsdfTranslucent'), nt.nodes.new('ShaderNodeMixShader'); tr.inputs[0].default_value = b.inputs['Base Color'].default_value; mx.inputs[0].default_value = .5

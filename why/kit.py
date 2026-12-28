@@ -245,6 +245,11 @@ def bill(g, open_=0.):
     for s in (-1, 1): g.ball((s * .035, -.655, 1.000), (.009, .016, .006), 'black', seg=8)
 def eyes(g, lid=.45, look=(0, 0)):
     for s, e in zip((-1, 1), EYES):
+        if lid >= .85:   # shut: one round lid with a lash line, as a pupil would poke through
+            g.ball(e, .104, 'lid', seg=24, smooth=True)
+            arc = [Vector(e) + .106 * Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))) for a, b in ((q, -.08 - .34 * math.cos(q)) for q in np.linspace(-1.15, 1.15, 11))]
+            for p, q in zip(arc, arc[1:]): g.tube(p, q, .0085, 'black', seg=8)
+            continue
         g.ball(e, .098, 'eye', seg=24 if not P else 20, smooth=True)
         d = Vector((s * .05 + look[0], -1, .02 + look[1])).normalized()
         g.ball(Vector(e) + d * .050, (.063, .063, .063), 'black', seg=20, smooth=True)

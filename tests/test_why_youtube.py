@@ -42,6 +42,15 @@ class WhyYouTube(unittest.TestCase):
             self.assertRaises(SystemExit, yt.post, {}, Path(f.name), ep, "2020-01-01T00:00:00Z")
             post.assert_not_called()
 
+    def test_hold_clears_the_schedule_but_leaves_public_videos(self):
+        planned, held = ({"items": [{"status": {"privacyStatus": "private", **x}}]} for x in ({"publishAt": "2999-01-01T17:00:00Z"}, {}))
+        with mock.patch.object(yt.requests, "get", side_effect=[answer(planned), answer(held)]), mock.patch.object(yt.requests, "put", return_value=answer({})) as put:
+            yt.hold({}, "v")
+            self.assertNotIn("publishAt", put.call_args.kwargs["json"]["status"])
+        with mock.patch.object(yt.requests, "get", return_value=answer({"items": [{"status": {"privacyStatus": "public"}}]})), mock.patch.object(yt.requests, "put") as put:
+            self.assertRaises(SystemExit, yt.hold, {}, "v")
+            put.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

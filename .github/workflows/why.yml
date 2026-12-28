@@ -5,10 +5,11 @@ name: The Why Department
 #   page   set the banner and the bio
 #   make   voice, 3D and sound; the video waits in the draft release why-<name>. Don't start one near 14:20 or 19:20 UTC, when the island is made
 #   post   upload the video from why-<name>, public at `when`, or private without it
+#   hold   take a video that isn't public yet off the schedule (name = its YouTube id)
 on:
   workflow_dispatch:
     inputs:
-      action: { type: choice, options: [check, page, make, post], required: true }
+      action: { type: choice, options: [check, page, make, post, hold], required: true }
       name: { description: "Episode name, letters and _ only" }
       episode: { description: "make: <name>.py, <name>_film.py and <name>.json (tar.gz, base64)" }
       frames: { description: "make: a draft release that already has frames.tar, to skip the 3D part" }
@@ -42,6 +43,7 @@ jobs:
           YT_REFRESH_TOKEN_WHY: ${{ secrets.YT_REFRESH_TOKEN_WHY }}
         run: |
           if [ "$ACTION" = post ]; then python why/youtube.py post "ready/$NAME.mp4" "ready/$NAME.json" ${WHEN:+"$WHEN"}
+          elif [ "$ACTION" = hold ]; then python why/youtube.py hold "$NAME"
           else python why/youtube.py "$ACTION"; fi
 
   build:   # everything is built once, so the same tree and fur are in every frame

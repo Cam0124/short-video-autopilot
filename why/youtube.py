@@ -1,4 +1,4 @@
-"""The Why Department's own YouTube access: python why/youtube.py check | page | post <video> <episode.json> [publish time, UTC ISO]
+"""The Why Department's own YouTube access: python why/youtube.py check | page | post <video> <episode.json> [publish time, UTC ISO] | hold <video id>
 
 It only ever reads YT_REFRESH_TOKEN_WHY, and every action first checks that the token opens The Why Department, so nothing
 here can touch the island channel."""
@@ -78,6 +78,23 @@ def post(auth: dict, video: Path, episode: dict, when: str = "") -> str:
     return up.json()["id"]
 
 
+def hold(auth: dict, video: str) -> None:
+    """Takes a video off the schedule: it stays uploaded, but private."""
+    get = lambda: requests.get(f"{API}/videos", params={"part": "status", "id": video}, headers=auth, timeout=30).json().get("items", [])
+    found = get()
+    if not found:
+        sys.exit("No such video on this channel.")
+    if found[0]["status"]["privacyStatus"] == "public":
+        sys.exit("That video is already public. Nothing was changed.")
+    keep = {k: found[0]["status"][k] for k in ("selfDeclaredMadeForKids", "containsSyntheticMedia", "embeddable", "license") if k in found[0]["status"]}
+    requests.put(f"{API}/videos", params={"part": "status"}, headers=auth, timeout=30,
+                 json={"id": video, "status": {**keep, "privacyStatus": "private"}}).raise_for_status()
+    now = get()[0]["status"]
+    if now["privacyStatus"] != "private" or now.get("publishAt"):
+        sys.exit("It is still scheduled!")
+    print(f"{video} is private and off the schedule.")
+
+
 if __name__ == "__main__":
     action = sys.argv[1]
     auth = headers()
@@ -87,3 +104,5 @@ if __name__ == "__main__":
         page(auth, channel)
     elif action == "post":
         post(auth, Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text()), *sys.argv[4:5])
+    elif action == "hold":
+        hold(auth, sys.argv[2])

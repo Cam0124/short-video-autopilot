@@ -19,7 +19,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from . import designer, hud, llm, plot, publish, sound, state, viewers
+from . import designer, height, hud, llm, plot, publish, sound, state, viewers
 from .assemble import MIN_SECONDS, _pick_music, scene_spans
 from .config import ROOT, Niche
 from .voice import Word, duration
@@ -97,6 +97,7 @@ class DesignedEpisode(WorldEpisode):
     newcomers: list[str] = Field(default_factory=list)     # names that join on screen in this episode
     used_comments: list[str] = Field(default_factory=list)
     short: bool = False                                    # a ~40 second comment build (series.short_builds), not padded to a minute
+    height_seen: int = 0                                   # the height goal (in subscribers) this episode shows, see height.py
 
 
 # Length test (Cameron, Dec 27): the comment-build episodes run about 40 seconds; the noon stories keep their length.
@@ -443,6 +444,10 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc) if arc else 'Today: a standalone story.'}\n\n"
            f"World now: {w['coins']} coins, {w['villagers']} villagers.\nBuildings:\n{listing}\n\n"
            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}")
+    subs, lift = height.latest_subs(niche.slug), None
+    if subs is not None and height.goals(niche):
+        ask += "\n\n" + height.brief(niche, subs, ser.get("height_seen", 0))
+        lift = height.fresh(niche, subs, ser.get("height_seen", 0))
     ep = llm.structured(system, ask, WorldEpisode)
     _repair(ep)
     problems = _problems(ep, ideas, short)
@@ -462,6 +467,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         ep.question = FALLBACK_QUESTION
 
     ep = DesignedEpisode(**ep.model_dump(), short=short)
+    ep.height_seen = lift["subs"] if lift else 0
     for b in ep.scenes:
         if b.from_comment >= 0 and b.event == "build" and ideas[b.from_comment]["user"] != "a viewer":
             b.by = ideas[b.from_comment]["user"]
@@ -492,6 +498,8 @@ def commit(niche: Niche, ep: WorldEpisode, new_world: dict) -> None:
     if isinstance(ep, DesignedEpisode):
         ser["people"] = ep.people
         ser["used_comments"] = (ser.get("used_comments", []) + ep.used_comments)[-200:]
+    if getattr(ep, "height_seen", 0):  # a height goal is shown once
+        ser["height_seen"] = max(ser.get("height_seen", 0), ep.height_seen)
     ser["counter"] = f"DAY {new_world['day']} | {new_world['coins']} COINS"
     state.save(niche.slug, st)
 
@@ -668,9 +676,10 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
         key = (s["coins"], s["villagers"], s["buildings"])
         if key != last:
             png = workdir / f"hud_{len(bars)}.png"
-            hud.stats_bar([("Day", str(day)), ("Coins", _fmt(s["coins"])), ("Villagers", _fmt(s["villagers"] + followers)),
-                           ("Buildings", str(s["buildings"]))],
-                          danger or ("Kingdom", 100 * s["buildings"] / KINGDOM_GOAL), "#FF4D5E" if danger else niche.accent_color, png, show_percent=not danger)
+            climb = height.progress(niche, followers) if height.goals(niche) and followers else None
+            last_pill = ("Height", f"{height.metres(followers):,} M") if climb else ("Buildings", str(s["buildings"]))
+            hud.stats_bar([("Day", str(day)), ("Coins", _fmt(s["coins"])), ("Villagers", _fmt(s["villagers"] + followers)), last_pill],
+                          danger or climb or ("Kingdom", 100 * s["buildings"] / KINGDOM_GOAL), "#FF4D5E" if danger else niche.accent_color, png, show_percent=not danger)
             bars.append([png, a, total])
             if len(bars) > 1:
                 bars[-2][2] = a

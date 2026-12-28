@@ -97,6 +97,11 @@ def _icon(d: ImageDraw.ImageDraw, kind: str, x: float, y: float, s: float) -> No
         d.rectangle((x, y + s * .98, x + s, y + s * 1.25), fill="#FFFFFF")
         d.ellipse((x + s * .25, y + s * .06, x + s * .75, y + s * .56), fill="#F0B27E")
         d.pieslice((x + s * .22, y + s * .02, x + s * .78, y + s * .56), 180, 360, fill="#5A3420")
+    elif kind == "height":  # an up arrow over a cloud
+        d.ellipse((x + s * .05, y + s * .62, x + s * .55, y + s * 1.0), fill="#DDEBFF")
+        d.ellipse((x + s * .4, y + s * .55, x + s * .95, y + s * 1.0), fill="#DDEBFF")
+        d.polygon([(x + s * .5, y + s * .0), (x + s * .9, y + s * .42), (x + s * .1, y + s * .42)], fill="#2FBF71")
+        d.rectangle((x + s * .38, y + s * .4, x + s * .62, y + s * .78), fill="#2FBF71")
     elif kind == "buildings":
         d.rectangle((x + s * .2, y + s * .45, x + s * .8, y + s * .95), fill="#FFDFB0")
         d.polygon([(x + s * .02, y + s * .52), (x + s * .5, y + s * .04), (x + s * .98, y + s * .52)], fill="#F0544F")

@@ -5,6 +5,7 @@ here can touch the island channel."""
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -87,11 +88,20 @@ def hold(auth: dict, video: str) -> None:
     if found[0]["status"]["privacyStatus"] == "public":
         sys.exit("That video is already public. Nothing was changed.")
     keep = {k: found[0]["status"][k] for k in ("selfDeclaredMadeForKids", "containsSyntheticMedia", "embeddable", "license") if k in found[0]["status"]}
-    requests.put(f"{API}/videos", params={"part": "status"}, headers=auth, timeout=30,
-                 json={"id": video, "status": {**keep, "privacyStatus": "private"}}).raise_for_status()
-    now = get()[0]["status"]
-    if now["privacyStatus"] != "private" or now.get("publishAt"):
-        sys.exit("It is still scheduled!")
+    for blank in ({}, {"publishAt": None}):   # leaving the time out should clear it; if not, blank it in so many words
+        r = requests.put(f"{API}/videos", params={"part": "status"}, headers=auth, timeout=30,
+                         json={"id": video, "status": {**keep, **blank, "privacyStatus": "private"}})
+        r.raise_for_status()
+        for wait in (0, 5, 10):   # YouTube can take a moment to show it
+            time.sleep(wait)
+            now = get()[0]["status"]
+            if now["privacyStatus"] == "private" and not now.get("publishAt"):
+                break
+        else:
+            continue
+        break
+    else:
+        sys.exit(f"It is still scheduled for {now.get('publishAt')}.")
     print(f"{video} is private and off the schedule.")
 
 

@@ -19,7 +19,8 @@ from autopilot import voice as V  # noqa: E402
 
 LEAD, RATE = 0.12, 48000
 STYLE = ("Warm, smooth and relaxed, like a friend with a great voice explaining something fun. Natural, flowing sentences that connect, "
-         "gentle ups and downs, a dry smile on the jokes. Unhurried but never slow. No shouting, no announcer voice, no choppy pauses.")
+         "gentle ups and downs, a dry smile on the jokes. Unhurried but never slow. No shouting, no announcer voice, no choppy pauses. Keep the same easy pace right to the end: "
+         "the last question is slow and curious, never rushed.")
 
 
 def read_aloud(text: str, out: Path, voice: str) -> None:

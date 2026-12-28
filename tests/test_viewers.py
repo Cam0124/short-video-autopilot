@@ -204,6 +204,14 @@ class Episode(unittest.TestCase):
         cameras = [s["camera"] for s in spec["shots"]]
         self.assertTrue(all(a != b for a, b in zip(cameras, cameras[1:])), cameras)
 
+    def test_the_comment_card_stays_off_the_opening_shot(self):
+        for first in (0, 1, 4):
+            ep = self.write(self.scenes(), [])
+            for i, b in enumerate(ep.scenes):
+                b.from_comment = 0 if i >= first else -1
+            ep.featured_comment = 0
+            self.assertEqual(island._card_beat(ep), max(1, first))
+
     def test_every_text_asks_the_same_open_question(self):
         ep = self.write(self.scenes(), [])
         for text in (ep.scenes[-1].narration, ep.description, ep.pinned_comment):

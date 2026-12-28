@@ -148,7 +148,8 @@ Rules:
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
 - Almost everyone who sees this has never seen the channel and decides within two seconds whether to swipe. Beat 1 is the strangest thing
   in this episode, already happening and filling the screen: shot "closeup" or "push" on one object (or "pip"), with an event, best of all a
-  custom build popping up. At most 9 words, and it makes sense to a stranger. No greeting, no day number, no recap, no wide shot.
+  custom build popping up. At most 9 words, and it makes sense to a stranger. Its line already gives away what is strange: "This bell rings
+  every time someone tells a lie" makes people wonder, "A giant lamp turned night into day" doesn't. No greeting, no day number, no recap, no wide shot.
 - The episode runs on one strange rule. Say it in beat 2, 3 or 4, starting with "On this island," ("On this island, crows pay for
   everything."). It comes from the most liked comment, or else from today's plot. Then escalate it: show at least three consequences, each
   one bigger and sillier than the last, and let the rule backfire or save the day at the end.
@@ -157,7 +158,7 @@ Rules:
 - Show what you say. When a beat talks about a building, target it; the thing in beat 1 is also the target of beat 2 or 3. If the words
   are about something the camera can't show, change the words.
 - The episode stands on its own. Say who someone is in a few words when they first appear ("Pip, our chick"), and never lean on "yesterday",
-  "again" or "last time". Pick up the plot after the rule is running, in at most a third of the beats.
+  "again" or "last time". A comment often answers the last episode's question: build it, but leave the old problem out or explain it afresh. Pick up the plot after the rule is running, in at most a third of the beats.
 - If viewer comments are given, comment 0 is the MOST LIKED one and the heart of the episode. Beat 2 or 3 says whose it is and what they asked for.
   Then it comes to life on screen, big and complete, never a tamer version. Build what the viewer meant, not always the exact words: read it
   like a friend would, treat jokes, side remarks and vague wording as a starting point, and pick the version that makes the best story. Its heart gets a build or an event,
@@ -630,6 +631,11 @@ def _fmt(n: int) -> str:
     return f"{n:,}"
 
 
+def _card_beat(ep: WorldEpisode) -> int:
+    """The beat where the comment card appears: where the comment comes to life, but never over the opening shot."""
+    return max(1, next((i for i, b in enumerate(ep.scenes) if b.from_comment == ep.featured_comment), 1))
+
+
 def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[dict], spans, words: list[Word],
             followers: int, voice_mp3: Path, world_mp4: Path, workdir: Path, featured: dict | None, bed: Path) -> Path:
     total = spans[-1][1]
@@ -649,14 +655,13 @@ def compose(niche: Niche, ep: WorldEpisode, world_before: dict, per_beat: list[d
                 bars[-2][2] = a
             last = key
 
-    shown = next((i for i, b in enumerate(ep.scenes) if b.from_comment == ep.featured_comment), 1)
-    card_at = spans[min(shown, len(spans) - 1)][0]
+    card_at = spans[min(_card_beat(ep), len(spans) - 1)][0]
     pops = []
     for b, (a, _) in zip(ep.scenes, spans):
         text = b.pop or (f"+{b.coins_change} COINS" if b.coins_change > 0 else f"{b.coins_change} COINS" if b.coins_change < 0
                          else f"+1 {(b.custom_name if _is_custom(b) and b.custom_name else b.build).upper()}" if b.event == "build" and b.build != "none" else "")
         # no badge on the first beat: it would cover the one thing a stranger must see
-        if a > 0 and text and not (featured and card_at - 1.7 < a + 0.15 < card_at + 3.2):  # the comment card has the same spot
+        if a > 0 and text and not (featured and card_at - 1.7 < a + 0.15 < card_at + 3.2):  # one thing to read at a time
             pops.append((a + 0.15, text))
     ask_start = min(spans[-1][0], max(0.0, total - 3.5))
     ass_lines = hud.word_events(words) + hud.pop_events(pops)

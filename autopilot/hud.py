@@ -185,8 +185,8 @@ def comment_card(platform: str, username: str, text: str, likes: int, out_png: P
     text = re.sub("[\u2190-\u2bff\ufe0f\U00010000-\U0010ffff]", "", text)  # the font has no emoji
     lines = textwrap.wrap(text.strip(), width=30)[:4]
     x0, x1 = 70, W - 70
-    y0 = 440
-    y1 = y0 + 150 + 62 * len(lines)
+    y1 = 1250  # just above the captions, so the build and Pip's face stay in view
+    y0 = y1 - 150 - 62 * len(lines)
     d.rounded_rectangle((x0 + 10, y0 + 14, x1 + 10, y1 + 14), radius=34, fill=(0, 0, 0, 120))
     d.rounded_rectangle((x0, y0, x1, y1), radius=34, fill=(255, 255, 255, 255), outline=(30, 30, 30), width=5)
     badge_color = {"youtube": (255, 40, 40), "instagram": (225, 48, 108), "tiktok": (20, 20, 20)}.get(platform, (80, 80, 255))

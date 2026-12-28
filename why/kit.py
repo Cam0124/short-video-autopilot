@@ -429,7 +429,7 @@ def pine(seed):
 def cloud(seed):
     q = random.Random(seed)
     def puff(g):
-        for k in range(12): x = q.uniform(-2.6, 2.6); g.ball((x, q.uniform(-.6, .6), q.uniform(0, .9) * (1 - abs(x) / 3.2)), q.uniform(.6, 1.15) * (1 - abs(x) / 5), 'cloud', seg=14)
+        for k in range(12): x = -2.1 + k * .38 + q.uniform(-.15, .15) if T else q.uniform(-2.6, 2.6); g.ball((x, q.uniform(-.6, .6), q.uniform(0, .9) * (1 - abs(x) / 3.2)), q.uniform(.6, 1.15) * (1 - abs(x) / 5), 'cloud', seg=14)
     if P:
         g = Geo()
         for k in range(9):
@@ -454,7 +454,7 @@ def ropes(pairs, r=.018):
 
 # ---------- light and camera ----------
 world = bpy.data.worlds.new('w'); scn.world = world; world.use_nodes = True; nt = world.node_tree; N, L = nt.nodes, nt.links
-SKY = {'toy': ('#e6f4fb', '#a9defb', '#3f9cec'), 'clay': ('#ffe2b8', '#a9dcec', '#58a9d6'), 'felt': ('#eef6f4', '#bfe2ef', '#74b8dc'), 'paper': ('#fff3da', '#ffe0c0', '#f7a98a')}[STYLE]
+SKY = {'toy': ('#c4e8fb', '#9ad8fb', '#3f9cec'), 'clay': ('#ffe2b8', '#a9dcec', '#58a9d6'), 'felt': ('#eef6f4', '#bfe2ef', '#74b8dc'), 'paper': ('#fff3da', '#ffe0c0', '#f7a98a')}[STYLE]
 tc, sep, ramp = N.new('ShaderNodeTexCoord'), N.new('ShaderNodeSeparateXYZ'), N.new('ShaderNodeValToRGB')
 L.new(tc.outputs['Generated'], sep.inputs[0]); L.new(sep.outputs[2], ramp.inputs[0])
 e = ramp.color_ramp.elements; e[0].position = .0; e[0].color = lin(SKY[0]); e[1].position = .75; e[1].color = lin(SKY[2]); x = e.new(.22); x.color = lin(SKY[1])

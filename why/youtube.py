@@ -10,7 +10,7 @@ from pathlib import Path
 
 import requests
 
-HANDLE = "@thewhydepartmentshow"
+NAME = "the why department"
 API = "https://www.googleapis.com/youtube/v3"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3"
 ART = Path(__file__).resolve().parent / "channel"
@@ -34,8 +34,12 @@ def own_channel(auth: dict) -> dict:
     r = requests.get(f"{API}/channels", params={"part": "snippet,brandingSettings", "mine": "true"}, headers=auth, timeout=30)
     r.raise_for_status()
     items = r.json().get("items", [])
-    if len(items) != 1 or items[0]["snippet"].get("customUrl", "").lower() != HANDLE:
-        sys.exit("The token belongs to a different channel. Nothing was changed.")
+    if not items:
+        sys.exit("The token opens no channel at all. Nothing was changed.")
+    title, handle = (items[0]["snippet"].get(k, "").strip().lower() for k in ("title", "customUrl"))
+    if len(items) != 1 or title != NAME or "island" in handle:   # which one it is stays out of the log, which is public
+        sys.exit("The token opens a different channel. Nothing was changed.")
+    print("Handle:", handle if handle.startswith("@thewhydep") else "not set yet" if not handle else "something else")
     return items[0]
 
 

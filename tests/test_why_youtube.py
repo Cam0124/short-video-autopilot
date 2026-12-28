@@ -22,10 +22,11 @@ class WhyYouTube(unittest.TestCase):
             post.assert_not_called()
 
     def test_stops_on_another_channel(self):
-        for items in ([{"snippet": {"customUrl": "@you_build_this_island"}}], [{"snippet": {}}], []):
+        for items in ([{"snippet": {"title": "Another", "customUrl": "@you_build_this_island"}}],
+                      [{"snippet": {"title": "The Why Department", "customUrl": "@you_build_this_island"}}], [{"snippet": {}}], []):
             with mock.patch.object(yt.requests, "get", return_value=answer({"items": items})):
                 self.assertRaises(SystemExit, yt.own_channel, {})
-        with mock.patch.object(yt.requests, "get", return_value=answer({"items": [{"snippet": {"customUrl": "@TheWhyDepartmentShow"}}]})):
+        with mock.patch.object(yt.requests, "get", return_value=answer({"items": [{"snippet": {"title": "The Why Department"}}]})):
             self.assertTrue(yt.own_channel({}))
 
     def test_private_without_a_time_and_no_upload_for_a_past_time(self):

@@ -178,13 +178,14 @@ class Episode(unittest.TestCase):
         self.assertEqual((ep.scenes[-4].target, after["buildings"][0]["by"]), ("b1", "Fox"))
 
     def test_weak_openings_are_sent_back(self):
-        def problems(*said, **first):
+        def problems(*said, title="On this island, toast is money", **first):
             beats = [dict(narration=n, shot="pan", event="build", build="house") for n in said]
             beats[0] |= first
-            ep = island.WorldEpisode(scenes=beats, title="t", description="d", hashtags=[], question="What should scare the crows?", summary="s")
+            ep = island.WorldEpisode(scenes=beats, title=title, description="d", hashtags=[], question="What should scare the crows?", summary="s")
             return " ".join(island._problems(ep, []))
         good = ["The toaster just sneezed.", "On this island, toast is money.", "Pip buys a boat."]
         self.assertEqual(problems(*good * 2, shot="push"), "")
+        self.assertIn("title", problems(*good * 2, title="Our laser needs a hamster wheel", shot="push"))
         self.assertIn("beat 1", problems(*good * 2, shot="flyin"))
         self.assertIn("beat 1", problems(*good * 2, shot="push", event="none"))
         self.assertIn("strange rule", problems(*good[:1] * 6, shot="push"))

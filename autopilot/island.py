@@ -71,9 +71,9 @@ class Beat(BaseModel):
 class WorldEpisode(BaseModel):
     scenes: list[Beat]
     rule: str = Field(default="", description="The one strange rule this episode runs on, max 12 words, starting with 'On this island,'")
-    title: str = Field(description="Post title, max 70 characters, for someone who has never seen the channel: the strange rule ('On this island, "
-                       "crows pay for everything') or the strangest thing that happens ('We built a sushi volcano because one person asked'). "
-                       "It must make sense alone and leave a question open. No day or episode number")
+    title: str = Field(description="Post title, max 70 characters, for someone who has never seen the channel: today's strange rule, starting with "
+                       "'On this island,' ('On this island, crows pay for everything'). It must make sense alone, never refer to an earlier episode "
+                       "('our laser', 'the war'), and leave a question open. No day or episode number")
     description: str = Field(description="Caption: one line about what happens. No question, no call to action")
     hashtags: list[str]
     question: str = Field(default="", description="The open question viewers answer in the comments, 4 to 9 words, about the problem at the end of "
@@ -189,7 +189,9 @@ STORY = """
 TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said above about comments, the plot and Pip's ideas:
 - Don't use or mention viewer comments, crow attacks, countdowns or anything from earlier episodes. The other episode of the day does that.
 - It is a tiny mystery told by you, the island's ruler, in the first person: "On this island, our footprints glow at night." The rule is
-  something eerie, magical or absurd about everyday life that a stranger instantly pictures and has never seen. Don't reuse a rule from the story so far.
+  something eerie, magical or absurd about everyday life that a stranger instantly pictures and has never seen. The best ones show something
+  hidden about people, like who they really are, what they feel or what is coming, so the viewer wonders what it would show about them.
+  Don't reuse a rule from the story so far.
 - Beat 1 shows the rule already at work. Then two or three quick examples of how people here live with it, each funnier or stranger.
   Then the one thing nobody may do, or nobody can explain. Then tonight: it happens, to you or to Pip. End on a reveal that changes what the
   rule meant, and leave one thing unexplained.
@@ -348,6 +350,8 @@ def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[
         out.append("beat 1 must stop a stranger from swiping: a closeup, push or pip shot with an event, in at most 9 words")
     if not any("on this island" in b.narration.lower() for b in ep.scenes[:4]):
         out.append("the strange rule is missing: say it in beat 2, 3 or 4, starting with 'On this island,'")
+    if not ep.title.lower().startswith("on this island"):
+        out.append("the title must be the strange rule, starting with 'On this island,'")
     if any(re.search(r"\b(nobody|no one|no-one)\b.*\b(comment|idea|sent|asked|voted)", b.narration, re.I) for b in ep.scenes):
         out.append("never say that nobody commented or sent an idea")
     if not _open_question(ep.question):

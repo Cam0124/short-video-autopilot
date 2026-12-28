@@ -24,7 +24,7 @@ STEPS = {
     ATTACK_STEP: "THE ATTACK. It strikes from the first beat; use the attack event at least twice. The defences viewers chose work or fail on screen, "
        "honestly, by how well they fit the weakness. Stop at the most desperate moment. The final question is what our last move should be.",
     LAST_STEP: "THE OUTCOME. Play the viewers' last move first. If their defences and last move fit the weakness, the island wins: use the shield event, "
-       "fireworks and the reward. If not, they lose something real (remove a building, lose coins), but the island survives. "
+       "fireworks and the reward. If not, they lose something real (remove a building), but the island survives. "
        "Then calm, and one small strange hint that something new is out there. The final question is what to do with the peace.",
 }
 
@@ -44,7 +44,7 @@ SYSTEM = """You plan the running plot of "{channel}", a family-friendly cartoon 
 Plan one threat that builds for {build_up} short episodes, attacks in the next one and is settled in the one after. The show decides the threat;
 viewers decide in the comments how to defend. So it must be easy to understand in one sentence, have a clear deadline, and have a weakness
 that can be worked out from clues and answered by building something.
-The renderer can show: crows flying past or attacking, storms, the island's edge crumbling, a stranger's blimp, coins, the gloomy crow island,
+The renderer can show: crows flying past or attacking, storms, the island's edge crumbling, a stranger's blimp, the gloomy crow island,
 buildings appearing or being destroyed, and any single object you can name. It can't show new walking or flying creatures, so the attackers
 are the crows, the weather, the sky itself or the stranger, helped by strange objects. Grow it out of the story so far. Don't repeat an earlier plot.
 Cartoon peril only."""

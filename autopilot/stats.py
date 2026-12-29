@@ -1,6 +1,6 @@
 """Records how each posted video is doing and says whether the niche is working.
 
-Daily totals go to state/stats/<niche>.json. The verdict uses views at a fixed age
+Totals through the day go to state/stats/<niche>.json. The verdict uses views at a fixed age
 (MATURE_DAYS), so a new video is never compared with one that had longer to grow.
 
 Bar: vidIQ (July 2026, 367k new Shorts channels) puts the median early Short at about
@@ -35,6 +35,18 @@ def load(slug: str) -> dict:
     return json.loads(p.read_text()) if p.exists() else {"channel": [], "videos": {}}
 
 
+def save(slug: str, data: dict) -> None:
+    _path(slug).parent.mkdir(parents=True, exist_ok=True)
+    _path(slug).write_text(json.dumps(data, indent=1))
+
+
+def due(video: dict, now: datetime) -> bool:
+    """Every run writes down a new video. Once it is 4 days old, once a day is enough."""
+    if not video["snapshots"] or now - _time(video["published"]) < timedelta(days=4):
+        return True
+    return now - _time(video["snapshots"][-1]["at"]) > timedelta(hours=20)
+
+
 def _get(token: str, resource: str, **params) -> list[dict]:
     r = requests.get(f"{API}/{resource}", headers={"Authorization": f"Bearer {token}"}, params=params, timeout=30)
     r.raise_for_status()
@@ -64,6 +76,8 @@ def collect(niche: Niche) -> dict:
             s = item["statistics"]
             v = data["videos"].setdefault(item["id"], {"snapshots": []})
             v.update(title=item["snippet"]["title"], published=item["snippet"]["publishedAt"])
+            if not due(v, datetime.now(timezone.utc)):
+                continue
             v["snapshots"].append({"at": stamp, "views": int(s.get("viewCount", 0)),
                                    "likes": int(s.get("likeCount", 0)), "comments": int(s.get("commentCount", 0))})
     p = _path(niche.slug)

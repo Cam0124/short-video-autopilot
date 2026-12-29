@@ -2,10 +2,10 @@ name: Track performance
 
 on:
   schedule:
-    - cron: "20 14 * * *"   # 7:20 AM Denver
+    - cron: "40 */3 * * *"   # through the day, so videos can be compared at the same age
   workflow_dispatch:
   push:
-    paths: [autopilot/stats.py, .github/workflows/stats.yml]
+    paths: [autopilot/stats.py, autopilot/shows.py, .github/workflows/stats.yml]
 
 permissions:
   contents: write
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install -q -r requirements.txt
-      - run: python -m unittest tests.test_stats
+      - run: python -m unittest tests.test_stats tests.test_shows
       - name: Get the private story state
         env: { GH_TOKEN: "${{ github.token }}" }
         run: python3 scripts/private_state.py pull
@@ -36,7 +36,18 @@ jobs:
           for f in niches/*.yaml; do
             python -m autopilot stats --niche "$(basename "$f" .yaml)" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+      - name: Record the other shows
+        if: ${{ !cancelled() }}
+        env:
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN_WHY: ${{ secrets.YT_REFRESH_TOKEN_WHY }}
+          ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
+        run: |
+          set -o pipefail
+          python -m autopilot.shows | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Save history
+        if: ${{ !cancelled() }}
         run: |
           git config user.name "autopilot-bot"; git config user.email "autopilot-bot@users.noreply.github.com"
           git add state/stats && git commit -m "state: daily stats" || exit 0

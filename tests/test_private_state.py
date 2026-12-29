@@ -59,6 +59,18 @@ class PrivateState(unittest.TestCase):
         with self.assertRaises(SystemExit):
             ps.pull()
 
+    def test_only_an_island_marked_as_new_starts_without_a_story(self):
+        self.story.write_text('{"n": 1}')
+        ps.push()
+        new = self.root / "niches" / "new.yaml"
+        new.write_text("name: x\n")
+        with self.assertRaises(SystemExit):
+            ps.pull()
+        new.write_text("name: x\nstart_fresh: true\n")
+        ps.pull()
+        self.assertEqual(json.loads((self.root / "state" / "new.json").read_text()), {"videos": []})
+        self.assertEqual(json.loads(self.story.read_text()), {"n": 1})
+
     def test_a_published_release_is_refused(self):
         self.releases.append({"name": ps.NAME, "draft": False, "assets": []})
         with self.assertRaises(SystemExit):

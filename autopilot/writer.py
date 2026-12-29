@@ -61,7 +61,7 @@ def run(slug: str) -> int:
         return 3
     finally:
         llm.ANSWER = None
-    script = {**ep.model_dump(), "_demo_comments": ideas, "_replies": replies}
+    script = {**ep.model_dump(), "_demo_comments": ideas, "_replies": replies, "_niche": slug}
     (desk / "script.json").write_text(json.dumps(script, indent=1))
     packed = pack(script)
     (desk / "script.b64").write_text(packed)

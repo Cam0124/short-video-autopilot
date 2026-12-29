@@ -43,9 +43,10 @@ class Slots(unittest.TestCase):
         self.assertEqual(when(at(27, 17, 30)), at(27, 22))
 
     def test_slots_match_the_workflow(self):
+        island = next(p for p in (ROOT / "niches").rglob("facebook-island.yaml")).read_text()
         flow = yaml.safe_load((ROOT / ".github/workflows/produce.yml").read_text())
         crons = {c["cron"] for c in flow[True]["schedule"]}
-        self.assertEqual(crons, {f"{t.minute} {t.hour} * * *" for t in due_niches.SLOTS})
+        self.assertEqual(crons, {f"{t.minute} {t.hour} * * *" for t in (*due_niches.SLOTS, *due_niches.slots(island))})
 
 
 if __name__ == "__main__":

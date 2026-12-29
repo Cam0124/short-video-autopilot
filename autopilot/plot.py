@@ -62,8 +62,9 @@ def _days_left(p: dict) -> int:
     return (path.index(ATTACK_STEP) - path.index(p["step"])) * p.get("pace", 1)
 
 
-def current(ser: dict, channel: str, bible: str, story: str, buildings: str, pace: int = 1) -> dict:
+def current(ser: dict, channel: str, bible: str, story: str, buildings: str, pace: int = 1, first: str = "") -> dict:
     """The plot for the next episode, one step on from the last one, or a new plot when the last one is over.
+    first: what the very first plot is about, when it isn't the crows.
     pace: episodes per step for a new plot. A running plot keeps the pace it was announced with."""
     p = ser.get("plot")
     if p and p["step"] < LAST_STEP:
@@ -71,7 +72,7 @@ def current(ser: dict, channel: str, bible: str, story: str, buildings: str, pac
     past = ser.get("past_plots", [])
     new = llm.structured(SYSTEM.format(channel=channel, bible=bible, build_up=ATTACK_STEP - 1),
                          f"Story so far:\n{story}\n\nOn the island:\n{buildings}\n\nEarlier plots: {', '.join(past) or 'none'}"
-                         + ("" if past else f"\n\n{FIRST_THREAT}"), Plot)
+                         + ("" if past else f"\n\n{first or FIRST_THREAT}"), Plot)
     return {**new.model_dump(), "step": 1, "pace": pace, "defences": []}
 
 

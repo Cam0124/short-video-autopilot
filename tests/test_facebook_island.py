@@ -12,7 +12,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 import due_niches  # noqa: E402
-from autopilot import brief, config, direct, height, island, stats  # noqa: E402
+from autopilot import brief, config, direct, height, island, plot, stats  # noqa: E402
 
 FILE = next((ROOT / "niches").rglob("facebook-island.yaml"))
 DATA = yaml.safe_load(FILE.read_text())
@@ -56,6 +56,12 @@ class FacebookIsland(unittest.TestCase):
              mock.patch.object(stats, "STATE_DIR", Path(self.dir) / "state"):
             self.assertIsNone(brief.collect(NICHE)["subscribers"])
             self.assertEqual(stats.collect(NICHE)["channel"][-1]["subscribers"], 12)
+
+    def test_its_first_plot_is_not_the_other_islands(self):
+        with mock.patch.object(plot.llm, "structured", side_effect=RuntimeError) as asked, self.assertRaises(RuntimeError):
+            plot.current({}, "x", "", "", "", first=NICHE.series["first_threat"])
+        self.assertNotIn(plot.FIRST_THREAT, asked.call_args.args[1])
+        self.assertIn(NICHE.series["first_threat"], asked.call_args.args[1])
 
     def test_each_island_has_its_own_making_times(self):
         both = {"facebook-island": due_niches.slots(FILE.read_text()), "tiny-island": due_niches.SLOTS}

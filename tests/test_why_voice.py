@@ -13,18 +13,17 @@ except ImportError:
 
 @unittest.skipIf(wv is None, "needs numpy and soundfile")
 class WhyVoice(unittest.TestCase):
-    def test_lines_are_cut_in_the_quiet_and_get_their_pause(self):
+    def test_the_reading_is_left_alone(self):
         r = wv.RATE
-        audio = np.zeros(int(4 * r))
-        for a, b in ((0.2, 0.6), (0.7, 1.2), (1.6, 2.0), (2.1, 2.8)):   # two lines of two words
-            audio[int(a * r):int(b * r)] = 0.5
-        out, times, words, total = wv.lay_out(audio, [0.2, 0.7, 1.6, 2.1], [["a", "one two", 0.5], ["b", "three four", 1.0]])
+        audio = np.random.default_rng(1).normal(0, 0.1, 3 * r)
+        said = [(0.2, 0.6), (0.7, 1.2), (1.6, 2.0), (2.1, 2.8)]
+        out, times, words, total = wv.lay_out(audio, said, [["a", "one two", 0.5], ["b", "three four", 1.0]])
+        a = int(wv.LEAD * r)
+        self.assertTrue(np.array_equal(out[a:a + int(2.8 * r)], audio[:int(2.8 * r)]))   # nothing is cut or padded between lines
         self.assertEqual([w[0] for w in words], ["one", "two", "three", "four"])
-        self.assertGreaterEqual(times[1][1] - times[0][2], 0.49)
-        self.assertAlmostEqual(len(out) / r, total, delta=0.02)
-        start = words[2][1]
-        self.assertLess(np.abs(out[int((start - 0.08) * r):int((start - 0.04) * r)]).max(), 0.01)
-        self.assertGreater(np.abs(out[int((start + 0.05) * r):int((start + 0.1) * r)]).max(), 0.4)
+        self.assertAlmostEqual(words[2][1], 1.6 + wv.LEAD, delta=0.001)
+        self.assertAlmostEqual(total, 2.8 + wv.LEAD + 1.0, delta=0.01)
+        self.assertAlmostEqual(len(out) / r, total, delta=0.01)
 
 
 if __name__ == "__main__":

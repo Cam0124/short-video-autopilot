@@ -30,13 +30,14 @@ class Kit:
         self.frames = int(ep["total"] * self.fps)
         self.seconds = self.frames / self.fps
         keys = [k for k, _, _ in ep["times"]]
-        self.start = {k: max(0, a - 0.1) for k, a, _ in ep["times"]}
+        shift = ep.get("shift", {})   # a shot can start later than its line
+        self.start = {k: max(0, a - 0.1 + shift.get(k, 0)) for k, a, _ in ep["times"]}
         self.start[keys[0]] = 0
         self.end = {k: self.start[keys[i + 1]] if i + 1 < len(keys) else self.seconds for i, k in enumerate(keys)}
 
     def word(self, text: str, nth: int = 0) -> float:
         """When the nth `text` is said."""
-        return [a for w, a, _ in self.ep["words"] if w.strip(".,?!").lower() == text][nth]
+        return [a for w, a, _ in self.ep["words"] if w.strip(".,?!:").lower() == text][nth]
 
     def quack(self, pitch=1.0, seconds=0.2):
         t = S._t(seconds)
@@ -101,11 +102,25 @@ def text(d, xy, words, size, fill, edge):
     d.text(xy, words, font=font, fill=fill, anchor="mm", stroke_width=edge, stroke_fill=INK)
 
 
-def film(frames: Path, base: Path, out: Path) -> None:
-    ep = json.loads(base.with_suffix(".json").read_text())
+def episode_code(base: Path):
     spec = importlib.util.spec_from_file_location("episode_film", base.with_name(base.name + "_film.py"))
     episode = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(episode)
+    return episode
+
+
+def new_sound(video: Path, base: Path, out: Path) -> None:
+    """Gives a finished video a new soundtrack and leaves its pictures alone."""
+    k, wav = Kit(json.loads(base.with_suffix(".json").read_text())), out.with_suffix(".wav")
+    soundtrack(k, episode_code(base), base.with_suffix(".wav"), wav)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-i", str(wav), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out)], check=True)
+    wav.unlink()
+
+
+def film(frames: Path, base: Path, out: Path) -> None:
+    ep = json.loads(base.with_suffix(".json").read_text())
+    episode = episode_code(base)
     k, wav = Kit(ep), out.with_suffix(".wav")
     files = sorted(glob.glob(f"{frames}/*.jpg"))
     if len(files) != k.frames:
@@ -124,7 +139,7 @@ def film(frames: Path, base: Path, out: Path) -> None:
             word, a, b = words[said[-1]]
             until = min(words[said[-1] + 1][1] if said[-1] + 1 < len(words) else 1e9, b + 0.3)
             if t < until:
-                word = word.strip(".,?!").upper()
+                word = word.strip(".,?!:").upper()
                 text(d, (540, y), word, int(140 * (1 + 0.2 * max(0, 1 - (t - a) / 0.1))), YELLOW if word in strong else "white", 12)
 
         def card(a, b, big, small, y=175, size=150):
@@ -143,4 +158,7 @@ def film(frames: Path, base: Path, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    film(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
+    if sys.argv[1] == "--sound":
+        new_sound(*map(Path, sys.argv[2:5]))
+    else:
+        film(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))

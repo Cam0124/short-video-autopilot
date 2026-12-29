@@ -13,7 +13,7 @@ NICHE = SimpleNamespace(slug="t", platforms=["instagram", "facebook"], format="s
 ACCOUNTS = {"accounts": [
     {"_id": "me", "platform": "instagram", "username": "personal", "isActive": True},
     {"_id": "ig", "platform": "instagram", "username": "my_island", "isActive": True},
-    {"_id": "fb", "platform": "facebook", "username": "123", "displayName": "My Island", "isActive": True}]}
+    {"_id": "fb", "platform": "facebook", "username": "98765123", "displayName": "My Island", "isActive": True}]}
 WHEN = datetime(2026, 12, 24, 10, tzinfo=ZoneInfo("America/Denver"))
 
 
@@ -73,6 +73,13 @@ class Zernio(unittest.TestCase):
     def test_a_repeat_is_not_an_error(self):
         self.post_reply = Reply(status_code=409, body={"error": "duplicate", "existingPostId": "old"})
         self.assertEqual(self.publish()["instagram"]["post_id"], "old")
+
+    def test_the_log_never_shows_a_strangers_name(self):
+        niche = SimpleNamespace(name="My Island", zernio_accounts=NICHE.zernio_accounts)
+        lines = [zernio.shown(niche, a) for a in ACCOUNTS["accounts"]]
+        self.assertNotIn("personal", lines[0])
+        self.assertIn("my_island", lines[1])
+        self.assertNotIn("98765", lines[2])
 
     def test_only_a_failed_post_is_sent_again(self):
         for before, sent in (("failed", 1), ("published", 0)):

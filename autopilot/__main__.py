@@ -81,6 +81,8 @@ def produce_world(args, niche, video_id, workdir) -> int:
         try:
             raw = json.loads(Path(args.script_file).read_text())
             comments = raw.pop("_demo_comments", None)
+            if args.backup and raw.get("_niche", niche.slug) != niche.slug:
+                raise ValueError("it is for another island")
             ep = island.DesignedEpisode.model_validate({k: v for k, v in raw.items() if not k.startswith("_")})
             if args.backup and ep.topic != island.next_day(niche):
                 raise ValueError(f"it is for {ep.topic}, not {island.next_day(niche)}")

@@ -8,6 +8,8 @@ on:
     # these are only the backup. Whichever comes second finds the episode already made and stops.
     - cron: "20 14 * * *"
     - cron: "20 19 * * *"
+    - cron: "45 16 * * *"  # these two are the Facebook island's (making_times in its niche file)
+    - cron: "45 21 * * *"
   workflow_dispatch:
     inputs:
       niche:
@@ -27,6 +29,7 @@ permissions:
 
 concurrency:
   group: produce
+  queue: max   # without this a third waiting run throws out the second, and an episode is lost
   cancel-in-progress: false
 
 jobs:
@@ -43,7 +46,7 @@ jobs:
         run: |
           if [ "$GUARD" = "true" ]; then
             python3 scripts/private_state.py pull  # the newest history: it can be newer than this checkout
-            due=$(python3 scripts/due_niches.py state)
+            due=$(python3 scripts/due_niches.py state "${{ inputs.niche }}")
             echo "Still to make: $due"; echo "niches=$due" >> "$GITHUB_OUTPUT"; exit 0
           fi
           if [ -n "${{ github.event.inputs.niche }}" ]; then

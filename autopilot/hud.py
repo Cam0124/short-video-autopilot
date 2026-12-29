@@ -97,6 +97,11 @@ def _icon(d: ImageDraw.ImageDraw, kind: str, x: float, y: float, s: float) -> No
         d.rectangle((x, y + s * .98, x + s, y + s * 1.25), fill="#FFFFFF")
         d.ellipse((x + s * .25, y + s * .06, x + s * .75, y + s * .56), fill="#F0B27E")
         d.pieslice((x + s * .22, y + s * .02, x + s * .78, y + s * .56), 180, 360, fill="#5A3420")
+    elif kind == "height":  # an up arrow over a cloud
+        d.ellipse((x + s * .05, y + s * .62, x + s * .55, y + s * 1.0), fill="#DDEBFF")
+        d.ellipse((x + s * .4, y + s * .55, x + s * .95, y + s * 1.0), fill="#DDEBFF")
+        d.polygon([(x + s * .5, y + s * .0), (x + s * .9, y + s * .42), (x + s * .1, y + s * .42)], fill="#2FBF71")
+        d.rectangle((x + s * .38, y + s * .4, x + s * .62, y + s * .78), fill="#2FBF71")
     elif kind == "buildings":
         d.rectangle((x + s * .2, y + s * .45, x + s * .8, y + s * .95), fill="#FFDFB0")
         d.polygon([(x + s * .02, y + s * .52), (x + s * .5, y + s * .04), (x + s * .98, y + s * .52)], fill="#F0544F")
@@ -185,8 +190,8 @@ def comment_card(platform: str, username: str, text: str, likes: int, out_png: P
     text = re.sub("[\u2190-\u2bff\ufe0f\U00010000-\U0010ffff]", "", text)  # the font has no emoji
     lines = textwrap.wrap(text.strip(), width=30)[:4]
     x0, x1 = 70, W - 70
-    y0 = 440
-    y1 = y0 + 150 + 62 * len(lines)
+    y1 = 1250  # just above the captions, so the build and Pip's face stay in view
+    y0 = y1 - 150 - 62 * len(lines)
     d.rounded_rectangle((x0 + 10, y0 + 14, x1 + 10, y1 + 14), radius=34, fill=(0, 0, 0, 120))
     d.rounded_rectangle((x0, y0, x1, y1), radius=34, fill=(255, 255, 255, 255), outline=(30, 30, 30), width=5)
     badge_color = {"youtube": (255, 40, 40), "instagram": (225, 48, 108), "tiktok": (20, 20, 20)}.get(platform, (80, 80, 255))

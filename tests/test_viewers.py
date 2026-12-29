@@ -178,13 +178,14 @@ class Episode(unittest.TestCase):
         self.assertEqual((ep.scenes[-4].target, after["buildings"][0]["by"]), ("b1", "Fox"))
 
     def test_weak_openings_are_sent_back(self):
-        def problems(*said, **first):
+        def problems(*said, title="On this island, toast is money", **first):
             beats = [dict(narration=n, shot="pan", event="build", build="house") for n in said]
             beats[0] |= first
-            ep = island.WorldEpisode(scenes=beats, title="t", description="d", hashtags=[], question="What should scare the crows?", summary="s")
+            ep = island.WorldEpisode(scenes=beats, title=title, description="d", hashtags=[], question="What should scare the crows?", summary="s")
             return " ".join(island._problems(ep, []))
         good = ["The toaster just sneezed.", "On this island, toast is money.", "Pip buys a boat."]
         self.assertEqual(problems(*good * 2, shot="push"), "")
+        self.assertIn("title", problems(*good * 2, title="Our laser needs a hamster wheel", shot="push"))
         self.assertIn("beat 1", problems(*good * 2, shot="flyin"))
         self.assertIn("beat 1", problems(*good * 2, shot="push", event="none"))
         self.assertIn("strange rule", problems(*good[:1] * 6, shot="push"))
@@ -202,6 +203,14 @@ class Episode(unittest.TestCase):
         self.assertEqual((spec["shots"][0]["camera"], spec["shots"][0]["target"]), ("closeup", "b1"))
         cameras = [s["camera"] for s in spec["shots"]]
         self.assertTrue(all(a != b for a, b in zip(cameras, cameras[1:])), cameras)
+
+    def test_the_comment_card_stays_off_the_opening_shot(self):
+        for first in (0, 1, 4):
+            ep = self.write(self.scenes(), [])
+            for i, b in enumerate(ep.scenes):
+                b.from_comment = 0 if i >= first else -1
+            ep.featured_comment = 0
+            self.assertEqual(island._card_beat(ep), max(1, first))
 
     def test_every_text_asks_the_same_open_question(self):
         ep = self.write(self.scenes(), [])

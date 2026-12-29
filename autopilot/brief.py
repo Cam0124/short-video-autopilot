@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import direct, engage, state
-from .config import STATE_DIR, Niche, load_niche, never_named
+from .config import STATE_DIR, Niche, load_niche, never_named, villagers_from
 
 VIDEOS = 6  # the most recent posted videos, the same ones engage.reply_round looks at
 
@@ -22,7 +22,7 @@ def path(slug: str) -> Path:
 
 def collect(niche: Niche) -> dict:
     posted = [v for v in state.load(niche.slug)["videos"][-VIDEOS:] if v.get("status") in ("scheduled", "posted")]
-    subs = direct.subscribers(niche)
+    subs = direct.subscribers(niche) if "youtube" in villagers_from(niche) else None  # the login is one channel's, not this island's
     hide = lambda c: {**c, "user": "", "user_id": ""} if never_named(niche, c.get("user"), c.get("user_id")) else c
     return {"made": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "comments": {v["id"]: [hide(c) for c in engage.comments(niche, v)[:100]] for v in posted},

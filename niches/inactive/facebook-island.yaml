@@ -12,6 +12,7 @@ series:
   never_name: ["c1b66def0b088abb", "130bbe259d9acb89", "bd0f7420995f1136"]   # scrambled: python -m autopilot.config <name>
   rival: {slug: tiny-island, name: "the YouTube island"}   # the race, see height.py: whoever climbs most in 7 days wins the week
   short_builds: true
+  first_threat: "This first plot belongs to this island alone: something keeps pulling it down just when it starts to climb. Work out what and why. Not a crow invasion, the YouTube island already had that one."
   story_slot: "12:00"           # 2 PM Eastern is a standalone story, 7 PM builds comments
   heights:                      # every follower lifts the island 10 m, the same goals as the other island so the race is fair
     - {subs: 50, name: "Cloud Line", what: "the island breaks through the clouds into endless sunshine, and a sleeping cloud whale floats there"}

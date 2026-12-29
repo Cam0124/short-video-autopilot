@@ -21,6 +21,7 @@ permissions:
 
 concurrency:
   group: ${{ inputs.tag && 'produce' || 'meta' }}  # posting changes the story state, so it waits for a running episode
+  queue: max
 
 jobs:
   meta:

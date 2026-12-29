@@ -63,7 +63,10 @@ def social(niche, platform: str, now: datetime) -> dict:
     if got and got[0].get("currentFollowers") is not None:
         data["channel"].append({"at": _stamp(now), "subscribers": int(got[0]["currentFollowers"]), "views": 0})
     reply = zernio._json(zernio._call(niche, "GET", "/analytics", params={"accountId": account, "platform": platform, "limit": 100}))
-    for p in reply.get("posts", []):
+    posts = reply.get("posts", [])
+    print(f"{niche.slug}-{platform}: {len(posts)} posts, analytics access={reply.get('hasAnalyticsAccess')} off={reply.get('analyticsOff')} "
+          f"followers known={bool(got)} fields={sorted(posts[0]) if posts else sorted(reply)}")
+    for p in posts:
         per = next((x for x in p.get("platforms") or p.get("platformAnalytics") or [] if x.get("platform") == platform), {})
         a, published = per.get("analytics") or p.get("analytics"), p.get("publishedAt")
         ident = p.get("latePostId") or p.get("postId") or p.get("_id")

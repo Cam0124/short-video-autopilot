@@ -21,7 +21,7 @@ from pydantic.json_schema import SkipJsonSchema
 
 from . import designer, height, hud, llm, plot, publish, sound, state, viewers
 from .assemble import MIN_SECONDS, _pick_music, scene_spans
-from .config import ROOT, Niche
+from .config import ROOT, Niche, villagers_from
 from .voice import Word, duration
 
 RENDER3D = ROOT / "render3d"
@@ -335,6 +335,15 @@ RULES = [  # always say plainly that subscribing adds you to the village
 RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built, and subscribers join "
               "the village with their name overhead. Subscriptions private? Comment 'add me'. (Rude or private stuff is skipped.)")
 ADD_ME_PINNED = "Subscribed but your name isn't in the village? Comment 'add me'."
+# an island whose platform doesn't say who follows it (villagers_from without youtube): people join by asking
+ASK_RULES = [
+    ("Your ideas fight back: the most liked comment gets built.", "Comment 'add me' and you join the village, with your name overhead."),
+    ("We bring the danger. The most liked comment gets built.", "Follow to lift our island. Comment 'add me' to live here."),
+    ("Your comments build this island. The most liked goes next.", "Comment 'add me' to join the village. Your name floats above you."),
+]
+ASK_RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built. Every follower lifts the "
+                  "island 10 metres. Comment 'add me' to join the village with your first name overhead. (Rude or private stuff is skipped.)")
+ASK_PINNED = "Want your name in the village? Comment 'add me'."
 FALLBACK_QUESTION = "What should we build next?"
 
 
@@ -343,16 +352,16 @@ def _open_question(q: str) -> bool:
     return bool(re.search(r"\?\s*$", q)) and 3 <= len(q.split()) <= 12 and not re.search(r"\bor\b|\b[AB]:|^(do|does|did|is|are|can|will|would) ", q, re.I)
 
 
-def _add_rules(ep: DesignedEpisode, day: int) -> None:
+def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False) -> None:
     """The welcome, the rules and the call for ideas are the same promise every day, so code writes them. The question comes last."""
     top = [i for i, b in enumerate(ep.scenes) if b.from_comment == 0]
-    built, join = RULES[day % len(RULES)]
+    built, join = (ASK_RULES if ask else RULES)[day % len(RULES)]
     has_build = any(ep.scenes[i].event == "build" and ep.scenes[i].build != "none" for i in top)
     # a standalone story keeps its reveal whole: the rules come after the last beat, and the welcome before the tension starts
     story = ep.plot is None
     ep.scenes.insert(len(ep.scenes) - (0 if story else 2), Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
                               pop="The rules"))
-    block = [Beat(narration=join, shot="crowd", pop="SUBSCRIBE = VILLAGER")]
+    block = [Beat(narration=join, shot="crowd", pop="COMMENT: ADD ME" if ask else "SUBSCRIBE = VILLAGER")]
     if ep.newcomers:
         block.insert(0, Beat(narration=viewers.welcome(ep.newcomers), shot="crowd", event="join", pop=f"+{len(ep.newcomers)} villager{'s' * (len(ep.newcomers) > 1)}"))
     # right after the top comment came to life and got its reaction, or a bit past halfway
@@ -360,8 +369,8 @@ def _add_rules(ep: DesignedEpisode, day: int) -> None:
     spot = max(min(spot, len(ep.scenes) - 3), min(4 if ep.short else 6, len(ep.scenes) - 3))
     ep.scenes[spot:spot] = block
     ep.scenes.append(Beat(narration=f"{ep.question} One word is enough!", shot="establish"))
-    ep.description = f"{ep.description}\n\n{ep.question} The most liked comment gets built.\n\n{RULES_TEXT}"
-    ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! {ADD_ME_PINNED}"
+    ep.description = f"{ep.description}\n\n{ep.question} The most liked comment gets built.\n\n{ASK_RULES_TEXT if ask else RULES_TEXT}"
+    ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! {ASK_PINNED if ask else ADD_ME_PINNED}"
 
 
 def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[str]:
@@ -491,7 +500,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     ep.newcomers = [crowd["people"][k]["name"] for k in crowd["new"]]
     ep.used_comments = [ideas[i]["id"] for i in sorted({b.from_comment for b in ep.scenes if b.from_comment >= 0 and b.event != "none"})]
     ep.designs = designer.design([(b.custom_name or "strange thing", b.custom_look or b.narration) for b in ep.scenes if _is_custom(b)])
-    _add_rules(ep, w["day"])
+    _add_rules(ep, w["day"], ask="youtube" not in villagers_from(niche))
     ep.topic = f"Day {w['day'] + 1}"
     ep.hashtags = list(dict.fromkeys(ep.hashtags + niche.hashtags))[:8]
     return ep, ideas

@@ -35,6 +35,7 @@ class Niche:
     review_until: str | None = None  # ISO date; videos need approval until this date
     posting_times: list[str] = field(default_factory=lambda: ["12:00", "19:00"])
     making_times: list[str] = field(default_factory=list)  # UTC, when its episode is made; only scripts/due_niches.py reads it
+    start_fresh: bool = False  # a new series with no saved story yet (scripts/private_state.py); take it out after the first episode
     timezone: str = "America/Denver"
     target_seconds: int = 65
     kokoro_voice: str = "am_michael"  # free voice: am_adam, am_eric, am_liam, am_onyx, af_heart, af_bella, af_nova...

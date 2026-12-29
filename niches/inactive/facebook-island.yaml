@@ -7,7 +7,7 @@ tone: playful, dramatic, fast, cozy-game energy, speaks to the viewer as "you"
 visual_style: cozy isometric 3D diorama, tiny floating island in the sky, soft clay-like miniature look, warm sunset light, tilt-shift depth of field, vibrant colors
 series:
   renderer: world3d
-  start: {size: 0.35, coins: 0, villagers: 6}
+  start: {size: 0.35, coins: 0, villagers: 6}   # coins stay at 0: there is no money on the islands
   villagers_from: [facebook]   # Facebook doesn't say who follows, so people join by commenting "add me"; first names only
   never_name: ["c1b66def0b088abb", "130bbe259d9acb89", "bd0f7420995f1136"]   # scrambled: python -m autopilot.config <name>
   rival: {slug: tiny-island, name: "the YouTube island"}   # the race, see height.py: whoever climbs most in 7 days wins the week
@@ -52,3 +52,4 @@ review_until: "2026-12-23"
 posting_times: ["12:00", "17:00"]   # America/Denver = 2 PM and 7 PM Eastern
 making_times: ["16:45", "21:45"]    # UTC, about 2 hours before; the cron lines in produce.yml must match
 timezone: America/Denver
+start_fresh: true   # remove after Day 1, so that a lost story can never quietly start over

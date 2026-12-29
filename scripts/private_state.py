@@ -60,7 +60,10 @@ def pull() -> None:
         found = copies(rel, name)
         if not found:
             if name.startswith("story."):
-                sys.exit(f"no saved copy of {name}")
+                if "\nstart_fresh: true" not in (ROOT / "niches" / f"{path.stem}.yaml").read_text():
+                    sys.exit(f"no saved copy of {name}")
+                path.write_text('{"videos": []}')  # a new island: its first run saves the first copy
+                print(f"[state] {name} starts fresh")
             continue
         data = gh("-H", "Accept: application/octet-stream", f"repos/{{owner}}/{{repo}}/releases/assets/{found[0]['id']}")
         json.loads(data)

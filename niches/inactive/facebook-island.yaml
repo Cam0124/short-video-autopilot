@@ -1,0 +1,54 @@
+# Facebook's own island. It races the YouTube island (tiny-island.yaml) and shares no villagers with it (Cameron, Dec 28).
+name: You Build This Island
+format: series
+description: a "comments decide" story series where Facebook viewers steer their own tiny floating island, racing the YouTube island
+audience: people of all ages who like cozy worlds, silly stories and having a say in what happens next
+tone: playful, dramatic, fast, cozy-game energy, speaks to the viewer as "you"
+visual_style: cozy isometric 3D diorama, tiny floating island in the sky, soft clay-like miniature look, warm sunset light, tilt-shift depth of field, vibrant colors
+series:
+  renderer: world3d
+  start: {size: 0.35, coins: 0, villagers: 6}
+  villagers_from: [facebook]   # Facebook doesn't say who follows, so people join by commenting "add me"; first names only
+  never_name: ["c1b66def0b088abb", "130bbe259d9acb89", "bd0f7420995f1136"]   # scrambled: python -m autopilot.config <name>
+  rival: {slug: tiny-island, name: "the YouTube island"}   # the race, see height.py: whoever climbs most in 7 days wins the week
+  short_builds: true
+  story_slot: "12:00"           # 2 PM Eastern is a standalone story, 7 PM builds comments
+  heights:                      # every follower lifts the island 10 m, the same goals as the other island so the race is fair
+    - {subs: 50, name: "Cloud Line", what: "the island breaks through the clouds into endless sunshine, and a sleeping cloud whale floats there"}
+    - {subs: 100, name: "Kite Bazaar", what: "a floating market of giant kites where sky traders swap strange things"}
+    - {subs: 250, name: "Rainbow Bridges", what: "rainbows are solid enough to walk on and lead to other floating islands"}
+    - {subs: 500, name: "Thunder Gardens", what: "storm clouds grow lightning flowers that can power anything"}
+    - {subs: 1000, name: "Aurora Sea", what: "the northern lights are a sea you can sail on"}
+    - {subs: 2500, name: "Star Harbor", what: "falling stars can be caught in nets and planted"}
+    - {subs: 10000, name: "Moon Porch", what: "the island docks at the moon's front porch"}
+  counter_label: ""
+  counter_start: "DAY 1"
+  bible: |
+    Premise: You wake up on a tiny floating island in the sky with one palm tree and a small wooden crate. Far off floats another island,
+    already higher than ours: the YouTube island. Ours belongs to Facebook, it starts at the bottom, and it wants to overtake.
+    The show brings the trouble: a running plot where something is coming for the island. Viewers decide how to defend it.
+    Every part ends on an open question. The most liked comment gets built in the next part, whatever the idea, and the island grows or suffers from it.
+    Hero: "you", the island's ruler, never shown. Sidekick: Pip, a round orange chick with a tiny blue scarf. He is the twin of the chick on
+    the YouTube island, who is also called Pip, because their mother only had one idea. He can't stand being second.
+    Villagers: little round people who live on the island. Anyone who comments "add me" is a villager with their name over their head.
+    Counter: day number, villagers and height. There is no money on the island: builds just happen, and losses are buildings, not coins.
+    Long-term goal: climb past the YouTube island and grow into a floating kingdom. The rivalry is friendly: teasing, never mean, and no real people.
+    Every part ends with a twist, then an open problem that many different ideas could solve.
+topic_feeds: []
+topic_keywords: []
+voice_id: CHANGE_ME
+gemini_voice: Puck
+kokoro_voice: am_fenrir
+kokoro_speed: 1.0
+upload_post_profile: facebook-island
+platforms: [facebook]
+zernio_accounts: {facebook: You Build This Island}   # the Page's name; it may post nowhere else
+caption_color: "#FFE14D"
+accent_color: "#7BE07B"
+background: ["#0E1A3A", "#3A6EA5"]
+hashtags: [commentsdecide, story, island, gaming]
+banned_topics: [gore, real people, politics]
+review_until: "2026-12-23"
+posting_times: ["12:00", "17:00"]   # America/Denver = 2 PM and 7 PM Eastern
+making_times: ["16:45", "21:45"]    # UTC, about 2 hours before; the cron lines in produce.yml must match
+timezone: America/Denver

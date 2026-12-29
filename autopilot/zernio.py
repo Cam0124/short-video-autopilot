@@ -12,7 +12,7 @@ from pathlib import Path
 
 import requests
 
-from .config import Niche, niche_env
+from .config import Niche, never_named, niche_env
 
 API = "https://zernio.com/api/v1"
 PLATFORMS = ("instagram", "facebook")
@@ -128,11 +128,12 @@ def comments(niche: Niche, platform: str, post_id: str) -> list[dict]:
     for c in found:
         who = c.get("from") or {}
         name = who.get("username") or who.get("name") or ""
+        hidden = never_named(niche, name, who.get("name"))  # checked on the full name, before it is cut
         if platform == "facebook":
             name = name.split()[0] if name.split() else ""  # Facebook gives real full names: show only the first one
         ident = who.get("id") or who.get("username")
-        out.append({"platform": platform, "post_id": post_id, "id": c["id"], "user": name,
-                    "user_id": f"{platform}:{ident}" if ident else "", "own": bool(who.get("isOwner")) or ours in (_plain(who.get("username") or ""), _plain(who.get("name") or "")),
+        out.append({"platform": platform, "post_id": post_id, "id": c["id"], "user": "" if hidden else name,
+                    "user_id": f"{platform}:{ident}" if ident and not hidden else "", "own": bool(who.get("isOwner")) or ours in (_plain(who.get("username") or ""), _plain(who.get("name") or "")),
                     "text": c.get("message") or "", "likes": c.get("likeCount") or 0})
     return out
 
@@ -169,6 +170,11 @@ if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connec
             sys.exit(1)
     for a in accounts(n):
         print(shown(n, a))
+        try:
+            got = _json(_call(n, "GET", "/accounts/follower-stats", params={"accountIds": a["_id"]})).get("accounts", [])
+            print(f"  followers: {[x.get('currentFollowers') for x in got]}")
+        except Exception as exc:
+            print(f"  followers: {str(exc)[:200]}")
     for v in state.load(n.slug)["videos"][-6:]:
         for platform in PLATFORMS:
             if pid := (v.get("post_ids") or {}).get(platform):

@@ -29,6 +29,7 @@ permissions:
 
 concurrency:
   group: produce
+  queue: max   # without this a third waiting run throws out the second, and an episode is lost
   cancel-in-progress: false
 
 jobs:

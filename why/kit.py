@@ -3,8 +3,8 @@ An episode imports this, builds its shots and calls render(). Everything is made
 import bpy, bmesh, math, random, sys, os, time, json
 import numpy as np
 from mathutils import Vector, Matrix, Euler, noise
-STYLE = os.environ.get('STYLE', 'felt')
-FPS = 24
+STYLE = os.environ.get('STYLE', 'toy')   # glossy toys; the ducks are fluffy in every style
+FPS = 24   # an episode can set its own: "fps" in its json
 R = random.Random(7)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scn = bpy.context.scene
@@ -24,7 +24,8 @@ def lin(h, k=1.0):
 
 # ---------- materials ----------
 BOIL = []   # noise nodes that jump every other frame, like clay touched between photos
-def mat(name, color, gloss=.35, bump=1.0, sss=.0, emit=0, rough=None, alpha=None):
+def mat(name, color, gloss=.35, bump=1.0, sss=.0, emit=0, rough=None, alpha=None, look=None):
+    T, C, F = ((look or STYLE) == s for s in ('toy', 'clay', 'felt'))
     m = bpy.data.materials.new(name); m.use_nodes = True
     nt = m.node_tree; N, L = nt.nodes, nt.links
     b = next(n for n in N if n.type == 'BSDF_PRINCIPLED')
@@ -50,7 +51,6 @@ def mat(name, color, gloss=.35, bump=1.0, sss=.0, emit=0, rough=None, alpha=None
         b.inputs['Roughness'].default_value = rough if rough is not None else gloss
         b.inputs['Coat Weight'].default_value = .35 if gloss < .5 else 0; b.inputs['Coat Roughness'].default_value = .12
         b.inputs['Subsurface Weight'].default_value = sss; b.inputs['Subsurface Radius'].default_value = (.08, .05, .035); b.inputs['Subsurface Scale'].default_value = .6
-        if bump: L.new(bump_(noise_(26, 2).outputs[0], .06, .02).outputs[0], b.inputs['Normal'])
     elif C:
         b.inputs['Roughness'].default_value = rough if rough is not None else .52
         b.inputs['Specular IOR Level'].default_value = .42
@@ -82,11 +82,13 @@ def mat(name, color, gloss=.35, bump=1.0, sss=.0, emit=0, rough=None, alpha=None
     return m
 
 M = {k: mat(k, v, gloss=.55 if k in ('grass', 'hill', 'dirt', 'path', 'trunk', 'leaf', 'brick', 'cloud') else .32, sss=.15 if k in ('white', 'beak', 'foot', 'cloud') else 0) for k, v in PAL.items()}
+PLUSH = dict(white='#f6f1e6', beak='#f2922e', foot='#ee8428', head='#2f7f5a', body2='#a08873', ring='#f5f2ea')   # what ducks are made of
 M['black'] = mat('black', '#0c0a0c', gloss=.12, bump=0, rough=.12)
 M['eye'] = mat('eye', '#ffffff', gloss=.12, bump=0, rough=.18)
 M['lid'] = mat('lid', {'toy': '#f3b877', 'clay': '#e8b27c', 'felt': '#eab583', 'paper': '#ffc58a'}[STYLE])
 M['ring'] = mat('ring', '#f5f2ea')
 M['glass'] = mat('glass', PAL['glass'], gloss=.05, bump=0, rough=.1, emit=.25 if not F and not P else .5)
+M.update({k: mat(k, v, look='felt') for k, v in PLUSH.items()})
 M['tuft'] = mat('tuft', PAL['grass'], gloss=.6)
 M['tuft2'] = mat('tuft2', {'toy': '#8fd14f', 'clay': '#a9c45e', 'felt': '#9cc46f', 'paper': '#a7d59b'}[STYLE], gloss=.6)
 M['pink'] = mat('pink', '#ff7aa8'); M['yellow'] = mat('yellow', '#ffd23f'); M['bread'] = mat('bread', '#d99a52')
@@ -185,7 +187,7 @@ def fuse(build, voxel, smooth=6, faces=None, lumps=0):
 
 FIB = {}
 def fibre(m):
-    if not F: return m
+    if m.name.split('.')[0] not in PLUSH and not F or not any(n.type == 'BSDF_PRINCIPLED' for n in m.node_tree.nodes): return m
     if m.name not in FIB:
         c = m.copy(); nt = c.node_tree; out = next(n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'); b = next(n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED')
         tr, mx = nt.nodes.new('ShaderNodeBsdfTranslucent'), nt.nodes.new('ShaderNodeMixShader'); tr.inputs[0].default_value = b.inputs['Base Color'].default_value; mx.inputs[0].default_value = .5
@@ -199,7 +201,7 @@ def strands(me, count, length, width, seed=0, curl=.6, up=0, skip=(), clear=()):
     co = np.empty(len(me.vertices) * 3, 'f'); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
     a, b, c = co[tri[:, 0]], co[tri[:, 1]], co[tri[:, 2]]; nr = np.cross(b - a, c - a); area = np.linalg.norm(nr, axis=1); nr /= area[:, None] + 1e-9
     w = area.copy()
-    bad = [i for i, m in enumerate(me.materials) if m and m.name in skip]; w[np.isin(mi, bad)] = 0
+    bad = [i for i, m in enumerate(me.materials) if m and m.name.split('.')[0] in skip]; w[np.isin(mi, bad)] = 0
     pick = rng.choice(n, count, p=w / w.sum()); u, v = rng.random((2, count)); f = u + v > 1; u[f], v[f] = 1 - u[f], 1 - v[f]
     p = a[pick] + (b - a)[pick] * u[:, None] + (c - a)[pick] * v[:, None]; nn = nr[pick]
     if up: nn = nn * (1 - up) + np.array([0, 0, 1.]) * up
@@ -243,14 +245,20 @@ def bill(g, open_=0.):
     g.ball((0, -.63, .945), (.135, .185, .055), 'beak', (.10, 0, 0), seg=24, shape=flat)
     g.ball((0, -.60, .902), (.115, .15, .034), 'beak', (.16 + open_, 0, 0), seg=20, shape=flat)
     for s in (-1, 1): g.ball((s * .035, -.655, 1.000), (.009, .016, .006), 'black', seg=8)
+EYE = 48 if T else 24
 def eyes(g, lid=.45, look=(0, 0)):
     for s, e in zip((-1, 1), EYES):
-        g.ball(e, .098, 'eye', seg=24 if not P else 20, smooth=True)
+        if lid >= .85:   # shut: one round lid with a lash line, as a pupil would poke through
+            g.ball(e, .104, 'lid', seg=EYE, smooth=True)
+            arc = [Vector(e) + .106 * Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b))) for a, b in ((q, -.08 - .34 * math.cos(q)) for q in np.linspace(-1.15, 1.15, 11))]
+            for p, q in zip(arc, arc[1:]): g.tube(p, q, .0085, 'black', seg=8)
+            continue
+        g.ball(e, .098, 'eye', seg=EYE, smooth=True)
         d = Vector((s * .05 + look[0], -1, .02 + look[1])).normalized()
-        g.ball(Vector(e) + d * .050, (.063, .063, .063), 'black', seg=20, smooth=True)
+        g.ball(Vector(e) + d * .050, (.063, .063, .063), 'black', seg=EYE, smooth=True)
         g.ball(Vector(e) + d * .106 + Vector((.02, 0, .012)), .013, 'eye', seg=8, smooth=True)
         # the lid is the front half of a slightly bigger ball, turned down over the eye
-        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=.104)
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=EYE, v_segments=EYE // 2, radius=.104)
         bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(0, 0, 0), plane_no=(0, 0, 1), clear_inner=True)
         bmesh.ops.transform(bm, matrix=Matrix.Translation(e) @ Euler((lid * 1.9 - .68, s * .10, 0)).to_matrix().to_4x4(), verts=bm.verts)
         me = bpy.data.meshes.new('lid'); bm.to_mesh(me); bm.free(); g.add(me, 'lid')
@@ -301,7 +309,7 @@ def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., ba
         feet(g, fly is not None)
         if bar: g.tube((-.26, .27, -.10), (.26, .27, -.10), .022, 'trunk')
     me = g.mesh('duck')
-    if F and part != 'eyes':
+    if part != 'eyes':
         big = 60000 if part == 'body' else 26000
         fur = [strands(me, big if hero else 4000, .038 if hero else .05, .0013 if hero else .004, curl=.9, skip=('eye', 'black', 'lid', 'beak', 'foot', 'trunk'), clear=[(e, .118) for e in EYES])]
         if part != 'wings': fur.append(strands(me, 30000 if hero else 900, .012, .0009, skip=('eye', 'black', 'white', 'head', 'body2', 'ring', 'lid', 'trunk')))
@@ -410,8 +418,8 @@ def tree(seed):
     def crown(g):
         for k in range(13):
             a = q.uniform(0, math.tau); z = q.uniform(0, 1); g.ball((math.cos(a) * (1.0 - .55 * z), math.sin(a) * (1.0 - .55 * z), 2.5 + z * 1.7), q.uniform(.6, .9), 'leaf', seg=16)
-    me = fuse(crown, .09, 3, faces=260 if P else None, lumps=.10 if not P else 0); g = Geo(); g.slot('leaf'); g.add(me, 'leaf'); g.tube((0, 0, -.2), (0, 0, 2.4), .24, 'trunk', .16, 14); m = g.mesh('tree')
-    return join([m, strands(m, 9000, .15, .016, skip=('trunk',))], 'tree') if F else join([m, strands(m, 16000, .16, .035, curl=.9, skip=('trunk',))], 'tree') if T else m
+    me = fuse(crown, .07, 8) if T else fuse(crown, .09, 3, faces=260 if P else None, lumps=.10 if not P else 0); g = Geo(); g.slot('leaf'); g.add(me, 'leaf'); g.tube((0, 0, -.2), (0, 0, 2.4), .24, 'trunk', .16, 14); m = g.mesh('tree')
+    return join([m, strands(m, 9000, .15, .016, skip=('trunk',))], 'tree') if F else m
 @kept
 def pine(seed):
     g = Geo(); g.tube((0, 0, -.2), (0, 0, 1.2), .2, 'trunk')
@@ -421,14 +429,14 @@ def pine(seed):
 def cloud(seed):
     q = random.Random(seed)
     def puff(g):
-        for k in range(12): x = q.uniform(-2.6, 2.6); g.ball((x, q.uniform(-.6, .6), q.uniform(0, .9) * (1 - abs(x) / 3.2)), q.uniform(.6, 1.15) * (1 - abs(x) / 5), 'cloud', seg=14)
+        for k in range(12): x = -2.1 + k * .38 + q.uniform(-.15, .15) if T else q.uniform(-2.6, 2.6); g.ball((x, q.uniform(-.6, .6), q.uniform(0, .9) * (1 - abs(x) / 3.2)), q.uniform(.6, 1.15) * (1 - abs(x) / 5), 'cloud', seg=14)
     if P:
         g = Geo()
         for k in range(9):
             x = -2.4 + k * .6 + q.uniform(-.1, .1); rr = (1.25 - .38 * abs(x) / 1.2 * .8) * q.uniform(.85, 1.1); y = -.18 * (k % 3); g.tube((x, y - .02, .2 * rr), (x, y + .02, .2 * rr), max(.45, rr), 'cloud', seg=40)
         for x in (-1.1, 1.1): g.tube((x, 0, .8), (x, 0, 40), .018, 'rope')
         return g.mesh('cloud')
-    m = fuse(puff, .13, 4, faces=170 if P else None, lumps=.12 if not P else 0); m.materials.clear(); m.materials.append(M['cloud'])
+    m = fuse(puff, .07, 14) if T else fuse(puff, .13, 4, faces=170 if P else None, lumps=.12 if not P else 0); m.materials.clear(); m.materials.append(M['cloud'])
     return join([m, strands(m, 26000, .3, .012, curl=1.4)], 'cloud') if F else m
 
 ROPE = obj(bpy.data.meshes.new('rope'), 'rope'); ROPE.data.materials.append(M['rope'])
@@ -446,7 +454,7 @@ def ropes(pairs, r=.018):
 
 # ---------- light and camera ----------
 world = bpy.data.worlds.new('w'); scn.world = world; world.use_nodes = True; nt = world.node_tree; N, L = nt.nodes, nt.links
-SKY = {'toy': ('#fff3da', '#9fdcff', '#2f8fe8'), 'clay': ('#ffe2b8', '#a9dcec', '#58a9d6'), 'felt': ('#eef6f4', '#bfe2ef', '#74b8dc'), 'paper': ('#fff3da', '#ffe0c0', '#f7a98a')}[STYLE]
+SKY = {'toy': ('#c4e8fb', '#9ad8fb', '#3f9cec'), 'clay': ('#ffe2b8', '#a9dcec', '#58a9d6'), 'felt': ('#eef6f4', '#bfe2ef', '#74b8dc'), 'paper': ('#fff3da', '#ffe0c0', '#f7a98a')}[STYLE]
 tc, sep, ramp = N.new('ShaderNodeTexCoord'), N.new('ShaderNodeSeparateXYZ'), N.new('ShaderNodeValToRGB')
 L.new(tc.outputs['Generated'], sep.inputs[0]); L.new(sep.outputs[2], ramp.inputs[0])
 e = ramp.color_ramp.elements; e[0].position = .0; e[0].color = lin(SKY[0]); e[1].position = .75; e[1].color = lin(SKY[2]); x = e.new(.22); x.color = lin(SKY[1])
@@ -478,7 +486,7 @@ cy.max_bounces = 5; cy.diffuse_bounces = 3; cy.glossy_bounces = 2; cy.transmissi
 r.resolution_x, r.resolution_y, r.resolution_percentage = 1080, 1920, 75; r.use_persistent_data = False
 r.image_settings.file_format = 'JPEG'; r.image_settings.quality = 96
 scn.view_settings.view_transform = 'Khronos PBR Neutral'
-scn.view_settings.exposure = {'toy': .28, 'clay': .5, 'felt': .42, 'paper': .22}[STYLE]
+scn.view_settings.exposure = {'toy': .10, 'clay': .5, 'felt': .42, 'paper': .22}[STYLE]
 
 def render(pose, total):
     """python episode.py <out dir> <first> <last> [step], or --at 10,20,30; --scale and --spp for drafts"""
@@ -488,7 +496,7 @@ def render(pose, total):
         x = raw.pop(0)
         if x in ('--at', '--scale', '--spp', '--build', '--store'): f[x[2:]] = raw.pop(0)
         else: a.append(x)
-    r.resolution_percentage = int(f.get('scale', 85)); cy.samples = int(f.get('spp', 28)); os.makedirs(a[0], exist_ok=True)
+    r.resolution_percentage = int(f.get('scale', 100)); cy.samples = int(f.get('spp', 28)); os.makedirs(a[0], exist_ok=True)
     if 'build' in f:   # touch every frame once so every pose is in the store
         for fr in range(total): s = time.time(); pose(fr); fr % 60 == 0 and print('posed', fr, len(KEPT), round(time.time() - s, 1), round(time.time()), flush=True)
         print('writing', flush=True)
@@ -505,3 +513,18 @@ class Hero:
         s.body.data = duck(None if fly is None else 0., .45, (0, 0), True, mallard, op, bar and fly is not None, 'body')
         s.eyes.data = duck(None, round(lid, 2), (round(lx, 2), round(ly, 2)), True, part='eyes'); s.wings.hide_render = fly is None
         if fly is not None: s.wings.data = duck(fly, .45, (0, 0), True, mallard, part='wings')
+
+# ---------- shared by the glossy episodes ----------
+def skin(g, loops, m, close=True, smooth=True):   # a surface through loops of points
+    vs = [[g.bm.verts.new(p) for p in l] for l in loops]; n = len(loops[0]); fs = []
+    for a, b in zip(vs, vs[1:]):
+        for i in range(n if close else n - 1): fs.append(g.bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])))
+    g._paint(fs, m, smooth)
+def matte(name, color):   # no shine at all, for backdrops
+    m = mat(name, color, rough=.75); m.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 0; M[name] = m; return m
+def backdrop(m, half=60, back=3.2, front=-9):   # a studio floor that curves up into its wall
+    g = Geo(); prof = [(front, 0), (back, 0)] + [(back + 2.2 * math.sin(a), 2.2 - 2.2 * math.cos(a)) for a in np.linspace(.15, math.pi / 2, 10)] + [(back + 2.2, 16)]
+    skin(g, [[(x, y, z) for y, z in prof] for x in (-half, half)], m, close=False); return g.mesh('stage')
+@kept
+def look(lid, lx=0., ly=0., size=1.):   # a pair of eyes around the origin, facing -Y
+    g = Geo(); eyes(g, lid, (lx, ly)); bmesh.ops.transform(g.bm, matrix=Matrix.Diagonal((size, size, size, 1)) @ Matrix.Translation((0, .475, -1.075)), verts=g.bm.verts); return g.mesh('look')

@@ -1,0 +1,23 @@
+{
+ "channel": [
+  {
+   "at": "2026-12-29T15:06:24+00:00",
+   "subscribers": 1,
+   "views": 987
+  }
+ ],
+ "videos": {
+  "LK21aOzqwXU": {
+   "snapshots": [
+    {
+     "at": "2026-12-29T15:06:24+00:00",
+     "views": 996,
+     "likes": 18,
+     "comments": 0
+    }
+   ],
+   "title": "How many ducks would it take to lift a house?",
+   "published": "2026-12-28T17:00:21Z"
+  }
+ }
+}

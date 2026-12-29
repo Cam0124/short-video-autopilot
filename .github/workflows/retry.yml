@@ -3,9 +3,10 @@ name: Retry failed video run
 # Most failures so far were Gemini being busy or timing out. Re-run a failed
 # "Produce videos" run ONCE, a few minutes later. A second failure is left for
 # the scheduled Claude check (or you) to fix, so a real bug can't burn minutes.
+# The Why Department: only when nothing but render jobs failed, as a second "post" could upload a video twice. Finished parts are kept.
 on:
   workflow_run:
-    workflows: ["Produce videos"]
+    workflows: ["Produce videos", "The Why Department"]
     types: [completed]
 
 permissions:
@@ -21,7 +22,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
+          WORKFLOW: ${{ github.event.workflow_run.name }}
         run: |
+          if [ "$WORKFLOW" = "The Why Department" ]; then
+            failed=$(for page in 1 2; do
+              gh api "repos/${{ github.repository }}/actions/runs/$RUN_ID/jobs?per_page=100&page=$page" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .name'
+            done)
+            echo "$failed"
+            if [ -z "$failed" ] || grep -qv '^render' <<< "$failed"; then echo "Not only render jobs: left alone"; exit 0; fi
+          fi
           sleep 240
           gh api -X POST "repos/${{ github.repository }}/actions/runs/$RUN_ID/rerun-failed-jobs"
           echo "Re-running run $RUN_ID"

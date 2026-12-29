@@ -13,6 +13,8 @@ Make one, watch the whole video, compare neighbouring frames, then post:
     gh workflow run why.yml -f action=make -f name=<name> -f episode="$(tar cz <name>.json <name>.py <name>_film.py | base64 -w0)"
     gh workflow run why.yml -f action=post -f name=<name> -f when=<publish time, UTC>
 
+A new voice doesn't need a new render: `-f action=sound -f voices=Puck` with the same `name` and `episode` puts the recording from `voice-<name>` under the finished pictures.
+
 `kit.py` builds every model once (`--build`) and the render machines share it. Built separately, trees and fur differ a little on each machine and seem to boil.
 
 A render is shared out in about 96 short jobs (`split.py`): 18 machines at a time when it starts between 22:30 and 10:30 UTC, 12 otherwise, so the island episodes and small checks always get machines. If only render jobs fail, `retry.yml` runs those again once and the finished parts are kept.

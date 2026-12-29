@@ -451,7 +451,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     nid = w["next_id"]
     story = "\n".join(f"Day {i+1}: {s}" for i, s in enumerate(ser.get("story", [])[-12:])) or "(nothing yet)"
     bible = niche.series.get("bible", niche.description)
-    arc = None if alone else plot.current(ser, niche.name, bible, story, listing, pace=2 if niche.series.get("story_slot") else 1)
+    arc = None if alone else plot.current(ser, niche.name, bible, story, listing, pace=2 if niche.series.get("story_slot") else 1,
+                                             first=niche.series.get("first_threat", ""))
     system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
     # the running mystery lives in the private story state, so its answer isn't public. A new one can come from a local file
     # (ISLAND_MYSTERY_FILE) and is carried into that state by the episode that first uses it.

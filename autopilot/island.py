@@ -96,6 +96,7 @@ class DesignedEpisode(WorldEpisode):
     people: dict[str, dict] = Field(default_factory=dict)  # named villagers by channel id, see viewers.gather
     newcomers: list[str] = Field(default_factory=list)     # names that join on screen in this episode
     used_comments: list[str] = Field(default_factory=list)
+    mystery: str = ""                                      # a new running mystery, carried once into the private story state
     short: bool = False                                    # a ~40 second comment build (series.short_builds), not padded to a minute
     height_seen: int = 0                                   # the height goal (in subscribers) this episode shows, see height.py
 
@@ -129,6 +130,11 @@ def _repair(ep: WorldEpisode) -> None:
         b.coins_change = 0  # no coins any more (Cameron, Dec 28)
         if b.event == "coins":
             b.event = "cheer"
+
+
+def _local_mystery() -> str:
+    path = os.environ.get("ISLAND_MYSTERY_FILE")
+    return Path(path).read_text().strip() if path and Path(path).is_file() else ""
 
 
 def _is_custom(b: Beat) -> bool:
@@ -438,8 +444,12 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     bible = niche.series.get("bible", niche.description)
     arc = None if alone else plot.current(ser, niche.name, bible, story, listing, pace=2 if niche.series.get("story_slot") else 1)
     system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
-    if niche.series.get("mystery"):  # the running mystery links both kinds of episode (Cameron, Dec 28)
-        system += MYSTERY.format(mystery=niche.series["mystery"].strip()) + (MYSTERY_STORY if alone else MYSTERY_BUILD)
+    # the running mystery lives in the private story state, so its answer isn't public. A new one can come from a local file
+    # (ISLAND_MYSTERY_FILE) and is carried into that state by the episode that first uses it.
+    new_mystery = "" if ser.get("mystery") else _local_mystery()
+    mystery = ser.get("mystery") or new_mystery
+    if mystery:  # the running mystery links both kinds of episode (Cameron, Dec 28)
+        system += MYSTERY.format(mystery=mystery.strip()) + (MYSTERY_STORY if alone else MYSTERY_BUILD)
     short = not alone and bool(niche.series.get("short_builds"))
     if short:
         system = _short_system(system)
@@ -469,6 +479,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         ep.question = FALLBACK_QUESTION
 
     ep = DesignedEpisode(**ep.model_dump(), short=short)
+    ep.mystery = new_mystery
     ep.height_seen = lift["subs"] if lift else 0
     for b in ep.scenes:
         if b.from_comment >= 0 and b.event == "build" and ideas[b.from_comment]["user"] != "a viewer":
@@ -500,6 +511,8 @@ def commit(niche: Niche, ep: WorldEpisode, new_world: dict) -> None:
     if isinstance(ep, DesignedEpisode):
         ser["people"] = ep.people
         ser["used_comments"] = (ser.get("used_comments", []) + ep.used_comments)[-200:]
+        if ep.mystery:
+            ser["mystery"] = ep.mystery
     if getattr(ep, "height_seen", 0):  # a height goal is shown once
         ser["height_seen"] = max(ser.get("height_seen", 0), ep.height_seen)
     ser["counter"] = f"DAY {new_world['day']}"

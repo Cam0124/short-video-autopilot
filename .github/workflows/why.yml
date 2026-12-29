@@ -14,7 +14,7 @@ on:
       action: { type: choice, options: [check, page, voice, make, post, hold], required: true }
       name: { description: "Episode name, letters and _ only" }
       episode: { description: "make: <name>.py, <name>_film.py and <name>.json (tar.gz, base64)" }
-      voices: { description: "voice: names, such as 'Algieba Despina'. make: the recording to use (empty = the free Kokoro voice)" }
+      voices: { description: "voice: names (Puck is the narrator). make: the recording to use (empty = the free Kokoro voice)" }
       frames: { description: "make: a draft release that already has frames.tar, to skip the 3D part" }
       when: { description: "post: publish time, such as 2026-12-29T00:00:00Z" }
 

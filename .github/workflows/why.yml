@@ -6,12 +6,13 @@ name: The Why Department
 #   voice  read the script aloud with one or more of Google's voices, into the draft release voice-<name>. They share the island's free
 #          quota, so do this between the island's second run of the day and 07:00 UTC
 #   make   voice, 3D and sound; the video waits in the draft release why-<name>. Best started between 22:30 and 10:30 UTC (see split.py)
+#   sound  give the video in why-<name> a new soundtrack from the recording in voice-<name>, without drawing anything again
 #   post   upload the video from why-<name>, public at `when`, or private without it
 #   hold   take a video that isn't public yet off the schedule (name = its YouTube id)
 on:
   workflow_dispatch:
     inputs:
-      action: { type: choice, options: [check, page, voice, make, post, hold], required: true }
+      action: { type: choice, options: [check, page, voice, make, sound, post, hold], required: true }
       name: { description: "Episode name, letters and _ only" }
       episode: { description: "make: <name>.py, <name>_film.py and <name>.json (tar.gz, base64)" }
       voices: { description: "voice: names (Puck is the narrator). make: the recording to use (empty = the free Kokoro voice)" }
@@ -28,7 +29,7 @@ env:
 
 jobs:
   channel:
-    if: inputs.action != 'make' && inputs.action != 'voice'
+    if: contains(fromJson('["check", "page", "post", "hold"]'), inputs.action)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -71,6 +72,27 @@ jobs:
           ls out/*.wav
           gh release view "voice-$NAME" >/dev/null 2>&1 || gh release create "voice-$NAME" --title "Voice: $NAME" --notes "Never publish this release." --draft
           gh release upload "voice-$NAME" out/* --clobber
+
+  sound:
+    if: inputs.action == 'sound'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env: { VOICE: "${{ inputs.voices }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: bash scripts/install_ffmpeg.sh && pip install -q -r requirements.txt
+      - run: |
+          mkdir episode
+          jq -r .inputs.episode "$GITHUB_EVENT_PATH" | base64 -d | tar xz -C episode
+          gh release download "voice-$NAME" -p "$NAME-$VOICE.*" -D take
+          gh release download "why-$NAME" -p "$NAME.mp4" -D old
+          jq -s '.[0] + (.[1] | {times, words, total, voice})' "episode/$NAME.json" "take/$NAME-$VOICE.json" > new.json
+          mv new.json "episode/$NAME.json" && mv "take/$NAME-$VOICE.wav" "episode/$NAME.wav"
+          python why/voice.py --retime "episode/$NAME"
+          python why/film.py --sound "old/$NAME.mp4" "episode/$NAME" "$NAME.mp4"
+          gh release upload "why-$NAME" "$NAME.mp4" "episode/$NAME.json" --clobber
 
   build:   # everything is built once, so the same tree and fur are in every frame
     if: inputs.action == 'make'

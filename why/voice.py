@@ -71,6 +71,8 @@ def retime(base: Path) -> None:
     """Speeds lines of a recording up or down, at the same pitch: "tempo" in the json, such as {"all": 1.08, "end": 0.8}."""
     ep = json.loads(base.with_suffix(".json").read_text())
     tempo = ep.get("tempo") or {}
+    if not tempo:   # leave the recording exactly as it is
+        return
     audio, rate = sf.read(base.with_suffix(".wav"))
     parts, times, words, at, was, n = [], [], [], 0.0, 0.0, 0
     for (key, begin, end), (_, text, _) in zip(ep["times"], ep["lines"]):

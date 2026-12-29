@@ -102,11 +102,25 @@ def text(d, xy, words, size, fill, edge):
     d.text(xy, words, font=font, fill=fill, anchor="mm", stroke_width=edge, stroke_fill=INK)
 
 
-def film(frames: Path, base: Path, out: Path) -> None:
-    ep = json.loads(base.with_suffix(".json").read_text())
+def episode_code(base: Path):
     spec = importlib.util.spec_from_file_location("episode_film", base.with_name(base.name + "_film.py"))
     episode = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(episode)
+    return episode
+
+
+def new_sound(video: Path, base: Path, out: Path) -> None:
+    """Gives a finished video a new soundtrack and leaves its pictures alone."""
+    k, wav = Kit(json.loads(base.with_suffix(".json").read_text())), out.with_suffix(".wav")
+    soundtrack(k, episode_code(base), base.with_suffix(".wav"), wav)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-i", str(wav), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+                    "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", str(out)], check=True)
+    wav.unlink()
+
+
+def film(frames: Path, base: Path, out: Path) -> None:
+    ep = json.loads(base.with_suffix(".json").read_text())
+    episode = episode_code(base)
     k, wav = Kit(ep), out.with_suffix(".wav")
     files = sorted(glob.glob(f"{frames}/*.jpg"))
     if len(files) != k.frames:
@@ -144,4 +158,7 @@ def film(frames: Path, base: Path, out: Path) -> None:
 
 
 if __name__ == "__main__":
-    film(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
+    if sys.argv[1] == "--sound":
+        new_sound(*map(Path, sys.argv[2:5]))
+    else:
+        film(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))

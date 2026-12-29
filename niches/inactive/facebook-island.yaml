@@ -42,7 +42,7 @@ kokoro_voice: am_fenrir
 kokoro_speed: 1.0
 upload_post_profile: facebook-island
 platforms: [facebook]
-zernio_accounts: {facebook: You Build This Island}   # the Page's name; it may post nowhere else
+zernio_accounts: {facebook: Youbuildthisisland}   # the Page's name; it may post nowhere else
 caption_color: "#FFE14D"
 accent_color: "#7BE07B"
 background: ["#0E1A3A", "#3A6EA5"]

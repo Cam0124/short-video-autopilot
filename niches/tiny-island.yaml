@@ -11,20 +11,7 @@ series:
   never_name: ["c1b66def0b088abb", "130bbe259d9acb89", "bd0f7420995f1136"]   # people never shown or read out, scrambled: python -m autopilot.config <handle or channel id>
   short_builds: true            # length test (Cameron, Dec 27): the comment builds run ~40 s, the standalone stories keep their length
   story_slot: "10:00"           # this posting time gets a complete standalone story, the other one builds comments (decided Dec 25)
-  mystery: |                    # the running mystery under every episode (Cameron wanted a plot, Dec 28); clear it to drop it
-    Question: who keeps our island in the sky? It only floats while someone far away keeps laughing, and the laughing is getting quieter.
-    Pip, our chick, is searching for the laugher. The sky vacuum hoovers up islands that went quiet, and it is coming for ours.
-    (Subscribers lifting the island higher is no secret: it is the height system, said openly. The mystery is the laugher.)
-    Clues, in order:
-    1. The laughing comes from far away, below the clouds, and it is fading. (shown on Day 15)
-    2. The vacuum's hose stops and giggles whenever someone laughs nearby. (hinted on Day 16)
-    3. A villager's name over their head glows when someone laughs at them.
-    4. The islands inside the vacuum's bag are not wrecked: they are tidy, with little gifts left on them.
-    5. Under the island Pip finds a giant ear trumpet, pointing down at the vacuum's blimp.
-    6. The fading laughter is coming from inside the vacuum's blimp.
-    Answer, only on Day 22 or later, after the vacuum battle: the laugher is the blimp's owner, a lonely giant who has watched our island
-    like a TV show and laughed at it for years. It collects quiet islands to keep them company. Making it laugh again stops the vacuum,
-    and the giant becomes our friend.
+  # mystery: the running mystery under every episode lives in the private story state (series.mystery), so its answer stays secret
   heights:                      # every subscriber lifts the island 10 m (height.py); each goal has something new up there (Cameron, Dec 28)
     - {subs: 50, name: "Cloud Line", what: "the island breaks through the clouds into endless sunshine, and a sleeping cloud whale floats there"}
     - {subs: 100, name: "Kite Bazaar", what: "a floating market of giant kites where sky traders swap strange things"}

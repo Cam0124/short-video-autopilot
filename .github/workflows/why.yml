@@ -107,7 +107,7 @@ jobs:
     needs: build
     if: inputs.frames == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 210
+    timeout-minutes: 300
     env: { KEY: "${{ secrets.YT_CLIENT_SECRET }}" }
     strategy:
       fail-fast: false

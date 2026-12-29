@@ -513,3 +513,18 @@ class Hero:
         s.body.data = duck(None if fly is None else 0., .45, (0, 0), True, mallard, op, bar and fly is not None, 'body')
         s.eyes.data = duck(None, round(lid, 2), (round(lx, 2), round(ly, 2)), True, part='eyes'); s.wings.hide_render = fly is None
         if fly is not None: s.wings.data = duck(fly, .45, (0, 0), True, mallard, part='wings')
+
+# ---------- shared by the glossy episodes ----------
+def skin(g, loops, m, close=True, smooth=True):   # a surface through loops of points
+    vs = [[g.bm.verts.new(p) for p in l] for l in loops]; n = len(loops[0]); fs = []
+    for a, b in zip(vs, vs[1:]):
+        for i in range(n if close else n - 1): fs.append(g.bm.faces.new((a[i], a[(i + 1) % n], b[(i + 1) % n], b[i])))
+    g._paint(fs, m, smooth)
+def matte(name, color):   # no shine at all, for backdrops
+    m = mat(name, color, rough=.75); m.node_tree.nodes['Principled BSDF'].inputs['Coat Weight'].default_value = 0; M[name] = m; return m
+def backdrop(m, half=60, back=3.2, front=-9):   # a studio floor that curves up into its wall
+    g = Geo(); prof = [(front, 0), (back, 0)] + [(back + 2.2 * math.sin(a), 2.2 - 2.2 * math.cos(a)) for a in np.linspace(.15, math.pi / 2, 10)] + [(back + 2.2, 16)]
+    skin(g, [[(x, y, z) for y, z in prof] for x in (-half, half)], m, close=False); return g.mesh('stage')
+@kept
+def look(lid, lx=0., ly=0., size=1.):   # a pair of eyes around the origin, facing -Y
+    g = Geo(); eyes(g, lid, (lx, ly)); bmesh.ops.transform(g.bm, matrix=Matrix.Diagonal((size, size, size, 1)) @ Matrix.Translation((0, .475, -1.075)), verts=g.bm.verts); return g.mesh('look')

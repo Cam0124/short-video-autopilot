@@ -7,7 +7,6 @@ episode can never land on a personal account that happens to be connected too.
 from __future__ import annotations
 
 import hashlib
-import re
 from datetime import datetime
 from pathlib import Path
 
@@ -171,8 +170,8 @@ if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connec
             sys.exit(1)
     for a in accounts(n):
         print(shown(n, a))
-        if "another name" not in shown(n, a):  # the channel's own page is public anyway: print what tells two pages of the same name apart
-            print("  page:", " ".join(f"{k}={v}" for k, v in sorted(a.items()) if isinstance(v, str) and re.search(r"platform.*id|url|connected|created", k, re.I) and "token" not in k.lower() and "picture" not in k.lower()))
+        if "another name" not in shown(n, a):  # tells two pages of the same name apart. Never print platformUserId: it holds the id of the person behind the page
+            print("  page:", a.get("profileUrl"))
         try:
             got = _json(_call(n, "GET", "/accounts/follower-stats", params={"accountIds": a["_id"]})).get("accounts", [])
             print(f"  followers: {[x.get('currentFollowers') for x in got]}")

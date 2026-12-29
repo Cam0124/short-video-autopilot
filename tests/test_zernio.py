@@ -13,7 +13,7 @@ NICHE = SimpleNamespace(slug="t", platforms=["instagram", "facebook"], format="s
 ACCOUNTS = {"accounts": [
     {"_id": "me", "platform": "instagram", "username": "personal", "isActive": True},
     {"_id": "ig", "platform": "instagram", "username": "my_island", "isActive": True},
-    {"_id": "fb", "platform": "facebook", "username": "123", "displayName": "My Island", "isActive": True}]}
+    {"_id": "fb", "platform": "facebook", "username": "98765123", "displayName": "My Island", "isActive": True}]}
 WHEN = datetime(2026, 12, 24, 10, tzinfo=ZoneInfo("America/Denver"))
 
 
@@ -79,7 +79,7 @@ class Zernio(unittest.TestCase):
         lines = [zernio.shown(niche, a) for a in ACCOUNTS["accounts"]]
         self.assertNotIn("personal", lines[0])
         self.assertIn("my_island", lines[1])
-        self.assertNotIn("123", lines[2])
+        self.assertNotIn("98765", lines[2])
 
     def test_only_a_failed_post_is_sent_again(self):
         for before, sent in (("failed", 1), ("published", 0)):

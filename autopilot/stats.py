@@ -41,8 +41,25 @@ def _get(token: str, resource: str, **params) -> list[dict]:
     return r.json().get("items", [])
 
 
+def _save(slug: str, data: dict) -> dict:
+    p = _path(slug)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps(data, indent=1))
+    return data
+
+
+def _followers_only(niche: Niche) -> dict:
+    """An island on another platform: only its follower count, which is its height (height.py)."""
+    data, n = load(niche.slug), direct.follower_count(niche)
+    if n is not None:
+        data["channel"].append({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "subscribers": n, "views": 0})
+    return _save(niche.slug, data)
+
+
 def collect(niche: Niche) -> dict:
     """Add one snapshot of the channel and every public video this niche posted."""
+    if "youtube" not in niche.platforms:
+        return _followers_only(niche)
     token = direct._yt_token(niche)
     if not token:
         raise RuntimeError(f"no YouTube credentials for {niche.slug}")
@@ -66,10 +83,7 @@ def collect(niche: Niche) -> dict:
             v.update(title=item["snippet"]["title"], published=item["snippet"]["publishedAt"])
             v["snapshots"].append({"at": stamp, "views": int(s.get("viewCount", 0)),
                                    "likes": int(s.get("likeCount", 0)), "comments": int(s.get("commentCount", 0))})
-    p = _path(niche.slug)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, indent=1))
-    return data
+    return _save(niche.slug, data)
 
 
 def _time(s: str) -> datetime:

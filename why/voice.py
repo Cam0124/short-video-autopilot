@@ -18,9 +18,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from autopilot import voice as V  # noqa: E402
 
 LEAD, RATE = 0.12, 48000
-STYLE = ("Warm, smooth and relaxed, like a friend with a great voice explaining something fun. Natural, flowing sentences that connect, "
-         "gentle ups and downs, a dry smile on the jokes. Unhurried but never slow. No shouting, no announcer voice, no choppy pauses. Keep the same easy pace right to the end: "
-         "the last question is slow and curious, never rushed.")
+STYLE = ("Smooth, warm and relaxed: a friend with a lovely easy voice telling you something fun, close to the microphone. Every sentence flows into "
+         "the next in one connected line, with soft word endings, gentle ups and downs and a smile on the jokes. Easy, even pace from the first "
+         "word to the last. Never choppy, never shouting, never an announcer.")
+SMOOTH = ("silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.12,highpass=f=65,equalizer=f=180:t=q:w=1:g=1.5,"
+          "equalizer=f=3200:t=q:w=1:g=-1,deesser=i=0.35,acompressor=threshold=-22dB:ratio=2:attack=20:release=220:makeup=1.5,loudnorm=I=-14:TP=-1.5:LRA=9")
 
 
 def read_aloud(text: str, out: Path, voice: str) -> None:
@@ -41,7 +43,8 @@ def quiet_spot(audio: np.ndarray, a: float, b: float) -> int:
 
 
 def lay_out(audio: np.ndarray, starts: list[float], lines: list) -> tuple[np.ndarray, list, list, float]:
-    """Cuts the reading at the line ends and puts at least the wanted pause there. Returns audio, times, words and length."""
+    """Makes the pauses between lines as long as the shots need, and leaves the reader's own longer ones alone, so the reading keeps its
+    flow. Returns audio, times, words and length."""
     counts = [len(text.split()) for _, text, _ in lines]
     first = [sum(counts[:i]) for i in range(len(lines))]
     loud = np.abs(audio) > 0.02
@@ -49,28 +52,31 @@ def lay_out(audio: np.ndarray, starts: list[float], lines: list) -> tuple[np.nda
     parts, times, words, at = [np.zeros(int(LEAD * RATE))], [], [], LEAD
     for (key, text, pause), i, n, a, b in zip(lines, first, counts, cuts, cuts[1:]):
         heard = np.where(loud[a:b])[0]
-        a, b = a + max(0, heard[0] - int(0.03 * RATE)), a + min(b - a, heard[-1] + int(0.12 * RATE))   # the reader's own silence goes
+        a, end = a + max(0, heard[0] - int(0.05 * RATE)), a + min(b - a, heard[-1] + int(0.22 * RATE))   # breath and tail stay in
+        gap = max(pause, min(pause + 0.25, (b - end) / RATE + 0.1))
+        b = end
         clip = audio[a:b].copy()
-        fade = np.linspace(0, 1, int(0.008 * RATE))
+        fade = np.linspace(0, 1, int(0.03 * RATE))
         clip[:len(fade)] *= fade
-        clip[-len(fade):] *= fade[::-1]
+        tail = np.linspace(1, 0, int(0.12 * RATE))
+        clip[-len(tail):] *= tail
         length = len(clip) / RATE
         begin = [min(max(0.0, s - a / RATE), length) for s in starts[i:i + n]] + [length]
         words += [[w, round(at + s, 3), round(at + max(s + 0.08, min(e, s + 0.9)), 3)] for w, s, e in zip(text.split(), begin, begin[1:])]
         times.append([key, round(at, 3), round(at + length, 3)])
-        parts += [clip, np.zeros(int(pause * RATE))]
-        at += length + int(pause * RATE) / RATE
+        parts += [clip, np.zeros(int(gap * RATE))]
+        at += length + int(gap * RATE) / RATE
     return np.concatenate(parts), times, words, round(at, 2)
 
 
 def speak(base: Path, voice: str = "") -> None:
     ep = json.loads(base.with_suffix(".json").read_text())
-    voice = voice or ep.get("voice") or ("Algieba" if os.environ.get("GEMINI_API_KEY") else "am_fenrir")
+    voice = voice or ep.get("voice") or ("Puck" if os.environ.get("GEMINI_API_KEY") else "am_fenrir")
     text = " ".join(t for _, t, _ in ep["lines"])
     with tempfile.TemporaryDirectory() as tmp:
         raw, clean, wav = Path(tmp) / "raw.wav", Path(tmp) / "clean.mp3", Path(tmp) / "clean.wav"
         read_aloud(text, raw, voice)
-        V.master(raw, clean)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(raw), "-af", SMOOTH, "-ar", str(RATE), "-b:a", "256k", str(clean)], check=True)
         starts = [w.start for w in V.align(clean, text)]
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(clean), "-ac", "1", "-ar", str(RATE), str(wav)], check=True)
         audio, _ = sf.read(wav)

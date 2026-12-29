@@ -42,6 +42,14 @@ def _plain(name: str) -> str:
     return name.lstrip("@").strip().lower()
 
 
+def shown(niche: Niche, a: dict) -> str:
+    """One line on a connected account for the run log. The log is public, so a name that isn't the channel's own stays out of it."""
+    letters = lambda t: "".join(c for c in t.lower() if c.isalnum())
+    known = {letters(niche.name)} | {letters(n) for n in niche.zernio_accounts.values()}
+    names = [f"{k}={a.get(k)!r}" if letters(a.get(k) or "") in known else f"{k}=(another name, ends {str(a.get(k) or '')[-3:]!r})" if (a.get(k) or "").isdigit() else f"{k}=(another name)" for k in ("username", "displayName")]
+    return f"{a['platform']}: {' '.join(names)} id=..{str(a['_id'])[-6:]} active={a.get('isActive')}"
+
+
 def account_id(niche: Niche, platform: str) -> str:
     """The id of the connected account that the niche names for this platform."""
     want = niche.zernio_accounts.get(platform)
@@ -160,7 +168,7 @@ if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connec
         if got.startswith(("failed", "partial")):
             sys.exit(1)
     for a in accounts(n):
-        print(f"{a['platform']}: username={a.get('username')!r} name={a.get('displayName')!r} active={a.get('isActive')}")
+        print(shown(n, a))
     for v in state.load(n.slug)["videos"][-6:]:
         for platform in PLATFORMS:
             if pid := (v.get("post_ids") or {}).get(platform):

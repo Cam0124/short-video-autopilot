@@ -74,6 +74,13 @@ class Zernio(unittest.TestCase):
         self.post_reply = Reply(status_code=409, body={"error": "duplicate", "existingPostId": "old"})
         self.assertEqual(self.publish()["instagram"]["post_id"], "old")
 
+    def test_the_log_never_shows_a_strangers_name(self):
+        niche = SimpleNamespace(name="My Island", zernio_accounts=NICHE.zernio_accounts)
+        lines = [zernio.shown(niche, a) for a in ACCOUNTS["accounts"]]
+        self.assertNotIn("personal", lines[0])
+        self.assertIn("my_island", lines[1])
+        self.assertNotIn("123", lines[2])
+
     def test_only_a_failed_post_is_sent_again(self):
         for before, sent in (("failed", 1), ("published", 0)):
             with mock.patch.object(zernio, "status", return_value=f"{before} x"), mock.patch.object(zernio, "_call", return_value=Reply(status_code=200, body={})) as call:

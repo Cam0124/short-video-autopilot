@@ -7,6 +7,7 @@ visual_style: cozy isometric 3D diorama, tiny floating island in the sky, soft c
 series:
   renderer: world3d             # free 3D game world (render3d/), persistent between episodes
   start: {size: 0.35, coins: 100, villagers: 6}
+  rival: {slug: facebook-island, name: "the Facebook island"}   # the race, see height.py (Cameron, Dec 28)
   villagers_from: [youtube]    # only YouTube viewers live here; ideas from elsewhere count, but without a name (decided Dec 26)
   never_name: ["c1b66def0b088abb", "130bbe259d9acb89", "bd0f7420995f1136"]   # people never shown or read out, scrambled: python -m autopilot.config <handle or channel id>
   short_builds: true            # length test (Cameron, Dec 27): the comment builds run ~40 s, the standalone stories keep their length

@@ -13,6 +13,8 @@ Make one, watch the whole video, compare neighbouring frames, then post:
     gh workflow run why.yml -f action=make -f name=<name> -f episode="$(tar cz <name>.json <name>.py <name>_film.py | base64 -w0)"
     gh workflow run why.yml -f action=post -f name=<name> -f when=<publish time, UTC>
 
+Posting with a time also schedules the video on the channel's Facebook Page, through Zernio (`facebook.py`). The log shows the Facebook post id: taking a video off YouTube's schedule (`hold`) needs `-f action=facebook-hold -f name=<that id>` too.
+
 A new voice doesn't need a new render: `-f action=sound -f voices=Puck` with the same `name` and `episode` puts the recording from `voice-<name>` under the finished pictures.
 
 `kit.py` builds every model once (`--build`) and the render machines share it. Built separately, trees and fur differ a little on each machine and seem to boil.

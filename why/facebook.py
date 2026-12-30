@@ -49,12 +49,6 @@ if __name__ == "__main__":
     else:
         page = page_id()
         print("Connected to the Facebook Page of The Why Department.")
-        if action == "check":
-            for a in zernio.accounts(NICHE):
-                print("connection:", a["platform"], str(a["_id"])[-6:], [letters(a.get(k) or "") == letters(NAME) for k in ("username", "displayName")], a.get("isActive"), sorted(a))
-            r = zernio._call(NICHE, "GET", "/usage-stats")
-            keep = lambda x: {k: keep(v) for k, v in x.items() if not any(w in k.lower() for w in ("name", "email", "id", "customer"))} if isinstance(x, dict) else x if not isinstance(x, list) else len(x)
-            print("usage:", r.status_code, keep(r.json()))
         if action == "post":
             pid = post(page, Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text()), *sys.argv[4:5])
             print("Facebook post id:", pid, zernio.status(NICHE, pid))

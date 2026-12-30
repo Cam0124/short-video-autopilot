@@ -86,7 +86,7 @@ PLUSH = dict(white='#f6f1e6', beak='#f2922e', foot='#ee8428', head='#2f7f5a', bo
 M['black'] = mat('black', '#0c0a0c', gloss=.12, bump=0, rough=.12)
 M['eye'] = mat('eye', '#ffffff', gloss=.12, bump=0, rough=.18)
 M['lid'] = mat('lid', {'toy': '#f3b877', 'clay': '#e8b27c', 'felt': '#eab583', 'paper': '#ffc58a'}[STYLE])
-M['ring'] = mat('ring', '#f5f2ea')
+M['ring'] = mat('ring', '#f5f2ea'); M['mouth'] = mat('mouth', '#7a1f2b', bump=0); M['tongue'] = mat('tongue', '#f0788a')
 M['glass'] = mat('glass', PAL['glass'], gloss=.05, bump=0, rough=.1, emit=.25 if not F and not P else .5)
 M.update({k: mat(k, v, look='felt') for k, v in PLUSH.items()})
 M['tuft'] = mat('tuft', PAL['grass'], gloss=.6)
@@ -289,15 +289,29 @@ def feet(g, hang=False):
             g.ball((x, -.09, .016), (.075, .07, .011), 'foot', seg=12)
 
 @kept
+def beak(o=0.):   # a beak on its own that can open wide, for yawns and shouting; o from 0 to 1
+    def flat(v): k = max(0, min(1, (-v.y + 1) / 2)); return Vector((v.x * (.80 + .35 * k), v.y, v.z * (1.25 - .75 * k) + .28 * k * k))
+    g = Geo(); hinge = Vector((0, -.47, .92))
+    def part(at, r, m, tilt, turn, shape=flat, **k):
+        vs = g.ball(at, r, m, (tilt, 0, 0), seg=28, shape=shape, **k)
+        bmesh.ops.transform(g.bm, matrix=Matrix.Translation(hinge) @ Matrix.Rotation(turn, 4, 'X') @ Matrix.Translation(-hinge), verts=vs)
+    part((0, -.63, .945), (.135, .185, .055), 'beak', .10, -.34 * o); part((0, -.60, .902), (.115 + .012 * o, .15 + .02 * o, .034), 'beak', .16, .85 * o)
+    for s in (-1, 1): part((s * .035, -.655, 1.000), (.009, .016, .006), 'black', 0, -.34 * o, None)
+    if o > .15:
+        g.ball((0, -.525, .92 - .055 * o), (.088, .045, .02 + .085 * o), 'mouth', seg=24); part((0, -.59, .925), (.062, .115, .018), 'tongue', .16, .80 * o, None)
+    return g.mesh('beak')
+@kept
 def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., bar=False, part='all'):
     """part: 'all', or 'body', 'wings', 'eyes' on their own, so a hero that blinks and flaps needs few meshes."""
     g = Geo(); g.slot('white')
+    bare = part.startswith('bare')   # without its beak: 'bare' for the body, 'bare_all' for the whole duck
+    if bare: part = 'all' if part == 'bare_all' else 'body'
     if part in ('all', 'body'):
         g.add(fuse(torso, .018 if hero else .035, 8, lumps=.012 if C else 0), 'white')
         if mallard:
             g.bm.faces.ensure_lookup_table(); h, q, b2 = g.slot('head'), g.slot('ring'), g.slot('body2')
             for f in g.bm.faces: c = f.calc_center_median(); f.material_index = h if c.z > .79 else q if c.z > .74 else b2
-        bill(g, open_)
+        if not bare: bill(g, open_)
     if part in ('all', 'eyes'): eyes(g, lid, look)
     k = len(g.bm.faces)
     if part in ('all', 'body') and fly is None: folded(g)

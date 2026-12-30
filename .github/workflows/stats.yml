@@ -3,6 +3,9 @@ name: Track performance
 on:
   schedule:
     - cron: "40 */3 * * *"   # through the day, so videos can be compared at the same age
+  workflow_run:   # GitHub skips many scheduled runs, so also run whenever "Produce videos" ends, which is several times a day
+    workflows: ["Produce videos"]
+    types: [completed]
   workflow_dispatch:
   push:
     paths: [autopilot/stats.py, autopilot/shows.py, .github/workflows/stats.yml]

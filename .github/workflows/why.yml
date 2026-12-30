@@ -10,12 +10,13 @@ name: The Why Department
 #   post   upload the video from why-<name>, public at `when`, or private without it
 #          with a time it goes to the Facebook Page as well, once Zernio may use that Page (why/facebook.py)
 #   facebook   without a name: is the Page connected. With a name: post the video from why-<name> only there, at `when` or right away
-#   facebook-hold, facebook-retry, facebook-status   for one Facebook post (name = the post id that the log of `post` shows)
+#   facebook-followers   how many people follow the Page
+#   facebook-now, facebook-hold, facebook-retry, facebook-status   for one Facebook post (name = the post id that the log of `post` shows)
 #   hold   take a video that isn't public yet off the schedule (name = its YouTube id)
 on:
   workflow_dispatch:
     inputs:
-      action: { type: choice, options: [check, page, voice, make, sound, post, hold, facebook, facebook-hold, facebook-retry, facebook-status], required: true }
+      action: { type: choice, options: [check, page, voice, make, sound, post, hold, facebook, facebook-followers, facebook-now, facebook-hold, facebook-retry, facebook-status], required: true }
       name: { description: "Episode name, letters and _ only" }
       episode: { description: "make: <name>.py, <name>_film.py and <name>.json (tar.gz, base64)" }
       voices: { description: "voice: names (Puck is the narrator). make: the recording to use (empty = the free Kokoro voice)" }
@@ -32,7 +33,7 @@ env:
 
 jobs:
   channel:
-    if: contains(fromJson('["check", "page", "post", "hold", "facebook", "facebook-hold", "facebook-retry", "facebook-status"]'), inputs.action)
+    if: contains(fromJson('["check", "page", "post", "hold", "facebook", "facebook-followers", "facebook-now", "facebook-hold", "facebook-retry", "facebook-status"]'), inputs.action)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -60,7 +61,7 @@ jobs:
           ZERNIO_API_KEY: ${{ secrets.ZERNIO_API_KEY }}
         run: |
           case "$ACTION" in
-            facebook-*) python why/facebook.py "${ACTION#facebook-}" "$NAME";;
+            facebook-*) python why/facebook.py "${ACTION#facebook-}" ${NAME:+"$NAME"};;
             facebook) if [ -n "$NAME" ]; then python why/facebook.py post "ready/$NAME.mp4" "ready/$NAME.json" ${WHEN:+"$WHEN"}; else python why/facebook.py check; fi;;
             # never red: the video is on YouTube by now, and running this again would upload it twice
             post) python why/facebook.py post "ready/$NAME.mp4" "ready/$NAME.json" "$WHEN" || echo "::warning::Not on Facebook. Use the action facebook for this video.";;

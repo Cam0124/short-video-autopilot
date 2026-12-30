@@ -1,4 +1,4 @@
-"""The Why Department's own Facebook Page: python why/facebook.py check | post <video> <episode.json> [publish time, UTC ISO] | hold <post id> | retry <post id> | status <post id>
+"""The Why Department's own Facebook Page: python why/facebook.py check | followers | post <video> <episode.json> [publish time, UTC ISO] | now <post id> | hold <post id> | retry <post id> | status <post id>
 
 It goes through the Facebook sign-in that Zernio already holds for the island's Page, because one connection can post to every
 Page it was given (`pageId`), and a second connection would cost money. A video only goes out when the Page of this exact name
@@ -21,9 +21,19 @@ def letters(text: str) -> str:
 
 
 def page_id() -> str:
+    return the_page()["id"]
+
+
+def followers() -> int:
+    """How many people follow this Page. Its own connection in Zernio counts them once a day; without that, Facebook's count of fans."""
+    own = [a for a in zernio.accounts(NICHE) if a["platform"] == "facebook" and letters(a.get("displayName") or "") == letters(NAME)]
+    return max([int(a.get("followersCount") or 0) for a in own] + [int(the_page().get("fan_count") or 0)])
+
+
+def the_page() -> dict:
     account = zernio.account_id(NICHE, "facebook")
     pages = zernio._json(zernio._call(NICHE, "GET", f"/accounts/{account}/facebook-page", params={"refresh": "true"})).get("pages", [])
-    found = [p["id"] for p in pages if letters(p.get("name") or "") == letters(NAME)]
+    found = [p for p in pages if letters(p.get("name") or "") == letters(NAME)]
     if len(found) != 1:
         sys.exit(f"Zernio may use {len(pages)} Page(s), and {len(found)} of them is called {NAME}. Nothing was posted.")
     return found[0]
@@ -44,6 +54,11 @@ if __name__ == "__main__":
     if action == "hold":   # a post that is out already is refused by Zernio
         zernio._json(zernio._call(NICHE, "DELETE", f"/posts/{sys.argv[2]}"))
         print("Taken off the schedule.")
+    elif action == "now":   # a scheduled post goes out right away
+        zernio._json(zernio._call(NICHE, "PUT", f"/posts/{sys.argv[2]}", json={"publishNow": True}, timeout=600))
+        print(zernio.status(NICHE, sys.argv[2]))
+    elif action == "followers":
+        print("Followers on Facebook:", followers())
     elif action in ("retry", "status"):
         print(getattr(zernio, action)(NICHE, sys.argv[2]))
     else:

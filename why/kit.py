@@ -82,11 +82,11 @@ def mat(name, color, gloss=.35, bump=1.0, sss=.0, emit=0, rough=None, alpha=None
     return m
 
 M = {k: mat(k, v, gloss=.55 if k in ('grass', 'hill', 'dirt', 'path', 'trunk', 'leaf', 'brick', 'cloud') else .32, sss=.15 if k in ('white', 'beak', 'foot', 'cloud') else 0) for k, v in PAL.items()}
-PLUSH = dict(white='#f6f1e6', beak='#f2922e', foot='#ee8428', head='#2f7f5a', body2='#a08873', ring='#f5f2ea')   # what ducks are made of
+PLUSH = dict(white='#f6f1e6', beak='#f2922e', foot='#ee8428', head='#2f7f5a', body2='#a08873', ring='#f5f2ea', blueduck='#3d8bff')   # what ducks are made of
 M['black'] = mat('black', '#0c0a0c', gloss=.12, bump=0, rough=.12)
 M['eye'] = mat('eye', '#ffffff', gloss=.12, bump=0, rough=.18)
 M['lid'] = mat('lid', {'toy': '#f3b877', 'clay': '#e8b27c', 'felt': '#eab583', 'paper': '#ffc58a'}[STYLE])
-M['ring'] = mat('ring', '#f5f2ea'); M['mouth'] = mat('mouth', '#7a1f2b', bump=0); M['tongue'] = mat('tongue', '#f0788a')
+M['ring'] = mat('ring', '#f5f2ea'); M['blueduck'] = mat('blueduck', '#3d8bff'); M['mouth'] = mat('mouth', '#7a1f2b', bump=0); M['tongue'] = mat('tongue', '#f0788a')
 M['glass'] = mat('glass', PAL['glass'], gloss=.05, bump=0, rough=.1, emit=.25 if not F and not P else .5)
 M.update({k: mat(k, v, look='felt') for k, v in PLUSH.items()})
 M['tuft'] = mat('tuft', PAL['grass'], gloss=.6)
@@ -302,7 +302,7 @@ def beak(o=0.):   # a beak on its own that can open wide, for yawns and shouting
     return g.mesh('beak')
 @kept
 def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., bar=False, part='all'):
-    """part: 'all', or 'body', 'wings', 'eyes' on their own, so a hero that blinks and flaps needs few meshes."""
+    """mallard: 1 for a mallard, 2 for an all blue duck. part: 'all', or 'body', 'wings', 'eyes' on their own, so a hero that blinks and flaps needs few meshes."""
     g = Geo(); g.slot('white')
     bare = part.startswith('bare')   # without its beak: 'bare' for the body, 'bare_all' for the whole duck
     if bare: part = 'all' if part == 'bare_all' else 'body'
@@ -310,7 +310,7 @@ def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., ba
         g.add(fuse(torso, .018 if hero else .035, 8, lumps=.012 if C else 0), 'white')
         if mallard:
             g.bm.faces.ensure_lookup_table(); h, q, b2 = g.slot('head'), g.slot('ring'), g.slot('body2')
-            for f in g.bm.faces: c = f.calc_center_median(); f.material_index = h if c.z > .79 else q if c.z > .74 else b2
+            for f in g.bm.faces: c = f.calc_center_median(); f.material_index = g.slot('blueduck') if mallard == 2 else h if c.z > .79 else q if c.z > .74 else b2
         if not bare: bill(g, open_)
     if part in ('all', 'eyes'): eyes(g, lid, look)
     k = len(g.bm.faces)
@@ -318,7 +318,7 @@ def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., ba
     if part in ('all', 'wings') and fly is not None: [wing(g, s, fly) for s in (-1, 1)]
     if mallard:
         g.bm.faces.ensure_lookup_table()
-        for f in g.bm.faces[k:]: f.material_index = g.slot('body2')
+        for f in g.bm.faces[k:]: f.material_index = g.slot('blueduck' if mallard == 2 else 'body2')
     if part in ('all', 'body'):
         feet(g, fly is not None)
         if bar: g.tube((-.26, .27, -.10), (.26, .27, -.10), .022, 'trunk')
@@ -326,7 +326,7 @@ def duck(fly=None, lid=.45, look=(0, 0), hero=False, mallard=False, open_=0., ba
     if part != 'eyes':
         big = 60000 if part == 'body' else 26000
         fur = [strands(me, big if hero else 4000, .038 if hero else .05, .0013 if hero else .004, curl=.9, skip=('eye', 'black', 'lid', 'beak', 'foot', 'trunk'), clear=[(e, .118) for e in EYES])]
-        if part != 'wings': fur.append(strands(me, 30000 if hero else 900, .012, .0009, skip=('eye', 'black', 'white', 'head', 'body2', 'ring', 'lid', 'trunk')))
+        if part != 'wings': fur.append(strands(me, 30000 if hero else 900, .012, .0009, skip=('eye', 'black', 'white', 'head', 'body2', 'ring', 'blueduck', 'lid', 'trunk')))
         me = join([me, *fur], 'duck')
     return me
 

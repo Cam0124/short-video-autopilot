@@ -142,12 +142,12 @@ def film(frames: Path, base: Path, out: Path) -> None:
                 word = word.strip(".,?!:").upper()
                 text(d, (540, y), word, int(140 * (1 + 0.2 * max(0, 1 - (t - a) / 0.1))), YELLOW if word in strong else "white", 12)
 
-        def card(a, b, big, small, y=175, size=150):
+        def card(a, b, big, small, y=175, size=150, x=540, color=YELLOW):
             """A number that pops in at a and stays until b."""
             if a <= t < b:
                 pop = 0.6 + 0.4 * min(1, (t - a) / 0.09) + 0.14 * max(0, 1 - abs(t - a - 0.12) / 0.07)
-                text(d, (540, y), big, int(size * pop), YELLOW, 13)
-                text(d, (540, y + size * 0.78), small, int(size * 0.46 * pop), "white", 10)
+                text(d, (x, y), big, int(size * pop), color, 13)
+                text(d, (x, y + size * 0.78), small, int(size * 0.46 * pop), "white", 10)
 
         episode.cards(card, t, k)
         enc.stdin.write(im.tobytes())

@@ -23,6 +23,13 @@ class WhyFacebook(unittest.TestCase):
                     fb.page_id()
                 self.assertNotIn("island", str(stop.exception).lower())
 
+    def test_counts_only_its_own_followers(self):
+        found = [{"platform": "facebook", "displayName": "Youbuildthisisland", "followersCount": 900}, {"platform": "facebook", "displayName": "The Why Department", "followersCount": 4}]
+        with mock.patch.object(fb.zernio, "accounts", return_value=found), mock.patch.object(fb, "the_page", return_value={"id": "1", "fan_count": 3}):
+            self.assertEqual(fb.followers(), 4)
+            del found[1]
+            self.assertEqual(fb.followers(), 3)
+
     def test_posts_to_that_page_at_the_time(self):
         episode = {"title": "Why?", "description": "Because. #shorts", "total": 45}
         when = datetime.now(timezone.utc) + timedelta(hours=1)

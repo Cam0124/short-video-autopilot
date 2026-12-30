@@ -213,6 +213,19 @@ TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said abo
 
 # ---------------- persistent world ----------------
 
+BUILD_FIRST = """
+EVERY EPISODE STANDS ALONE FIRST, the comment builds too. The views come from strangers, and episodes that needed the plot (crow attacks,
+"tests every defence") stalled, while ones built on one strange everyday rule took off:
+- The strange rule comes from today's build (the most liked comment, or Pip's idea) and is about everyday life on the island, something a
+  stranger pictures at once with zero context: "On this island, the statue makes everyone laugh until they float." Never a rule about the
+  plot, the threat, defences or earlier episodes.
+- The plot stays in the background: at most 2 beats (today's sign and the countdown), after the rule has been running for a while.
+  The build may help against the threat, but show that through the rule, not by "testing defences".
+- The question must be easy for someone who has seen nothing else: name the thing ("What should guard our lighthouse?"), never "the gap",
+  "the defence" or "the plan".
+"""
+
+
 MYSTERY = """
 
 THE BIG MYSTERY runs under every episode, both the standalone stories and the comment builds. It is what keeps people coming back:
@@ -460,6 +473,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     mystery = ser.get("mystery") or new_mystery
     if mystery:  # the running mystery links both kinds of episode (Cameron, Dec 28)
         system += MYSTERY.format(mystery=mystery.strip()) + (MYSTERY_STORY if alone else MYSTERY_BUILD)
+    if not alone:  # every episode opens on its own strange rule; the plot stays in the background (Cameron, Dec 30)
+        system += BUILD_FIRST
     short = not alone and bool(niche.series.get("short_builds"))
     if short:
         system = _short_system(system)

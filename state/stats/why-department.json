@@ -4,6 +4,61 @@
    "at": "2026-12-29T15:06:24+00:00",
    "subscribers": 1,
    "views": 987
+  },
+  {
+   "at": "2026-12-29T21:55:06+00:00",
+   "subscribers": 2,
+   "views": 987
+  },
+  {
+   "at": "2026-12-30T01:27:15+00:00",
+   "subscribers": 2,
+   "views": 987
+  },
+  {
+   "at": "2026-12-30T01:35:07+00:00",
+   "subscribers": 2,
+   "views": 987
+  },
+  {
+   "at": "2026-12-30T02:17:55+00:00",
+   "subscribers": 2,
+   "views": 987
+  },
+  {
+   "at": "2026-12-30T07:12:18+00:00",
+   "subscribers": 2,
+   "views": 987
+  },
+  {
+   "at": "2026-12-30T14:33:54+00:00",
+   "subscribers": 2,
+   "views": 2229
+  },
+  {
+   "at": "2026-12-30T16:21:19+00:00",
+   "subscribers": 2,
+   "views": 2247
+  },
+  {
+   "at": "2026-12-30T16:49:56+00:00",
+   "subscribers": 2,
+   "views": 2247
+  },
+  {
+   "at": "2026-12-30T17:16:42+00:00",
+   "subscribers": 2,
+   "views": 2247
+  },
+  {
+   "at": "2026-12-30T19:23:24+00:00",
+   "subscribers": 2,
+   "views": 2247
+  },
+  {
+   "at": "2026-12-30T20:50:05+00:00",
+   "subscribers": 2,
+   "views": 2247
   }
  ],
  "videos": {
@@ -14,10 +69,172 @@
      "views": 996,
      "likes": 18,
      "comments": 0
+    },
+    {
+     "at": "2026-12-29T21:55:06+00:00",
+     "views": 1000,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T01:27:15+00:00",
+     "views": 1003,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T01:35:07+00:00",
+     "views": 1003,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T02:17:55+00:00",
+     "views": 1004,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T07:12:18+00:00",
+     "views": 1008,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T14:33:54+00:00",
+     "views": 1008,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T16:21:19+00:00",
+     "views": 1008,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T16:49:56+00:00",
+     "views": 1008,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T17:16:42+00:00",
+     "views": 1008,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T19:23:24+00:00",
+     "views": 1009,
+     "likes": 18,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T20:50:05+00:00",
+     "views": 1009,
+     "likes": 18,
+     "comments": 0
     }
    ],
    "title": "How many ducks would it take to lift a house?",
    "published": "2026-12-28T17:00:21Z"
+  },
+  "uhYoRYZJsi0": {
+   "snapshots": [
+    {
+     "at": "2026-12-29T21:55:06+00:00",
+     "views": 1112,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T01:27:15+00:00",
+     "views": 1222,
+     "likes": 14,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T01:35:07+00:00",
+     "views": 1222,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T02:17:55+00:00",
+     "views": 1222,
+     "likes": 14,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T07:12:18+00:00",
+     "views": 1239,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T14:33:54+00:00",
+     "views": 1239,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T16:21:19+00:00",
+     "views": 1239,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T16:49:56+00:00",
+     "views": 1239,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T17:16:42+00:00",
+     "views": 1239,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T19:23:24+00:00",
+     "views": 1240,
+     "likes": 15,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T20:50:05+00:00",
+     "views": 1240,
+     "likes": 15,
+     "comments": 0
+    }
+   ],
+   "title": "Why is there a tiny hole in your airplane window?",
+   "published": "2026-12-29T17:00:11Z"
+  },
+  "s30qzfpYbGQ": {
+   "snapshots": [
+    {
+     "at": "2026-12-30T17:16:42+00:00",
+     "views": 176,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T19:23:24+00:00",
+     "views": 799,
+     "likes": 8,
+     "comments": 1
+    },
+    {
+     "at": "2026-12-30T20:50:05+00:00",
+     "views": 1046,
+     "likes": 8,
+     "comments": 1
+    }
+   ],
+   "title": "How many ants would it take to carry you away?",
+   "published": "2026-12-30T17:00:10Z"
   }
  }
 }

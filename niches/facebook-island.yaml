@@ -53,4 +53,3 @@ review_until: "2026-12-23"
 posting_times: ["12:00", "17:00"]   # America/Denver = 2 PM and 7 PM Eastern
 making_times: ["16:45", "21:45"]    # UTC, about 2 hours before; the cron lines in produce.yml must match
 timezone: America/Denver
-start_fresh: true   # remove after Day 1, so that a lost story can never quietly start over

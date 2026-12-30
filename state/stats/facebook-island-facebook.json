@@ -1,0 +1,115 @@
+{
+ "channel": [
+  {
+   "at": "2026-12-30T16:21:19+00:00",
+   "subscribers": 1,
+   "views": 0
+  },
+  {
+   "at": "2026-12-30T16:49:56+00:00",
+   "subscribers": 1,
+   "views": 0
+  },
+  {
+   "at": "2026-12-30T17:16:42+00:00",
+   "subscribers": 1,
+   "views": 0
+  },
+  {
+   "at": "2026-12-30T19:23:24+00:00",
+   "subscribers": 1,
+   "views": 0
+  },
+  {
+   "at": "2026-12-30T20:50:05+00:00",
+   "subscribers": 1,
+   "views": 0
+  }
+ ],
+ "videos": {
+  "6b33c7c87ee04210c32625cf": {
+   "snapshots": [
+    {
+     "at": "2026-12-30T16:21:19+00:00",
+     "views": 5,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T16:49:56+00:00",
+     "views": 5,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T17:16:42+00:00",
+     "views": 5,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T19:23:24+00:00",
+     "views": 5,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T20:50:05+00:00",
+     "views": 5,
+     "likes": 0,
+     "comments": 0
+    }
+   ],
+   "title": "",
+   "published": "2026-12-29T04:06:25.000Z"
+  },
+  "6b33c7c87ee04210c32625ce": {
+   "snapshots": [
+    {
+     "at": "2026-12-30T16:21:19+00:00",
+     "views": 4,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T16:49:56+00:00",
+     "views": 4,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T17:16:42+00:00",
+     "views": 4,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T19:23:24+00:00",
+     "views": 4,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-30T20:50:05+00:00",
+     "views": 4,
+     "likes": 0,
+     "comments": 0
+    }
+   ],
+   "title": "",
+   "published": "2026-12-29T04:05:40.000Z"
+  },
+  "6b2f423d1ba2647325156634": {
+   "snapshots": [
+    {
+     "at": "2026-12-30T16:21:19+00:00",
+     "views": 178,
+     "likes": 1,
+     "comments": 1
+    }
+   ],
+   "title": "Day 10: A thousand crows attacked and only our weirdest builds fought back",
+   "published": "2026-12-26T04:29:35.000Z"
+  }
+ }
+}

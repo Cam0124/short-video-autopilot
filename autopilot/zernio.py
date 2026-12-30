@@ -74,12 +74,15 @@ def _upload(niche: Niche, video: Path) -> str:
 
 
 def post(niche: Niche, platform: str, video: Path, title: str, caption: str, first_comment: str,
-         when: datetime | None, seconds: float) -> dict:
-    """One post per platform, so a problem on one never holds up the other and each has its own comments."""
+         when: datetime | None, seconds: float, page: str = "") -> dict:
+    """One post per platform, so a problem on one never holds up the other and each has its own comments.
+    `page`: the id of another Facebook Page that the same sign-in may post to."""
     account = account_id(niche, platform)
     options = {"firstComment": first_comment, "isAiGenerated": True}
     if platform == "facebook" and seconds <= REEL_SECONDS:
         options |= {"contentType": "reel", "title": title[:100]}
+    if page:
+        options["pageId"] = page
     body = {"content": caption[:2200], "mediaItems": [{"type": "video", "url": _upload(niche, video)}],
             "platforms": [{"platform": platform, "accountId": account, "platformSpecificData": options}]}
     if when:

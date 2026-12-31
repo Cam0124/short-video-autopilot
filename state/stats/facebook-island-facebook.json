@@ -94,6 +94,11 @@
    "at": "2026-12-31T19:29:04+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2026-12-31T20:58:13+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -209,6 +214,12 @@
     },
     {
      "at": "2026-12-31T19:29:04+00:00",
+     "views": 9,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-31T20:58:13+00:00",
      "views": 9,
      "likes": 0,
      "comments": 0
@@ -332,6 +343,12 @@
      "views": 6,
      "likes": 0,
      "comments": 0
+    },
+    {
+     "at": "2026-12-31T20:58:13+00:00",
+     "views": 6,
+     "likes": 0,
+     "comments": 0
     }
    ],
    "title": "",
@@ -440,6 +457,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2026-12-31T20:58:13+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -497,6 +520,12 @@
     },
     {
      "at": "2026-12-31T19:29:04+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
+    },
+    {
+     "at": "2026-12-31T20:58:13+00:00",
      "views": 157,
      "likes": 0,
      "comments": 1

@@ -166,8 +166,8 @@ Rules:
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
 - Almost everyone who sees this has never seen the channel and decides within two seconds whether to swipe. Beat 1 shows the TROUBLE
   first: a flash-forward to the episode's biggest danger, already happening and filling the screen, like the island cracking and sinking or
-  the lighthouse being dragged away. Shot "closeup" or "push" on the thing in trouble (or "pip"), event crumble, storm, attack or remove (or
-  act shake with mood scared or shocked), never a calm or happy picture. At most 9 words, and its line says the stakes and the strange
+  the lighthouse shaking loose. Shot "closeup" or "push" on the thing in trouble (or "pip"), event crumble or attack (or act shake with mood
+  scared or shocked), never a calm or happy picture, and never remove: a loss belongs near the end, when the story catches up. At most 9 words, and its line says the stakes and the strange
   cause so a stranger gets it at once: "Pip's shadow is sinking our whole island!" makes people stay, "This scale weighs your shadow" doesn't.
   Then beat 2 goes back to how it started ("It started with a scale."), and the story catches up with beat 1 near the end.
   No greeting, no day number, no recap, no wide shot.
@@ -424,7 +424,7 @@ def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False, race: str = "")
     ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! {ASK_PINNED if ask else ADD_ME_PINNED}"
 
 
-TROUBLE = ("crumble", "storm", "attack", "remove")  # what beat 1 opens on (Dec 31: show the stakes in the first second)
+TROUBLE = ("crumble", "attack")  # what beat 1 opens on (Dec 31: show the stakes in the first second)
 
 
 def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[str]:
@@ -441,7 +441,7 @@ def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[
     if first.shot not in ("closeup", "push", "pip") or first.event == "none" or len(first.narration.split()) > 10:
         out.append("beat 1 must stop a stranger from swiping: a closeup, push or pip shot with an event, in at most 9 words")
     elif first.event not in TROUBLE and not (first.act == "shake" and first.mood in ("scared", "shocked")):
-        out.append("beat 1 must show the trouble already happening (event crumble, storm, attack or remove, or act shake with mood "
+        out.append("beat 1 must show the trouble already happening (event crumble or attack, or act shake with mood "
                    "scared or shocked), with a line that says the stakes, then beat 2 goes back to how it started")
     if not any("on this island" in b.narration.lower() for b in ep.scenes[:4]):
         out.append("the strange rule is missing: say it in beat 2, 3 or 4, starting with 'On this island,'")

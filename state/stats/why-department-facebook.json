@@ -17,7 +17,86 @@
    "subscribers": 2,
    "views": 7041,
    "video_views": 3456
+  },
+  {
+   "at": "2026-12-31T18:19:46+00:00",
+   "subscribers": 2,
+   "views": 7067,
+   "video_views": 3460
   }
  ],
- "videos": {}
+ "videos": {
+  "6b3696d2e933748d0f8e4369": {
+   "snapshots": [
+    {
+     "at": "2026-12-31T18:19:46+00:00",
+     "views": 19,
+     "likes": 1,
+     "comments": 1
+    }
+   ],
+   "title": "How do fireworks make hearts?",
+   "published": "2026-12-31T17:06:44.000Z"
+  },
+  "6b3696d2e933748d0f8e4368": {
+   "snapshots": [
+    {
+     "at": "2026-12-31T18:19:46+00:00",
+     "views": 6466,
+     "likes": 12,
+     "comments": 2
+    }
+   ],
+   "title": "How many ants would it take to carry you away?",
+   "published": "2026-12-30T22:01:48.000Z"
+  },
+  "6b3696d2e933748d0f8e4367": {
+   "snapshots": [
+    {
+     "at": "2026-12-31T18:19:46+00:00",
+     "views": 276,
+     "likes": 1,
+     "comments": 1
+    }
+   ],
+   "title": "Why is there a tiny hole in your airplane window?",
+   "published": "2026-12-30T22:01:46.000Z"
+  },
+  "6b3696d2e933748d0f8e4366": {
+   "snapshots": [
+    {
+     "at": "2026-12-31T18:19:46+00:00",
+     "views": 299,
+     "likes": 5,
+     "comments": 1
+    }
+   ],
+   "title": "How many ducks would it take to lift a house?",
+   "published": "2026-12-30T21:55:48.000Z"
+  },
+  "6b3696d2e933748d0f8e436a": {
+   "snapshots": [
+    {
+     "at": "2026-12-31T18:19:46+00:00",
+     "views": 2,
+     "likes": 0,
+     "comments": 0
+    }
+   ],
+   "title": "",
+   "published": "2026-12-30T21:54:28.000Z"
+  },
+  "6b3696d2e933748d0f8e4365": {
+   "snapshots": [
+    {
+     "at": "2026-12-31T18:19:46+00:00",
+     "views": 2,
+     "likes": 0,
+     "comments": 0
+    }
+   ],
+   "title": "",
+   "published": "2026-12-30T21:54:16.000Z"
+  }
+ }
 }

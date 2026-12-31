@@ -239,6 +239,15 @@ THE BIG MYSTERY runs under every episode, both the standalone stories and the co
   before its day. Name the clue in the summary ("Clue 3: ...") so the next episode knows where we are.
 """
 
+# Dec 30: the stories felt random; the climb is the one spine of every episode
+CLIMB_SPINE = """
+ONE CLEAR STORY: THE CLIMB. Every episode is about getting the island higher (the next height goal, and the race with the other island).
+- Pip wants the island to climb. Today's strange rule and today's build either help it climb or get in the way, and the threat is what pulls
+  it down. Everything on screen serves that one problem: no side plots, no extra objects or jokes that don't touch it.
+- A stranger can follow it in one sentence: "Pip built X to climb faster, but on this island X does Y, so Z happened."
+- Near the end, show where that leaves the climb (higher, stuck or dragged down) before the twist and the question.
+"""
+
 MYSTERY_STORY = """- This overrides "anything from earlier episodes" above for the mystery only: the story's strange rule leads to today's clue, and the
   reveal at the end IS the clue. The question still asks what to build because of it.
 """
@@ -344,18 +353,18 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
 
 # (how ideas get in, how to get a villager): the second one costs a viewer two words, so it comes early, while most people are still watching
 RULES = [  # always say plainly that subscribing adds you to the village
-    ("Your ideas fight back: the most liked comment gets built.", "Subscribe and you join the village, with your name overhead."),
-    ("We bring the danger. The most liked comment gets built.", "Subscribe and you become a villager here, name and all."),
-    ("Your comments build this island. The most liked goes next.", "Subscribe to join the village. Your name floats above you."),
+    ("Your ideas fight back: the most liked comment gets built.", "Every subscriber lifts us 10 metres and joins the village, name overhead."),
+    ("We bring the danger. The most liked comment gets built.", "Subscribe: you lift our island 10 metres and become a villager."),
+    ("Your comments build this island. The most liked goes next.", "Subscribe to lift us 10 metres. Your name floats above you."),
 ]
 RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built, and subscribers join "
               "the village with their name overhead. Subscriptions private? Comment 'add me'. (Rude or private stuff is skipped.)")
 ADD_ME_PINNED = "Subscribed but your name isn't in the village? Comment 'add me'."
 # an island whose platform doesn't say who follows it (villagers_from without youtube): people join by asking
 ASK_RULES = [
-    ("Your ideas fight back: the most liked comment gets built.", "Comment 'add me' and you join the village, with your name overhead."),
+    ("Your ideas fight back: the most liked comment gets built.", "Every follower lifts us 10 metres. Comment 'add me' to live here."),
     ("We bring the danger. The most liked comment gets built.", "Follow to lift our island. Comment 'add me' to live here."),
-    ("Your comments build this island. The most liked goes next.", "Comment 'add me' to join the village. Your name floats above you."),
+    ("Your comments build this island. The most liked goes next.", "Follow to lift us 10 metres. Comment 'add me' to join."),
 ]
 ASK_RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built. Every follower lifts the "
                   "island 10 metres. Comment 'add me' to join the village with your first name overhead. (Rude or private stuff is skipped.)")
@@ -368,7 +377,20 @@ def _open_question(q: str) -> bool:
     return bool(re.search(r"\?\s*$", q)) and 3 <= len(q.split()) <= 12 and not re.search(r"\bor\b|\b[AB]:|^(do|does|did|is|are|can|will|would) ", q, re.I)
 
 
-def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False) -> None:
+def race_beat(niche: Niche) -> str:
+    """The height and the race, said out loud every episode (Dec 30: the height and the race against the other island must be in every video)."""
+    rival = niche.series.get("rival")
+    ours, theirs = height.climb(niche.slug), height.climb(rival["slug"]) if rival else None
+    if not ours:
+        return ""
+    if not theirs:
+        return f"We're {ours[0]:,} metres up, and climbing."
+    name = rival["name"][0].upper() + rival["name"][1:]
+    ahead = "We're ahead!" if ours[0] > theirs[0] else "Catch them!" if ours[0] < theirs[0] else "Neck and neck!"
+    return f"We're {ours[0]:,} metres up. {name} is at {theirs[0]:,}. {ahead}"
+
+
+def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False, race: str = "") -> None:
     """The welcome, the rules and the call for ideas are the same promise every day, so code writes them. The question comes last."""
     top = [i for i, b in enumerate(ep.scenes) if b.from_comment == 0]
     built, join = (ASK_RULES if ask else RULES)[day % len(RULES)]
@@ -378,6 +400,8 @@ def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False) -> None:
     ep.scenes.insert(len(ep.scenes) - (0 if story else 2), Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
                               pop="The rules"))
     block = [Beat(narration=join, shot="crowd", pop="COMMENT: ADD ME" if ask else "SUBSCRIBE = VILLAGER")]
+    if race:
+        block.append(Beat(narration=race, shot="sky", act="stare", pop="THE RACE"))
     if ep.newcomers:
         block.insert(0, Beat(narration=viewers.welcome(ep.newcomers), shot="crowd", event="join", pop=f"+{len(ep.newcomers)} villager{'s' * (len(ep.newcomers) > 1)}"))
     # right after the top comment came to life and got its reaction, or a bit past halfway
@@ -478,6 +502,8 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         system += MYSTERY.format(mystery=mystery.strip()) + (MYSTERY_STORY if alone else MYSTERY_BUILD)
     if not alone:  # every episode opens on its own strange rule; the plot stays in the background (Cameron, Dec 30)
         system += BUILD_FIRST
+    if height.goals(niche):
+        system += CLIMB_SPINE
     short = not alone and bool(niche.series.get("short_builds"))
     if short:
         system = _short_system(system)
@@ -519,7 +545,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     ep.newcomers = [crowd["people"][k]["name"] for k in crowd["new"]]
     ep.used_comments = [ideas[i]["id"] for i in sorted({b.from_comment for b in ep.scenes if b.from_comment >= 0 and b.event != "none"})]
     ep.designs = designer.design([(b.custom_name or "strange thing", b.custom_look or b.narration) for b in ep.scenes if _is_custom(b)])
-    _add_rules(ep, w["day"], ask="youtube" not in villagers_from(niche))
+    _add_rules(ep, w["day"], ask="youtube" not in villagers_from(niche), race=race_beat(niche) if height.goals(niche) else "")
     ep.topic = f"Day {w['day'] + 1}"
     ep.hashtags = list(dict.fromkeys(ep.hashtags + niche.hashtags))[:8]
     return ep, ideas

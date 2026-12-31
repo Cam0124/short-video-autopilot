@@ -51,7 +51,7 @@ def race(niche) -> str:
     lead = "we are climbing faster" if ours[1] > theirs[1] else f"{rival['name']} is climbing faster" if theirs[1] > ours[1] else "it is a tie"
     return (f"THE RACE: our island races {rival['name']}, another real island of this show. Whoever climbs most in {RACE_DAYS} days wins the week. "
             f"We are at {ours[0]:,} metres and climbed {ours[1]:,} in the last week. They are at {theirs[0]:,} and climbed {theirs[1]:,}: {lead}. "
-            "You may use this in one beat of at most 12 words, with these exact numbers, as friendly rivalry. Never make up what the other island did.")
+            "A line with both heights is added for you; you may tease the other island once more as friendly rivalry. Never make up what the other island did.")
 
 
 def metres(subs: int) -> int:
@@ -90,8 +90,8 @@ def brief(niche, subs: int, seen: int) -> str:
     if new:
         lines.append(f"JUST REACHED: {metres(new['subs']):,} metres, the {new['name']}: {new['what']}. This is today's big moment: the island rises "
                      "into it and the episode shows what is up here in 2 to 4 beats (custom builds are fine), alongside the rest.")
-    lines.append("You may give the height and the next goal in one beat of at most 12 words (\"We're at 390 metres. At 500 we break through "
-                 f"the clouds.\"), but don't explain how {'subscribing' if fans(niche) == 'subscribers' else 'following'} works: that is added for you.")
+    lines.append("Say the next goal in one beat of at most 12 words, and let it matter to the story (\"At 500 metres we break through "
+                 f"the clouds.\"). Don't explain how {'subscribing' if fans(niche) == 'subscribers' else 'following'} works or give our height and the race: a line with those is added for you.")
     if line := race(niche):
         lines.append(line)
     return "\n".join(lines)

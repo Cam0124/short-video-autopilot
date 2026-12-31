@@ -117,6 +117,22 @@ def compare(slug: str, data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _probe(page):   # temporary
+    n = lambda t: "".join(c for c in (t or "").lower() if c.isalnum())
+    own = next(a for a in zernio.accounts(page) if a["platform"] == "facebook" and n(a.get("displayName")) == "thewhydepartment")
+    for path, params in (("/analytics", {"accountId": own["_id"], "source": "external"}), ("/analytics", {"postId": "6b357e03e341f708eb6ad77e"}),
+                         ("/analytics", {"postId": "2375297239902813"}), ("/analytics", {"postId": "2375297239902813", "accountId": own["_id"]}),
+                         ("/analytics/facebook/page-insights", {"accountId": own["_id"]}), ("/accounts/follower-stats", {"accountIds": own["_id"]})):
+        try:
+            r = zernio._call(page, "GET", path, params=params)
+            j = r.json()
+            for k in ("accounts", "displayName", "username", "email"):
+                j.pop(k, None) if isinstance(j, dict) else None
+            print("PROBE", path, {k: v for k, v in params.items() if k != "accountId"}, r.status_code, str(j)[:900])
+        except Exception as exc:
+            print("PROBE", path, type(exc).__name__)
+
+
 def main() -> int:
     now, bad = datetime.now(timezone.utc), 0
     page = SimpleNamespace(slug=WHY, zernio_accounts={"facebook": "The Why Department"})   # its Facebook Page has its own connection
@@ -129,6 +145,7 @@ def main() -> int:
         except Exception as exc:
             print(f"::warning::{slug}: {type(exc).__name__} {str(exc)[:200]}")
             bad += 1
+    _probe(page)
     for p in sorted((STATE_DIR / "stats").glob("*.json")):
         print(compare(p.stem, stats.load(p.stem)))
     return 1 if bad == len(jobs) else 0

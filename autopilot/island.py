@@ -164,10 +164,13 @@ Who controls what:
 Rules:
 - 20 to 24 beats, 150 to 170 spoken words in total. Never under 145 or over 175 words.
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
-- Almost everyone who sees this has never seen the channel and decides within two seconds whether to swipe. Beat 1 is the strangest thing
-  in this episode, already happening and filling the screen: shot "closeup" or "push" on one object (or "pip"), with an event, best of all a
-  custom build popping up. At most 9 words, and it makes sense to a stranger. Its line already gives away what is strange: "This bell rings
-  every time someone tells a lie" makes people wonder, "A giant lamp turned night into day" doesn't. No greeting, no day number, no recap, no wide shot.
+- Almost everyone who sees this has never seen the channel and decides within two seconds whether to swipe. Beat 1 shows the TROUBLE
+  first: a flash-forward to the episode's biggest danger, already happening and filling the screen, like the island cracking and sinking or
+  the lighthouse being dragged away. Shot "closeup" or "push" on the thing in trouble (or "pip"), event crumble, storm, attack or remove (or
+  act shake with mood scared or shocked), never a calm or happy picture. At most 9 words, and its line says the stakes and the strange
+  cause so a stranger gets it at once: "Pip's shadow is sinking our whole island!" makes people stay, "This scale weighs your shadow" doesn't.
+  Then beat 2 goes back to how it started ("It started with a scale."), and the story catches up with beat 1 near the end.
+  No greeting, no day number, no recap, no wide shot.
 - The episode runs on one strange rule. Say it in beat 2, 3 or 4, starting with "On this island," ("On this island, crows pay for
   everything."). It comes from the most liked comment, or else from today's plot. Then escalate it: show at least three consequences, each
   one bigger and sillier than the last, and let the rule backfire or save the day at the end.
@@ -213,7 +216,7 @@ TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said abo
   something eerie, magical or absurd about everyday life that a stranger instantly pictures and has never seen. The best ones show something
   hidden about people, like who they really are, what they feel or what is coming, so the viewer wonders what it would show about them.
   Don't reuse a rule from the story so far.
-- Beat 1 shows the rule already at work. Then two or three quick examples of how people here live with it, each funnier or stranger.
+- Beat 1 is the flash-forward to tonight's trouble (see above), then go back: show the rule at work. Then two or three quick examples of how people here live with it, each funnier or stranger.
   Then the one thing nobody may do, or nobody can explain. Then tonight: it happens, to you or to Pip. End on a reveal that changes what the
   rule meant, and leave one thing unexplained.
 - Choose a rule the renderer can show with one or two custom builds, Pip, villagers, crows, weather, the time of day and the crow island.
@@ -421,6 +424,9 @@ def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False, race: str = "")
     ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! {ASK_PINNED if ask else ADD_ME_PINNED}"
 
 
+TROUBLE = ("crumble", "storm", "attack", "remove")  # what beat 1 opens on (Dec 31: show the stakes in the first second)
+
+
 def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[str]:
     out = []
     if short and (n := sum(len(b.narration.split()) for b in ep.scenes)) > SHORT_MAX_WORDS:
@@ -434,6 +440,9 @@ def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[
     first = ep.scenes[0]
     if first.shot not in ("closeup", "push", "pip") or first.event == "none" or len(first.narration.split()) > 10:
         out.append("beat 1 must stop a stranger from swiping: a closeup, push or pip shot with an event, in at most 9 words")
+    elif first.event not in TROUBLE and not (first.act == "shake" and first.mood in ("scared", "shocked")):
+        out.append("beat 1 must show the trouble already happening (event crumble, storm, attack or remove, or act shake with mood "
+                   "scared or shocked), with a line that says the stakes, then beat 2 goes back to how it started")
     if not any("on this island" in b.narration.lower() for b in ep.scenes[:4]):
         out.append("the strange rule is missing: say it in beat 2, 3 or 4, starting with 'On this island,'")
     if not ep.title.lower().startswith("on this island"):

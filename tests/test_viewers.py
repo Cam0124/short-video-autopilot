@@ -184,12 +184,14 @@ class Episode(unittest.TestCase):
             ep = island.WorldEpisode(scenes=beats, title=title, description="d", hashtags=[], question="What should scare the crows?", summary="s")
             return " ".join(island._problems(ep, []))
         good = ["The toaster just sneezed.", "On this island, toast is money.", "Pip buys a boat."]
-        self.assertEqual(problems(*good * 2, shot="push"), "")
-        self.assertIn("title", problems(*good * 2, title="Our laser needs a hamster wheel", shot="push"))
+        self.assertEqual(problems(*good * 2, shot="push", event="crumble"), "")
+        self.assertEqual(problems(*good * 2, shot="push", act="shake", mood="scared"), "")
+        self.assertIn("trouble", problems(*good * 2, shot="push"))
+        self.assertIn("title", problems(*good * 2, title="Our laser needs a hamster wheel", shot="push", event="crumble"))
         self.assertIn("beat 1", problems(*good * 2, shot="flyin"))
         self.assertIn("beat 1", problems(*good * 2, shot="push", event="none"))
-        self.assertIn("strange rule", problems(*good[:1] * 6, shot="push"))
-        self.assertIn("nobody", problems(*good * 2, "Nobody sent an idea yesterday.", shot="push"))
+        self.assertIn("strange rule", problems(*good[:1] * 6, shot="push", event="crumble"))
+        self.assertIn("nobody", problems(*good * 2, "Nobody sent an idea yesterday.", shot="push", event="crumble"))
 
     def test_a_building_lost_in_the_same_episode_is_still_shown(self):
         beats = [dict(narration="A spoon made us rich.", shot="closeup", event="build", build="house"), dict(narration="It shines.", shot="pan", target="b1"),

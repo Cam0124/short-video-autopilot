@@ -75,7 +75,15 @@ def social(niche, platform: str, now: datetime) -> dict:
         if a and published and ident and stats._time(published) <= now:
             _add(data, ident, (p.get("content") or "").strip().split("\n")[0][:100], published, now,
                  views=a.get("views") or a.get("impressions"), likes=a.get("likes"), comments=a.get("comments"))
+            data["videos"][ident].update(_watched(a))
     return data
+
+
+def _watched(a: dict) -> dict:
+    """How long people watch, and the share still there along the way. Meta counts seconds, or 40 equal steps for a longer video."""
+    curve = [v for _, v in sorted(((int(k), v) for k, v in (a.get("retentionCurve") or {}).items()))]
+    ms = a.get("igReelsAvgWatchTime")   # Zernio uses the Instagram name for Facebook as well
+    return ({"watched_seconds": round(ms / 1000, 1)} if ms else {}) | ({"still_watching": curve} if curve else {})
 
 
 def _stamp(now: datetime) -> str:
@@ -119,8 +127,8 @@ def compare(slug: str, data: dict) -> str:
 
 
 def page_views(now: datetime) -> dict:
-    """The Why Department's Facebook Page. Its videos are posted through another connection, so Zernio lists none of them here:
-    Meta's own totals for the whole Page are what there is. They can lag up to two days."""
+    """The Why Department's Facebook Page. Next to the videos, Meta gives totals for the whole Page.
+    They can lag up to two days."""
     page = SimpleNamespace(slug=WHY, zernio_accounts={"facebook": "The Why Department"})
     data = social(page, "facebook", now)
     account = next(a["_id"] for a in zernio.accounts(page) if a["platform"] == "facebook" and zernio._plain(a.get("displayName") or "") == "the why department")

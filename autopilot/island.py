@@ -171,6 +171,9 @@ Rules:
   cause so a stranger gets it at once: "Pip's shadow is sinking our whole island!" makes people stay, "This scale weighs your shadow" doesn't.
   Then beat 2 goes back to how it started ("It started with a scale."), and the story catches up with beat 1 near the end.
   No greeting, no day number, no recap, no wide shot.
+- Facebook's watch curves show that half of the people who see the opening leave between second 3 and 8, during beats 2 and 3. So those are
+  never a calm introduction: each one brings a new picture and its own surprise. The video that kept people said something everybody
+  believes ("Ants can lift fifty times their weight") and proved it wrong one line later.
 - The episode runs on one strange rule. Say it in beat 2, 3 or 4, starting with "On this island," ("On this island, crows pay for
   everything."). It comes from the most liked comment, or else from today's plot. Then escalate it: show at least three consequences, each
   one bigger and sillier than the last, and let the rule backfire or save the day at the end.
@@ -222,6 +225,11 @@ TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said abo
 - Choose a rule the renderer can show with one or two custom builds, Pip, villagers, crows, weather, the time of day and the crow island.
 - "question" asks what the island should build because of what the story just revealed. The answers are built in the next episode.
 - Start the summary with the rule.
+"""
+
+
+SHORT_STORY = """
+This story is a SHORT one: the opening, how it started, the rule, one or two examples, then tonight's reveal. Leave the rest out.
 """
 
 
@@ -520,9 +528,9 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
         system += BUILD_FIRST
     if height.goals(niche):
         system += CLIMB_SPINE
-    short = not alone and bool(niche.series.get("short_builds"))
+    short = bool(niche.series.get("short_stories" if alone else "short_builds"))
     if short:
-        system = _short_system(system)
+        system = _short_system(system) + (SHORT_STORY if alone else "")
     ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc) if arc else 'Today: a standalone story.'}\n\n"
            f"World now: {w['villagers']} villagers. There are no coins: never mention money, prices or coins.\nBuildings:\n{listing}\n\n"
            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}")

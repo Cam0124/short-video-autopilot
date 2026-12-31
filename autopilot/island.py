@@ -167,6 +167,9 @@ Rules:
   something that changes what they thought. After beat 1 the viewer should be waiting for an answer, and it comes only near the end.
 - Show what you say. When a beat talks about a building, target it; the thing in beat 1 is also the target of beat 2 or 3. If the words
   are about something the camera can't show, change the words.
+- Every build stands on the grass between the others. "Above the clouds, a whale is snoring" over a whale lying on a lawn makes no sense to
+  a stranger. Something that belongs in the air gets act "float" in every beat that targets it, and beat 1 only names what is in the picture:
+  the thing itself and what it does, never a place or a height the picture doesn't show.
 - The episode stands on its own. Say who someone is in a few words when they first appear ("Pip, our chick"), and never lean on "yesterday",
   "again" or "last time". A comment often answers the last episode's question: build it, but leave the old problem out or explain it afresh. Pick up the plot after the rule is running, in at most a third of the beats.
 - If viewer comments are given, comment 0 is the MOST LIKED one and the heart of the episode. Beat 2 or 3 says whose it is and what they asked for.

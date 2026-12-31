@@ -2,7 +2,7 @@
 
     python -m autopilot.shows
 
-The Why Department (its own YouTube channel) goes to state/stats/why-department.json. Every Instagram and Facebook account
+The Why Department (its own YouTube channel) goes to state/stats/why-department.json, its Facebook Page to why-department-facebook.json. Every Instagram and Facebook account
 that a niche file names goes to state/stats/<niche>-<platform>.json. The run log and these files are public: only posts
 that are already out are written down, and accounts that no niche file names are never mentioned.
 """
@@ -12,6 +12,7 @@ import os
 import sys
 from datetime import datetime, timezone
 from statistics import median
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import requests
@@ -118,7 +119,8 @@ def compare(slug: str, data: dict) -> str:
 
 def main() -> int:
     now, bad = datetime.now(timezone.utc), 0
-    jobs = [(WHY, lambda: why_department(now))]
+    page = SimpleNamespace(slug=WHY, zernio_accounts={"facebook": "The Why Department"})   # its Facebook Page has its own connection
+    jobs = [(WHY, lambda: why_department(now)), (f"{WHY}-facebook", lambda: social(page, "facebook", now))]
     for niche in map(load_niche, all_niches()):
         jobs += [(f"{niche.slug}-{p}", lambda n=niche, p=p: social(n, p, now)) for p in niche.zernio_accounts if p in zernio.PLATFORMS]
     for slug, job in jobs:

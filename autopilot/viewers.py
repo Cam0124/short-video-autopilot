@@ -21,7 +21,7 @@ _PRIVATE = re.compile(r"https?://|www\.|\S+@\S+\.\w|(?:\d[\s().-]?){8,}", re.I) 
 _LEET = str.maketrans("013457@$!", "oieastasi")
 # Asking to join: "add me", or saying they subscribed or asking if they're in counts, since YouTube hides most subscribers
 _ADD_ME = re.compile(r"\b(?:add me|put me in|subbed|subscribed|sub'?d|i(?:'?m| am) (?:a )?sub(?:scriber)?|(?:will|can|could|do|did|should) i (?:get to )?be in|am i (?:in|on|added)"
-                     r"|(?:have|has) i been added|was i added|i(?:'ve| have) been added|add my name|i want to (?:be in|join)|i (?:do ?n[o']?t|cant|can'?t) see (?:me|my name)|where am i|i'?m not in)\b", re.I)
+                     r"|(?:have|has) i been added|was i added|i(?:'ve| have) been added|add my name|i want to (?:be in|join)|(?:can|could|may) i (?:please )?join|i (?:do ?n[o']?t|cant|can'?t) see (?:me|my name)|where am i|i'?m not in)\b", re.I)
 
 
 class CommentCheck(BaseModel):

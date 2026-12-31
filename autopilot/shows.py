@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import median
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -21,6 +21,7 @@ from . import stats, zernio
 from .config import STATE_DIR, all_niches, load_niche
 
 WHY = "why-department"
+PAGE_START = "2026-12-29"   # the Facebook Page is newer than this
 AGES = (6, 24, 48)   # hours after posting
 EASTERN = ZoneInfo("America/New_York")
 
@@ -117,26 +118,26 @@ def compare(slug: str, data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _probe(page):   # temporary
-    n = lambda t: "".join(c for c in (t or "").lower() if c.isalnum())
-    own = next(a for a in zernio.accounts(page) if a["platform"] == "facebook" and n(a.get("displayName")) == "thewhydepartment")
-    for path, params in (("/analytics", {"accountId": own["_id"], "source": "external"}), ("/analytics", {"postId": "6b357e03e341f708eb6ad77e"}),
-                         ("/analytics", {"postId": "2375297239902813"}), ("/analytics", {"postId": "2375297239902813", "accountId": own["_id"]}),
-                         ("/analytics/facebook/page-insights", {"accountId": own["_id"]}), ("/accounts/follower-stats", {"accountIds": own["_id"]})):
-        try:
-            r = zernio._call(page, "GET", path, params=params)
-            j = r.json()
-            for k in ("accounts", "displayName", "username", "email"):
-                j.pop(k, None) if isinstance(j, dict) else None
-            print("PROBE", path, {k: v for k, v in params.items() if k != "accountId"}, r.status_code, str(j)[:900])
-        except Exception as exc:
-            print("PROBE", path, type(exc).__name__)
+def page_views(now: datetime) -> dict:
+    """The Why Department's Facebook Page. Its videos are posted through another connection, so Zernio lists none of them here:
+    Meta's own totals for the whole Page are what there is. They can lag up to two days."""
+    page = SimpleNamespace(slug=WHY, zernio_accounts={"facebook": "The Why Department"})
+    data = social(page, "facebook", now)
+    account = next(a["_id"] for a in zernio.accounts(page) if a["platform"] == "facebook" and zernio._plain(a.get("displayName") or "") == "the why department")
+    got = zernio._json(zernio._call(page, "GET", "/analytics/facebook/page-insights", params={
+        "accountId": account, "metrics": "page_media_view,page_video_views,page_follows", "fromDate": max(PAGE_START, (now - timedelta(days=88)).strftime("%Y-%m-%d")),
+        "toDate": now.strftime("%Y-%m-%d")}))["metrics"]
+    total = lambda name: int((got.get(name) or {}).get("total") or 0)
+    if data["channel"] and data["channel"][-1]["at"] == _stamp(now):
+        data["channel"].pop()
+    data["channel"].append({"at": _stamp(now), "subscribers": total("page_follows"), "views": total("page_media_view"), "video_views": total("page_video_views")})
+    print(f"{WHY}-facebook: {data['channel'][-1]}")
+    return data
 
 
 def main() -> int:
     now, bad = datetime.now(timezone.utc), 0
-    page = SimpleNamespace(slug=WHY, zernio_accounts={"facebook": "The Why Department"})   # its Facebook Page has its own connection
-    jobs = [(WHY, lambda: why_department(now)), (f"{WHY}-facebook", lambda: social(page, "facebook", now))]
+    jobs = [(WHY, lambda: why_department(now)), (f"{WHY}-facebook", lambda: page_views(now))]
     for niche in map(load_niche, all_niches()):
         jobs += [(f"{niche.slug}-{p}", lambda n=niche, p=p: social(n, p, now)) for p in niche.zernio_accounts if p in zernio.PLATFORMS]
     for slug, job in jobs:
@@ -145,7 +146,6 @@ def main() -> int:
         except Exception as exc:
             print(f"::warning::{slug}: {type(exc).__name__} {str(exc)[:200]}")
             bad += 1
-    _probe(page)
     for p in sorted((STATE_DIR / "stats").glob("*.json")):
         print(compare(p.stem, stats.load(p.stem)))
     return 1 if bad == len(jobs) else 0

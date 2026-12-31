@@ -137,6 +137,14 @@ def _local_mystery() -> str:
     return Path(path).read_text().strip() if path and Path(path).is_file() else ""
 
 
+def _pick_mystery(ser: dict) -> tuple[str, str]:
+    """(the mystery to use, a new one to save). A local file that differs from the saved mystery replaces it, so a solved mystery
+    can be swapped for the next one through a normal episode run."""
+    local, saved = _local_mystery(), ser.get("mystery") or ""
+    new = local if local and local != saved.strip() else ""
+    return new or saved, new
+
+
 def _is_custom(b: Beat) -> bool:
     return b.event == "build" and b.build == "custom"
 
@@ -496,8 +504,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
     # the running mystery lives in the private story state, so its answer isn't public. A new one can come from a local file
     # (ISLAND_MYSTERY_FILE) and is carried into that state by the episode that first uses it.
-    new_mystery = "" if ser.get("mystery") else _local_mystery()
-    mystery = ser.get("mystery") or new_mystery
+    mystery, new_mystery = _pick_mystery(ser)
     if mystery:  # the running mystery links both kinds of episode (Cameron, Dec 28)
         system += MYSTERY.format(mystery=mystery.strip()) + (MYSTERY_STORY if alone else MYSTERY_BUILD)
     if not alone:  # every episode opens on its own strange rule; the plot stays in the background (Cameron, Dec 30)

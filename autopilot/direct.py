@@ -236,9 +236,15 @@ def meta_reply(niche: Niche, platform: str, comment_id: str, message: str) -> bo
 def _for_meta(niche: Niche, platform: str, text: str) -> str:
     """Instagram and Facebook have followers, not subscribers, and don't say who they are: "add me" is the only way in,
     and only where the island is that platform's own."""
-    from .island import ADD_ME_PINNED, RULES_TEXT  # not at the top: island loads the whole renderer
+    from .island import ADD_ME_PINNED, ASK_RULES_TEXT, RULES_TEXT  # not at the top: island loads the whole renderer
     own = platform in villagers_from(niche)
     join = "Comment 'add me' to join the village with your name overhead. " if own else "The villagers with names are our YouTube subscribers. "
+    # Meta's advice for the post text: about this video, no more than five hashtags
+    body, _, last = text.rpartition("\n")
+    if last.startswith("#"):
+        tags = list(dict.fromkeys("#reels" if t.lower() == "#shorts" else t for t in last.split()))
+        text = f"{body}\n{' '.join(tags[:5])}"
+    text = text.replace(ASK_RULES_TEXT, "Comment 'add me' to join the village with your first name overhead.")
     return text.replace(RULES_TEXT, "How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built. "
                                     f"{join}(Rude or private stuff is skipped.)") \
                .replace(ADD_ME_PINNED, "Want your name in the village? Comment 'add me'." if own else "").strip()

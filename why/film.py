@@ -97,6 +97,8 @@ fonts: dict = {}
 
 
 def text(d, xy, words, size, fill, edge):
+    wide = ImageFont.truetype(str(ROOT / "assets/fonts/LilitaOne-Regular.ttf"), 100).getlength(words) / 100 * size + 2 * edge
+    size = int(min(1, 1030 / max(1, wide)) * size)   # a long word stays inside the picture
     font = fonts.setdefault(size, ImageFont.truetype(str(ROOT / "assets/fonts/LilitaOne-Regular.ttf"), size))
     d.text((xy[0], xy[1] + edge * 0.5), words, font=font, fill=(0, 0, 0, 110), anchor="mm", stroke_width=edge, stroke_fill=(0, 0, 0, 110))
     d.text(xy, words, font=font, fill=fill, anchor="mm", stroke_width=edge, stroke_fill=INK)

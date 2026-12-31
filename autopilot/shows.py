@@ -2,7 +2,7 @@
 
     python -m autopilot.shows
 
-The Why Department (its own YouTube channel) goes to state/stats/why-department.json. Every Instagram and Facebook account
+The Why Department (its own YouTube channel) goes to state/stats/why-department.json, its Facebook Page to why-department-facebook.json. Every Instagram and Facebook account
 that a niche file names goes to state/stats/<niche>-<platform>.json. The run log and these files are public: only posts
 that are already out are written down, and accounts that no niche file names are never mentioned.
 """
@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import median
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import requests
@@ -20,6 +21,7 @@ from . import stats, zernio
 from .config import STATE_DIR, all_niches, load_niche
 
 WHY = "why-department"
+PAGE_START = "2026-12-29"   # the Facebook Page is newer than this
 AGES = (6, 24, 48)   # hours after posting
 EASTERN = ZoneInfo("America/New_York")
 
@@ -116,9 +118,26 @@ def compare(slug: str, data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def page_views(now: datetime) -> dict:
+    """The Why Department's Facebook Page. Its videos are posted through another connection, so Zernio lists none of them here:
+    Meta's own totals for the whole Page are what there is. They can lag up to two days."""
+    page = SimpleNamespace(slug=WHY, zernio_accounts={"facebook": "The Why Department"})
+    data = social(page, "facebook", now)
+    account = next(a["_id"] for a in zernio.accounts(page) if a["platform"] == "facebook" and zernio._plain(a.get("displayName") or "") == "the why department")
+    got = zernio._json(zernio._call(page, "GET", "/analytics/facebook/page-insights", params={
+        "accountId": account, "metrics": "page_media_view,page_video_views,page_follows", "fromDate": max(PAGE_START, (now - timedelta(days=88)).strftime("%Y-%m-%d")),
+        "toDate": now.strftime("%Y-%m-%d")}))["metrics"]
+    total = lambda name: int((got.get(name) or {}).get("total") or 0)
+    if data["channel"] and data["channel"][-1]["at"] == _stamp(now):
+        data["channel"].pop()
+    data["channel"].append({"at": _stamp(now), "subscribers": total("page_follows"), "views": total("page_media_view"), "video_views": total("page_video_views")})
+    print(f"{WHY}-facebook: {data['channel'][-1]}")
+    return data
+
+
 def main() -> int:
     now, bad = datetime.now(timezone.utc), 0
-    jobs = [(WHY, lambda: why_department(now))]
+    jobs = [(WHY, lambda: why_department(now)), (f"{WHY}-facebook", lambda: page_views(now))]
     for niche in map(load_niche, all_niches()):
         jobs += [(f"{niche.slug}-{p}", lambda n=niche, p=p: social(n, p, now)) for p in niche.zernio_accounts if p in zernio.PLATFORMS]
     for slug, job in jobs:

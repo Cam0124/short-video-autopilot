@@ -58,6 +58,14 @@ class Shows(unittest.TestCase):
             niche.zernio_accounts["facebook"] = "Gone"
             self.assertRaises(RuntimeError, shows.social, niche, "facebook", NOW)
 
+    def test_the_page_total_comes_from_meta(self):
+        replies = {"/accounts/follower-stats": {"accounts": [{"currentFollowers": 0}]}, "/analytics": {"posts": []},
+                   "/analytics/facebook/page-insights": {"metrics": {"page_media_view": {"total": 7030}, "page_follows": {"total": 2}}}}
+        with mock.patch.object(shows.zernio, "accounts", return_value=[{"_id": "w", "platform": "facebook", "displayName": "The Why Department"}]), \
+                mock.patch.object(shows.zernio, "_call", side_effect=lambda n, m, path, **kw: replies[path]), mock.patch.object(shows.zernio, "_json", side_effect=lambda r: r):
+            got = shows.page_views(NOW)["channel"]
+        self.assertEqual([(c["views"], c["subscribers"], c["video_views"]) for c in got], [(7030, 2, 0)])
+
 
 if __name__ == "__main__":
     unittest.main()

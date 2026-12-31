@@ -35,6 +35,12 @@
    "subscribers": 2,
    "views": 7325,
    "video_views": 3491
+  },
+  {
+   "at": "2026-12-31T21:56:00+00:00",
+   "subscribers": 2,
+   "views": 7337,
+   "video_views": 3494
   }
  ],
  "videos": {
@@ -54,6 +60,12 @@
     },
     {
      "at": "2026-12-31T20:58:13+00:00",
+     "views": 242,
+     "likes": 1,
+     "comments": 1
+    },
+    {
+     "at": "2026-12-31T21:56:00+00:00",
      "views": 242,
      "likes": 1,
      "comments": 1
@@ -81,6 +93,12 @@
      "views": 6483,
      "likes": 12,
      "comments": 2
+    },
+    {
+     "at": "2026-12-31T21:56:00+00:00",
+     "views": 6483,
+     "likes": 12,
+     "comments": 2
     }
    ],
    "title": "How many ants would it take to carry you away?",
@@ -102,6 +120,12 @@
     },
     {
      "at": "2026-12-31T20:58:13+00:00",
+     "views": 279,
+     "likes": 1,
+     "comments": 1
+    },
+    {
+     "at": "2026-12-31T21:56:00+00:00",
      "views": 279,
      "likes": 1,
      "comments": 1
@@ -129,6 +153,12 @@
      "views": 299,
      "likes": 5,
      "comments": 1
+    },
+    {
+     "at": "2026-12-31T21:56:00+00:00",
+     "views": 299,
+     "likes": 5,
+     "comments": 1
     }
    ],
    "title": "How many ducks would it take to lift a house?",
@@ -153,6 +183,12 @@
      "views": 2,
      "likes": 0,
      "comments": 0
+    },
+    {
+     "at": "2026-12-31T21:56:00+00:00",
+     "views": 2,
+     "likes": 0,
+     "comments": 0
     }
    ],
    "title": "",
@@ -174,6 +210,12 @@
     },
     {
      "at": "2026-12-31T20:58:13+00:00",
+     "views": 2,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2026-12-31T21:56:00+00:00",
      "views": 2,
      "likes": 0,
      "comments": 0

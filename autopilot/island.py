@@ -137,6 +137,14 @@ def _local_mystery() -> str:
     return Path(path).read_text().strip() if path and Path(path).is_file() else ""
 
 
+def _pick_mystery(ser: dict) -> tuple[str, str]:
+    """(the mystery to use, a new one to save). A local file that differs from the saved mystery replaces it, so a solved mystery
+    can be swapped for the next one through a normal episode run."""
+    local, saved = _local_mystery(), ser.get("mystery") or ""
+    new = local if local and local != saved.strip() else ""
+    return new or saved, new
+
+
 def _is_custom(b: Beat) -> bool:
     return b.event == "build" and b.build == "custom"
 
@@ -156,10 +164,16 @@ Who controls what:
 Rules:
 - 20 to 24 beats, 150 to 170 spoken words in total. Never under 145 or over 175 words.
 - Every beat is 5 to 12 words: fast cuts like a game recap. Vary the shot every beat; never the same shot twice in a row.
-- Almost everyone who sees this has never seen the channel and decides within two seconds whether to swipe. Beat 1 is the strangest thing
-  in this episode, already happening and filling the screen: shot "closeup" or "push" on one object (or "pip"), with an event, best of all a
-  custom build popping up. At most 9 words, and it makes sense to a stranger. Its line already gives away what is strange: "This bell rings
-  every time someone tells a lie" makes people wonder, "A giant lamp turned night into day" doesn't. No greeting, no day number, no recap, no wide shot.
+- Almost everyone who sees this has never seen the channel and decides within two seconds whether to swipe. Beat 1 shows the TROUBLE
+  first: a flash-forward to the episode's biggest danger, already happening and filling the screen, like the island cracking and sinking or
+  the lighthouse shaking loose. Shot "closeup" or "push" on the thing in trouble (or "pip"), event crumble or attack (or act shake with mood
+  scared or shocked), never a calm or happy picture, and never remove: a loss belongs near the end, when the story catches up. At most 9 words, and its line says the stakes and the strange
+  cause so a stranger gets it at once: "Pip's shadow is sinking our whole island!" makes people stay, "This scale weighs your shadow" doesn't.
+  Then beat 2 goes back to how it started ("It started with a scale."), and the story catches up with beat 1 near the end.
+  No greeting, no day number, no recap, no wide shot.
+- Facebook's watch curves show that half of the people who see the opening leave between second 3 and 8, during beats 2 and 3. So those are
+  never a calm introduction: each one brings a new picture and its own surprise. The video that kept people said something everybody
+  believes ("Ants can lift fifty times their weight") and proved it wrong one line later.
 - The episode runs on one strange rule. Say it in beat 2, 3 or 4, starting with "On this island," ("On this island, crows pay for
   everything."). It comes from the most liked comment, or else from today's plot. Then escalate it: show at least three consequences, each
   one bigger and sillier than the last, and let the rule backfire or save the day at the end.
@@ -167,6 +181,9 @@ Rules:
   something that changes what they thought. After beat 1 the viewer should be waiting for an answer, and it comes only near the end.
 - Show what you say. When a beat talks about a building, target it; the thing in beat 1 is also the target of beat 2 or 3. If the words
   are about something the camera can't show, change the words.
+- Every build stands on the grass between the others. "Above the clouds, a whale is snoring" over a whale lying on a lawn makes no sense to
+  a stranger. Something that belongs in the air gets act "float" in every beat that targets it, and beat 1 only names what is in the picture:
+  the thing itself and what it does, never a place or a height the picture doesn't show.
 - The episode stands on its own. Say who someone is in a few words when they first appear ("Pip, our chick"), and never lean on "yesterday",
   "again" or "last time". A comment often answers the last episode's question: build it, but leave the old problem out or explain it afresh. Pick up the plot after the rule is running, in at most a third of the beats.
 - If viewer comments are given, comment 0 is the MOST LIKED one and the heart of the episode. Beat 2 or 3 says whose it is and what they asked for.
@@ -202,12 +219,17 @@ TODAY IS A STANDALONE STORY, not a comment build. This replaces what is said abo
   something eerie, magical or absurd about everyday life that a stranger instantly pictures and has never seen. The best ones show something
   hidden about people, like who they really are, what they feel or what is coming, so the viewer wonders what it would show about them.
   Don't reuse a rule from the story so far.
-- Beat 1 shows the rule already at work. Then two or three quick examples of how people here live with it, each funnier or stranger.
+- Beat 1 is the flash-forward to tonight's trouble (see above), then go back: show the rule at work. Then two or three quick examples of how people here live with it, each funnier or stranger.
   Then the one thing nobody may do, or nobody can explain. Then tonight: it happens, to you or to Pip. End on a reveal that changes what the
   rule meant, and leave one thing unexplained.
 - Choose a rule the renderer can show with one or two custom builds, Pip, villagers, crows, weather, the time of day and the crow island.
 - "question" asks what the island should build because of what the story just revealed. The answers are built in the next episode.
 - Start the summary with the rule.
+"""
+
+
+SHORT_STORY = """
+This story is a SHORT one: the opening, how it started, the rule, one or two examples, then tonight's reveal. Leave the rest out.
 """
 
 
@@ -234,6 +256,15 @@ THE BIG MYSTERY runs under every episode, both the standalone stories and the co
   "Our island only floats while someone far away keeps laughing." Never lean on earlier episodes beyond that one line.
 - Reveal clues in the order listed, one per episode, starting with the first one the story so far has not shown. Never jump to the answer
   before its day. Name the clue in the summary ("Clue 3: ...") so the next episode knows where we are.
+"""
+
+# Dec 30: the stories felt random; the climb is the one spine of every episode
+CLIMB_SPINE = """
+ONE CLEAR STORY: THE CLIMB. Every episode is about getting the island higher (the next height goal, and the race with the other island).
+- Pip wants the island to climb. Today's strange rule and today's build either help it climb or get in the way, and the threat is what pulls
+  it down. Everything on screen serves that one problem: no side plots, no extra objects or jokes that don't touch it.
+- A stranger can follow it in one sentence: "Pip built X to climb faster, but on this island X does Y, so Z happened."
+- Near the end, show where that leaves the climb (higher, stuck or dragged down) before the twist and the question.
 """
 
 MYSTERY_STORY = """- This overrides "anything from earlier episodes" above for the mystery only: the story's strange rule leads to today's clue, and the
@@ -341,18 +372,18 @@ def _apply(w: dict, ep: WorldEpisode) -> tuple[dict, list[dict]]:
 
 # (how ideas get in, how to get a villager): the second one costs a viewer two words, so it comes early, while most people are still watching
 RULES = [  # always say plainly that subscribing adds you to the village
-    ("Your ideas fight back: the most liked comment gets built.", "Subscribe and you join the village, with your name overhead."),
-    ("We bring the danger. The most liked comment gets built.", "Subscribe and you become a villager here, name and all."),
-    ("Your comments build this island. The most liked goes next.", "Subscribe to join the village. Your name floats above you."),
+    ("Your ideas fight back: the most liked comment gets built.", "Every subscriber lifts us 10 metres and joins the village, name overhead."),
+    ("We bring the danger. The most liked comment gets built.", "Subscribe: you lift our island 10 metres and become a villager."),
+    ("Your comments build this island. The most liked goes next.", "Subscribe to lift us 10 metres. Your name floats above you."),
 ]
 RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built, and subscribers join "
               "the village with their name overhead. Subscriptions private? Comment 'add me'. (Rude or private stuff is skipped.)")
 ADD_ME_PINNED = "Subscribed but your name isn't in the village? Comment 'add me'."
 # an island whose platform doesn't say who follows it (villagers_from without youtube): people join by asking
 ASK_RULES = [
-    ("Your ideas fight back: the most liked comment gets built.", "Comment 'add me' and you join the village, with your name overhead."),
+    ("Your ideas fight back: the most liked comment gets built.", "Every follower lifts us 10 metres. Comment 'add me' to live here."),
     ("We bring the danger. The most liked comment gets built.", "Follow to lift our island. Comment 'add me' to live here."),
-    ("Your comments build this island. The most liked goes next.", "Comment 'add me' to join the village. Your name floats above you."),
+    ("Your comments build this island. The most liked goes next.", "Follow to lift us 10 metres. Comment 'add me' to join."),
 ]
 ASK_RULES_TEXT = ("How it works: we bring the trouble, you decide what we do about it. The most liked comment gets built. Every follower lifts the "
                   "island 10 metres. Comment 'add me' to join the village with your first name overhead. (Rude or private stuff is skipped.)")
@@ -365,7 +396,20 @@ def _open_question(q: str) -> bool:
     return bool(re.search(r"\?\s*$", q)) and 3 <= len(q.split()) <= 12 and not re.search(r"\bor\b|\b[AB]:|^(do|does|did|is|are|can|will|would) ", q, re.I)
 
 
-def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False) -> None:
+def race_beat(niche: Niche) -> str:
+    """The height and the race, said out loud every episode (Dec 30: the height and the race against the other island must be in every video)."""
+    rival = niche.series.get("rival")
+    ours, theirs = height.climb(niche.slug), height.climb(rival["slug"]) if rival else None
+    if not ours:
+        return ""
+    if not theirs:
+        return f"We're {ours[0]:,} metres up, and climbing."
+    name = rival["name"][0].upper() + rival["name"][1:]
+    ahead = "We're ahead!" if ours[0] > theirs[0] else "Catch them!" if ours[0] < theirs[0] else "Neck and neck!"
+    return f"We're {ours[0]:,} metres up. {name} is at {theirs[0]:,}. {ahead}"
+
+
+def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False, race: str = "") -> None:
     """The welcome, the rules and the call for ideas are the same promise every day, so code writes them. The question comes last."""
     top = [i for i, b in enumerate(ep.scenes) if b.from_comment == 0]
     built, join = (ASK_RULES if ask else RULES)[day % len(RULES)]
@@ -375,6 +419,8 @@ def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False) -> None:
     ep.scenes.insert(len(ep.scenes) - (0 if story else 2), Beat(narration=built, shot="closeup" if has_build else "topdown", target="top" if has_build else "",  # _apply fills in the id
                               pop="The rules"))
     block = [Beat(narration=join, shot="crowd", pop="COMMENT: ADD ME" if ask else "SUBSCRIBE = VILLAGER")]
+    if race:
+        block.append(Beat(narration=race, shot="sky", act="stare", pop="THE RACE"))
     if ep.newcomers:
         block.insert(0, Beat(narration=viewers.welcome(ep.newcomers), shot="crowd", event="join", pop=f"+{len(ep.newcomers)} villager{'s' * (len(ep.newcomers) > 1)}"))
     # right after the top comment came to life and got its reaction, or a bit past halfway
@@ -384,6 +430,9 @@ def _add_rules(ep: DesignedEpisode, day: int, ask: bool = False) -> None:
     ep.scenes.append(Beat(narration=f"{ep.question} One word is enough!", shot="establish"))
     ep.description = f"{ep.description}\n\n{ep.question} The most liked comment gets built.\n\n{ASK_RULES_TEXT if ask else RULES_TEXT}"
     ep.pinned_comment = f"{ep.question} One word is enough. The most liked comment gets built! {ASK_PINNED if ask else ADD_ME_PINNED}"
+
+
+TROUBLE = ("crumble", "attack")  # what beat 1 opens on (Dec 31: show the stakes in the first second)
 
 
 def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[str]:
@@ -399,6 +448,9 @@ def _problems(ep: WorldEpisode, ideas: list[dict], short: bool = False) -> list[
     first = ep.scenes[0]
     if first.shot not in ("closeup", "push", "pip") or first.event == "none" or len(first.narration.split()) > 10:
         out.append("beat 1 must stop a stranger from swiping: a closeup, push or pip shot with an event, in at most 9 words")
+    elif first.event not in TROUBLE and not (first.act == "shake" and first.mood in ("scared", "shocked")):
+        out.append("beat 1 must show the trouble already happening (event crumble or attack, or act shake with mood "
+                   "scared or shocked), with a line that says the stakes, then beat 2 goes back to how it started")
     if not any("on this island" in b.narration.lower() for b in ep.scenes[:4]):
         out.append("the strange rule is missing: say it in beat 2, 3 or 4, starting with 'On this island,'")
     if not ep.title.lower().startswith("on this island"):
@@ -469,15 +521,16 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     system = SYSTEM.format(channel=niche.name, bible=bible, next_ids=", ".join(f"b{nid + k}" for k in range(4))) + (STORY if alone else "")
     # the running mystery lives in the private story state, so its answer isn't public. A new one can come from a local file
     # (ISLAND_MYSTERY_FILE) and is carried into that state by the episode that first uses it.
-    new_mystery = "" if ser.get("mystery") else _local_mystery()
-    mystery = ser.get("mystery") or new_mystery
+    mystery, new_mystery = _pick_mystery(ser)
     if mystery:  # the running mystery links both kinds of episode (Cameron, Dec 28)
         system += MYSTERY.format(mystery=mystery.strip()) + (MYSTERY_STORY if alone else MYSTERY_BUILD)
     if not alone:  # every episode opens on its own strange rule; the plot stays in the background (Cameron, Dec 30)
         system += BUILD_FIRST
-    short = not alone and bool(niche.series.get("short_builds"))
+    if height.goals(niche):
+        system += CLIMB_SPINE
+    short = bool(niche.series.get("short_stories" if alone else "short_builds"))
     if short:
-        system = _short_system(system)
+        system = _short_system(system) + (SHORT_STORY if alone else "")
     ask = (f"Today is {date.today().isoformat()}. Write day {w['day'] + 1}.\n\nStory so far:\n{story}\n\n{plot.brief(arc) if arc else 'Today: a standalone story.'}\n\n"
            f"World now: {w['villagers']} villagers. There are no coins: never mention money, prices or coins.\nBuildings:\n{listing}\n\n"
            f"Build list: {', '.join(FOOTPRINT)}\n\n{vote_note}")
@@ -516,7 +569,7 @@ def write_episode(niche: Niche) -> tuple[DesignedEpisode, list[dict]]:
     ep.newcomers = [crowd["people"][k]["name"] for k in crowd["new"]]
     ep.used_comments = [ideas[i]["id"] for i in sorted({b.from_comment for b in ep.scenes if b.from_comment >= 0 and b.event != "none"})]
     ep.designs = designer.design([(b.custom_name or "strange thing", b.custom_look or b.narration) for b in ep.scenes if _is_custom(b)])
-    _add_rules(ep, w["day"], ask="youtube" not in villagers_from(niche))
+    _add_rules(ep, w["day"], ask="youtube" not in villagers_from(niche), race=race_beat(niche) if height.goals(niche) else "")
     ep.topic = f"Day {w['day'] + 1}"
     ep.hashtags = list(dict.fromkeys(ep.hashtags + niche.hashtags))[:8]
     return ep, ideas

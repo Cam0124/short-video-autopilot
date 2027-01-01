@@ -2,7 +2,7 @@
 
     python -m autopilot.shows
 
-The Why Department (its own YouTube channel) goes to state/stats/why-department.json. Every Instagram and Facebook account
+The Why Department (its own YouTube channel) goes to state/stats/why-department.json, its Facebook Page to why-department-facebook.json. Every Instagram and Facebook account
 that a niche file names goes to state/stats/<niche>-<platform>.json. The run log and these files are public: only posts
 that are already out are written down, and accounts that no niche file names are never mentioned.
 """
@@ -10,8 +10,9 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from statistics import median
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import requests
@@ -20,6 +21,7 @@ from . import stats, zernio
 from .config import STATE_DIR, all_niches, load_niche
 
 WHY = "why-department"
+PAGE_START = "2026-12-29"   # the Facebook Page is newer than this
 AGES = (6, 24, 48)   # hours after posting
 EASTERN = ZoneInfo("America/New_York")
 
@@ -73,7 +75,15 @@ def social(niche, platform: str, now: datetime) -> dict:
         if a and published and ident and stats._time(published) <= now:
             _add(data, ident, (p.get("content") or "").strip().split("\n")[0][:100], published, now,
                  views=a.get("views") or a.get("impressions"), likes=a.get("likes"), comments=a.get("comments"))
+            data["videos"][ident].update(_watched(a))
     return data
+
+
+def _watched(a: dict) -> dict:
+    """How long people watch, and the share still there along the way. Meta counts seconds, or 40 equal steps for a longer video."""
+    curve = [v for _, v in sorted(((int(k), v) for k, v in (a.get("retentionCurve") or {}).items()))]
+    ms = a.get("igReelsAvgWatchTime")   # Zernio uses the Instagram name for Facebook as well
+    return ({"watched_seconds": round(ms / 1000, 1)} if ms else {}) | ({"still_watching": curve} if curve else {})
 
 
 def _stamp(now: datetime) -> str:
@@ -116,9 +126,26 @@ def compare(slug: str, data: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def page_views(now: datetime) -> dict:
+    """The Why Department's Facebook Page. Next to the videos, Meta gives totals for the whole Page.
+    They can lag up to two days."""
+    page = SimpleNamespace(slug=WHY, zernio_accounts={"facebook": "The Why Department"})
+    data = social(page, "facebook", now)
+    account = next(a["_id"] for a in zernio.accounts(page) if a["platform"] == "facebook" and zernio._plain(a.get("displayName") or "") == "the why department")
+    got = zernio._json(zernio._call(page, "GET", "/analytics/facebook/page-insights", params={
+        "accountId": account, "metrics": "page_media_view,page_video_views,page_follows", "fromDate": max(PAGE_START, (now - timedelta(days=88)).strftime("%Y-%m-%d")),
+        "toDate": now.strftime("%Y-%m-%d")}))["metrics"]
+    total = lambda name: int((got.get(name) or {}).get("total") or 0)
+    if data["channel"] and data["channel"][-1]["at"] == _stamp(now):
+        data["channel"].pop()
+    data["channel"].append({"at": _stamp(now), "subscribers": total("page_follows"), "views": total("page_media_view"), "video_views": total("page_video_views")})
+    print(f"{WHY}-facebook: {data['channel'][-1]}")
+    return data
+
+
 def main() -> int:
     now, bad = datetime.now(timezone.utc), 0
-    jobs = [(WHY, lambda: why_department(now))]
+    jobs = [(WHY, lambda: why_department(now)), (f"{WHY}-facebook", lambda: page_views(now))]
     for niche in map(load_niche, all_niches()):
         jobs += [(f"{niche.slug}-{p}", lambda n=niche, p=p: social(n, p, now)) for p in niche.zernio_accounts if p in zernio.PLATFORMS]
     for slug, job in jobs:

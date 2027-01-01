@@ -3,6 +3,7 @@ import os
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
@@ -71,6 +72,12 @@ class FacebookIsland(unittest.TestCase):
         self.assertEqual(due_niches.due(both, folder, NOW.replace(hour=16, minute=45)), ["facebook-island"])
         made("facebook-island", 17, 5)
         self.assertEqual(due_niches.due(both, folder, NOW.replace(hour=19, minute=20)), ["tiny-island"])
+
+    def test_the_post_text_is_short_and_has_five_hashtags(self):
+        from autopilot import direct, island
+        niche = SimpleNamespace(series={"villagers_from": ["facebook"]})
+        got = direct._for_meta(niche, "facebook", f"A story.\n\n{island.ASK_RULES_TEXT}\n\n#shorts #story #a #b #story #c #d")
+        self.assertEqual(got, "A story.\n\nComment 'add me' to join the village with your first name overhead.\n\n#reels #story #a #b #c")
 
 
 if __name__ == "__main__":

@@ -169,6 +169,11 @@
    "at": "2027-01-01T22:05:46+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2027-01-01T22:28:18+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -374,6 +379,12 @@
     },
     {
      "at": "2027-01-01T22:05:46+00:00",
+     "views": 9,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T22:28:18+00:00",
      "views": 9,
      "likes": 0,
      "comments": 0
@@ -584,6 +595,12 @@
     },
     {
      "at": "2027-01-01T22:05:46+00:00",
+     "views": 6,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T22:28:18+00:00",
      "views": 6,
      "likes": 0,
      "comments": 0
@@ -835,6 +852,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T22:28:18+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -1029,6 +1052,12 @@
      "views": 157,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T22:28:18+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 2: On this island, a machine knits sweaters for everything",
@@ -1147,6 +1176,12 @@
      "views": 42,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T22:28:18+00:00",
+     "views": 42,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 3: On this island, your shadow weighs more than you do",
@@ -1245,6 +1280,12 @@
      "views": 205,
      "likes": 1,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T22:28:18+00:00",
+     "views": 205,
+     "likes": 1,
+     "comments": 1
     }
    ],
    "title": "Day 4: On this island, every balloon lifts us one metre",
@@ -1310,6 +1351,12 @@
     },
     {
      "at": "2027-01-01T22:05:46+00:00",
+     "views": 15,
+     "likes": 0,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-01T22:28:18+00:00",
      "views": 15,
      "likes": 0,
      "comments": 1

@@ -129,6 +129,11 @@
    "at": "2027-01-01T02:13:16+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2027-01-01T07:36:14+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -286,6 +291,12 @@
     },
     {
      "at": "2027-01-01T02:13:16+00:00",
+     "views": 9,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T07:36:14+00:00",
      "views": 9,
      "likes": 0,
      "comments": 0
@@ -448,6 +459,12 @@
     },
     {
      "at": "2027-01-01T02:13:16+00:00",
+     "views": 6,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T07:36:14+00:00",
      "views": 6,
      "likes": 0,
      "comments": 0
@@ -645,6 +662,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T07:36:14+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -791,6 +814,12 @@
      "views": 157,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T07:36:14+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 2: On this island, a machine knits sweaters for everything",
@@ -861,28 +890,34 @@
      "views": 7,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T07:36:14+00:00",
+     "views": 42,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 3: On this island, your shadow weighs more than you do",
    "published": "2026-12-31T19:05:09.000Z",
-   "watched_seconds": 8.0,
+   "watched_seconds": 3.0,
    "still_watching": [
     1,
     1,
     1,
-    1,
-    1,
-    0.5,
-    0.5,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
+    0.4444,
+    0.4444,
+    0.3333,
+    0.2222,
+    0.1111,
+    0.1111,
+    0.1111,
+    0.1111,
+    0.1111,
+    0.1111,
+    0.1111,
+    0.1111,
+    0.1111,
     0,
     0,
     0,
@@ -908,6 +943,62 @@
     0,
     0,
     0
+   ]
+  },
+  "6b36cf2bba2e96a4d6279280": {
+   "snapshots": [
+    {
+     "at": "2027-01-01T07:36:14+00:00",
+     "views": 150,
+     "likes": 1,
+     "comments": 1
+    }
+   ],
+   "title": "Day 4: On this island, every balloon lifts us one metre",
+   "published": "2027-01-01T00:04:02.000Z",
+   "watched_seconds": 6.8,
+   "still_watching": [
+    1,
+    1,
+    1,
+    0.9487,
+    0.6282,
+    0.5128,
+    0.4615,
+    0.4487,
+    0.4103,
+    0.3462,
+    0.3205,
+    0.2692,
+    0.2564,
+    0.2436,
+    0.2308,
+    0.2179,
+    0.1923,
+    0.1923,
+    0.1923,
+    0.1538,
+    0.1282,
+    0.0897,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0641,
+    0.0513,
+    0.0513,
+    0.0513,
+    0.0513,
+    0.0513,
+    0.0513,
+    0.0385,
+    0.0256
    ]
   }
  }

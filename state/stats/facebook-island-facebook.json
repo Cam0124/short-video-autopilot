@@ -124,6 +124,11 @@
    "at": "2027-01-01T00:58:04+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2027-01-01T02:13:16+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -275,6 +280,12 @@
     },
     {
      "at": "2027-01-01T00:58:04+00:00",
+     "views": 9,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T02:13:16+00:00",
      "views": 9,
      "likes": 0,
      "comments": 0
@@ -431,6 +442,12 @@
     },
     {
      "at": "2027-01-01T00:58:04+00:00",
+     "views": 6,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T02:13:16+00:00",
      "views": 6,
      "likes": 0,
      "comments": 0
@@ -622,6 +639,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T02:13:16+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -762,6 +785,12 @@
      "views": 157,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T02:13:16+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 2: On this island, a machine knits sweaters for everything",
@@ -823,6 +852,12 @@
     },
     {
      "at": "2027-01-01T00:58:04+00:00",
+     "views": 7,
+     "likes": 0,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-01T02:13:16+00:00",
      "views": 7,
      "likes": 0,
      "comments": 1

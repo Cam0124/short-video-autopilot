@@ -139,6 +139,11 @@
    "at": "2027-01-01T14:36:24+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2027-01-01T16:56:42+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -308,6 +313,12 @@
     },
     {
      "at": "2027-01-01T14:36:24+00:00",
+     "views": 9,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T16:56:42+00:00",
      "views": 9,
      "likes": 0,
      "comments": 0
@@ -482,6 +493,12 @@
     },
     {
      "at": "2027-01-01T14:36:24+00:00",
+     "views": 6,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T16:56:42+00:00",
      "views": 6,
      "likes": 0,
      "comments": 0
@@ -697,6 +714,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T16:56:42+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -855,6 +878,12 @@
      "views": 157,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T16:56:42+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 2: On this island, a machine knits sweaters for everything",
@@ -937,6 +966,12 @@
      "views": 42,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T16:56:42+00:00",
+     "views": 42,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 3: On this island, your shadow weighs more than you do",
@@ -996,6 +1031,12 @@
     },
     {
      "at": "2027-01-01T14:36:24+00:00",
+     "views": 205,
+     "likes": 1,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-01T16:56:42+00:00",
      "views": 205,
      "likes": 1,
      "comments": 1

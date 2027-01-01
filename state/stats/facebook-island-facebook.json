@@ -154,6 +154,11 @@
    "at": "2027-01-01T19:28:52+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2027-01-01T20:42:56+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -341,6 +346,12 @@
     },
     {
      "at": "2027-01-01T19:28:52+00:00",
+     "views": 9,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T20:42:56+00:00",
      "views": 9,
      "likes": 0,
      "comments": 0
@@ -533,6 +544,12 @@
     },
     {
      "at": "2027-01-01T19:28:52+00:00",
+     "views": 6,
+     "likes": 0,
+     "comments": 0
+    },
+    {
+     "at": "2027-01-01T20:42:56+00:00",
      "views": 6,
      "likes": 0,
      "comments": 0
@@ -766,6 +783,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T20:42:56+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -942,6 +965,12 @@
      "views": 157,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T20:42:56+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 2: On this island, a machine knits sweaters for everything",
@@ -1042,6 +1071,12 @@
      "views": 42,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T20:42:56+00:00",
+     "views": 42,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 3: On this island, your shadow weighs more than you do",
@@ -1122,6 +1157,12 @@
      "views": 205,
      "likes": 1,
      "comments": 1
+    },
+    {
+     "at": "2027-01-01T20:42:56+00:00",
+     "views": 205,
+     "likes": 1,
+     "comments": 1
     }
    ],
    "title": "Day 4: On this island, every balloon lifts us one metre",
@@ -1170,6 +1211,18 @@
     0.0421,
     0.0316
    ]
+  },
+  "6b37da9e2b8d04a3d46a901f": {
+   "snapshots": [
+    {
+     "at": "2027-01-01T20:42:56+00:00",
+     "views": 0,
+     "likes": 0,
+     "comments": 1
+    }
+   ],
+   "title": "Day 5: On this island, rain falls up",
+   "published": "2027-01-01T19:04:11.000Z"
   }
  }
 }

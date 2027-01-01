@@ -30,6 +30,18 @@ class WhyFacebook(unittest.TestCase):
             del found[1]
             self.assertEqual(fb.followers(), 3)
 
+    def test_leaves_the_ai_line_out(self):
+        text = "Because.\n\nWho has the AI? Tell us.\n\nMade with AI and animated in 3D.\n\n#why #shorts"
+        self.assertEqual(fb.facebook_text(text), "Because.\n\nWho has the AI? Tell us.\n\n#why #reels")
+
+    def test_cleaning_changes_only_the_text(self):
+        old = {"status": "scheduled", "scheduledFor": "t", "content": "A\n\nMade with AI.", "mediaItems": [{"url": "u"}], "platforms": [{"platformSpecificData": {"pageId": "1"}}]}
+        with mock.patch.object(fb.zernio, "_call") as call, mock.patch.object(fb.zernio, "_json", side_effect=[old, {}, {**old, "content": "A"}]):
+            self.assertIn("still scheduled", fb.clean("p"))
+            self.assertEqual(call.call_args_list[1].kwargs["json"], {"content": "A"})
+        with mock.patch.object(fb.zernio, "_call"), mock.patch.object(fb.zernio, "_json", side_effect=[old, {}, {**old, "content": "A", "mediaItems": []}]):
+            self.assertRaises(SystemExit, fb.clean, "p")
+
     def test_posts_to_that_page_at_the_time(self):
         episode = {"title": "Why?", "description": "Because. #shorts", "total": 45}
         when = datetime.now(timezone.utc) + timedelta(hours=1)

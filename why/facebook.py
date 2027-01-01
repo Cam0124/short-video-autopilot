@@ -47,16 +47,12 @@ def facebook_text(text: str) -> str:
 
 
 def clean(pid: str) -> str:
-    """Takes that line out of one post, scheduled or already out. Nothing else about the post changes."""
+    """Takes that line out of one scheduled post. Facebook refuses this for a Reel that is out: that one is edited by hand on the Page. Nothing else about the post changes."""
     read = lambda: (lambda p: p.get("post", p))(zernio._json(zernio._call(NICHE, "GET", f"/posts/{pid}")))
     old = read()
     text = facebook_text(old["content"])
     if text == old["content"]:
         return "nothing to take out"
-    if old["status"] == "published":
-        r = zernio._call(NICHE, "POST", f"/posts/{pid}/edit", json={"platform": "facebook", "content": text}, timeout=120)
-        zernio._json(r)
-        return "taken out of the live post"
     if old["status"] != "scheduled":
         return f"left alone, it is {old['status']}"
     zernio._json(zernio._call(NICHE, "PUT", f"/posts/{pid}", json={"content": text}))

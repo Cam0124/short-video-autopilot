@@ -151,7 +151,7 @@ jobs:
     needs: build
     if: inputs.frames == ''
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 50   # a job takes 15 to 30; one that hangs is started again
     env: { KEY: "${{ secrets.YT_CLIENT_SECRET }}", PART: "${{ matrix.part }}", PARTS: "${{ strategy.job-total }}" }
     strategy:
       fail-fast: false

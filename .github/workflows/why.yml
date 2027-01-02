@@ -189,5 +189,9 @@ jobs:
           for f in got/*; do bash why/seal.sh open "$f"; done
           if [ -n "$FROM" ]; then gh release download "$FROM" -p frames.tar && mkdir -p frames && tar xf frames.tar -C frames --strip-components 1; fi
           python why/film.py frames "episode/$NAME" "$NAME.mp4"
-          gh release delete "why-$NAME" --yes 2>/dev/null || true   # an older try of the same episode
-          gh release create "why-$NAME" "$NAME.mp4" "episode/$NAME.json" --title "Explainer: $NAME" --notes "Never publish this release." --draft
+          for i in 1 2 3 4 5; do   # GitHub sometimes answers with an error 500, so ask again
+            gh release delete "why-$NAME" --yes 2>/dev/null || true   # an older try of the same episode
+            gh release create "why-$NAME" "$NAME.mp4" "episode/$NAME.json" --title "Explainer: $NAME" --notes "Never publish this release." --draft && exit 0
+            sleep $((i * 30))
+          done
+          exit 1

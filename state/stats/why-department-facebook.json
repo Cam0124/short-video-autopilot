@@ -125,6 +125,12 @@
    "subscribers": 7,
    "views": 14438,
    "video_views": 6996
+  },
+  {
+   "at": "2027-01-02T00:05:22+00:00",
+   "subscribers": 8,
+   "views": 14735,
+   "video_views": 7137
   }
  ],
  "videos": {
@@ -234,6 +240,12 @@
     },
     {
      "at": "2027-01-01T22:28:18+00:00",
+     "views": 248,
+     "likes": 1,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
      "views": 248,
      "likes": 1,
      "comments": 1
@@ -395,6 +407,12 @@
      "views": 6527,
      "likes": 12,
      "comments": 2
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
+     "views": 6527,
+     "likes": 12,
+     "comments": 2
     }
    ],
    "title": "How many ants would it take to carry you away?",
@@ -546,6 +564,12 @@
     },
     {
      "at": "2027-01-01T22:28:18+00:00",
+     "views": 287,
+     "likes": 1,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
      "views": 287,
      "likes": 1,
      "comments": 1
@@ -707,6 +731,12 @@
      "views": 300,
      "likes": 5,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
+     "views": 300,
+     "likes": 5,
+     "comments": 1
     }
    ],
    "title": "How many ducks would it take to lift a house?",
@@ -857,6 +887,12 @@
      "views": 2,
      "likes": 0,
      "comments": 0
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
+     "views": 2,
+     "likes": 0,
+     "comments": 0
     }
    ],
    "title": "",
@@ -971,6 +1007,12 @@
      "views": 2,
      "likes": 0,
      "comments": 0
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
+     "views": 2,
+     "likes": 0,
+     "comments": 0
     }
    ],
    "title": "",
@@ -1055,6 +1097,12 @@
      "views": 0,
      "likes": 0,
      "comments": 0
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
+     "views": 0,
+     "likes": 0,
+     "comments": 0
     }
    ],
    "title": "",
@@ -1124,6 +1172,12 @@
     },
     {
      "at": "2027-01-01T22:28:18+00:00",
+     "views": 6780,
+     "likes": 23,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
      "views": 6780,
      "likes": 23,
      "comments": 1
@@ -1231,6 +1285,12 @@
      "views": 0,
      "likes": 0,
      "comments": 0
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
+     "views": 0,
+     "likes": 0,
+     "comments": 0
     }
    ],
    "title": "",
@@ -1270,6 +1330,12 @@
     },
     {
      "at": "2027-01-01T22:28:18+00:00",
+     "views": 286,
+     "likes": 2,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-02T00:05:22+00:00",
      "views": 286,
      "likes": 2,
      "comments": 1

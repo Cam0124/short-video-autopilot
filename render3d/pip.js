@@ -24,7 +24,7 @@ export const MOODS = {
 
 export function buildPip() {
   const g = new THREE.Group(), body = new THREE.Group(), soft = { ground: false }; g.add(body);
-  const parts = { body, eyes: [], joys: [], brows: [], wings: [], drops: [] };
+  const parts = { body, eyes: [], joys: [], brows: [], wings: [], drops: [], feet: [] };
   g.userData.parts = parts;
   // no fur over the eyes, the beak and the scarf (in the body's own coordinates)
   const FACE = [[-0.17, 0.81, 0.36, 0.115], [0.17, 0.81, 0.36, 0.115], [0, 0.7, 0.42, 0.1], [-0.3, 0.68, 0.36, 0.07], [0.3, 0.68, 0.36, 0.07]];
@@ -61,8 +61,9 @@ export function buildPip() {
   body.add(tail);
   for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.44, 0.58, 0); w.userData.side = s; furry(new THREE.SphereGeometry(0.2, 18, 14).scale(0.42, 1.15, 0.85), '#f58a18', w, { length: 0.042 }).position.set(s * 0.04, -0.16, 0); body.add(w); parts.wings.push(w); }
   for (const x of [-0.17, 0.17]) {
-    const f = mesh(new THREE.SphereGeometry(0.11, 14, 10), '#ff7a1a', soft); f.scale.set(1, 0.45, 1.3); f.position.set(x, 0.045, 0.1); g.add(f);
-    for (const k of [-1, 0, 1]) { const toe = mesh(new THREE.SphereGeometry(0.042, 10, 8), '#ff7a1a', soft); toe.scale.set(0.9, 0.7, 1.4); toe.position.set(x + k * 0.065, 0.032, 0.235 - Math.abs(k) * 0.02); g.add(toe); }
+    const foot = new THREE.Group(); g.add(foot); parts.feet.push(foot);
+    const f = mesh(new THREE.SphereGeometry(0.11, 14, 10), '#ff7a1a', soft); f.scale.set(1, 0.45, 1.3); f.position.set(x, 0.045, 0.1); foot.add(f);
+    for (const k of [-1, 0, 1]) { const toe = mesh(new THREE.SphereGeometry(0.042, 10, 8), '#ff7a1a', soft); toe.scale.set(0.9, 0.7, 1.4); toe.position.set(x + k * 0.065, 0.032, 0.235 - Math.abs(k) * 0.02); foot.add(toe); }
   }
   for (let i = 0; i < 5; i++) { const d = mesh(new THREE.SphereGeometry(0.03, 10, 8), '#8fdcff', { emissive: '#4fb4ff', emissiveIntensity: 0.5 }); d.scale.y = 1.5; d.visible = false; body.add(d); parts.drops.push(d); }
   return g;
@@ -77,7 +78,7 @@ function feel(moodAt, t) {
 
 // poses Pip for time t; returns how far Pip looks up, for the camera side to add
 export function posePip(g, t, moodAt, excited = 0) {
-  const f = feel(moodAt, t), { body, eyes, joys, brows, wings, drops, jaw, mouth, tail } = g.userData.parts;
+  const f = feel(moodAt, t), { body, eyes, joys, brows, wings, drops, jaw, mouth, tail, feet } = g.userData.parts, walk = g.userData.walk || 0, teeter = g.userData.teeter || 0;
   const ph = (t * 1.55) % 1, air = Math.sin(Math.PI * clamp((ph - 0.18) / 0.64, 0, 1)), calm = clamp(f.hop / 0.2, 0, 1);
   const land = ph < 0.18 ? -0.16 * Math.sin((ph / 0.18) * Math.PI) : ph > 0.82 ? -0.2 * Math.sin(((ph - 0.82) / 0.18) * Math.PI) : 0.07 * air;
   const sq = 1 + land * calm + Math.sin(t * 3.1) * 0.012 * (1 - calm) - f.squash;
@@ -85,6 +86,10 @@ export function posePip(g, t, moodAt, excited = 0) {
   body.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq));
   body.rotation.set(f.lean - f.up * 0.12, Math.sin(t * 38) * 0.03 * f.shake, Math.sin(t * 1.55 * Math.PI) * 0.05 * calm + f.tilt * clamp(Math.sin(t * 0.7 + 1) * 3, -1, 1) + Math.sin(t * 41) * 0.012 * f.shake + Math.sin(t * 12) * 0.13 * f.run);
   body.position.x = Math.sin(t * 44) * 0.012 * f.shake;
+  // feet step when Pip runs, shuffle when Pip wanders without hopping, and scramble for a hold when the ground tips
+  const shuffle = Math.max(0.3 * walk * (1 - calm) * (1 - f.run), 0.55 * teeter), pace = t * (teeter > 0.3 ? 15 : 7.5), reach = f.run > 0.01 ? f.run : shuffle, beat = f.run > 0.01 ? t * 12 : pace;
+  feet.forEach((o, i) => { const q = beat + i * Math.PI; o.position.set(0, Math.max(0, Math.sin(q)) * 0.13 * reach, Math.cos(q) * 0.15 * reach); o.rotation.x = Math.max(0, Math.sin(q)) * 0.5 * reach; });
+  body.rotation.z += Math.sin(beat) * 0.07 * shuffle; body.rotation.x += Math.sin(t * 5.3) * 0.07 * teeter;
   const blink = (t + 0.4) % 2.7 < 0.13 && f.big < 1.1 ? 0.08 : 1, joy = f.smile > 0.5;
   for (const e of eyes) { e.visible = !joy; e.scale.set(f.big, f.big * Math.max(0.08, f.open * blink) * clamp(1 - f.smile * 1.9, 0.05, 1), f.big); e.rotation.x = -0.3 * f.up; }
   for (const j of joys) { j.visible = joy; j.scale.y = clamp(f.smile * 2 - 1, 0.1, 1); }   // the lids meet before the happy arc opens
@@ -95,7 +100,7 @@ export function posePip(g, t, moodAt, excited = 0) {
   }
   const talk = f.beak * (joy ? 0.75 + 0.25 * Math.sin(t * 11) : 1);
   jaw.rotation.x = talk * 0.95; mouth.scale.set(1, 0.15 + talk * 0.95, 0.6); mouth.position.y = -0.02 - talk * 0.02;
-  for (const w of wings) w.rotation.z = w.userData.side * (0.12 + f.wing + air * 0.45 * calm + Math.max(0, Math.sin(t * 22)) * 0.8 * f.flap);
+  for (const w of wings) w.rotation.z = w.userData.side * (0.12 + f.wing + air * 0.45 * calm + Math.max(0, Math.sin(t * 22)) * 0.8 * f.flap + teeter * (0.75 + 0.55 * Math.sin(t * 13 + w.userData.side * 1.3)));
   tail.rotation.set(-0.16 + Math.sin(t * 4.5) * 0.11 * (0.3 + calm) - g.position.y * 0.9, 0, Math.sin(t * 5) * 0.18);
   drops.forEach((d, i) => {
     const wet = clamp((Math.max(f.tear, f.sweat) - 0.25) / 0.5, 0, 1);

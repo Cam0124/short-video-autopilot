@@ -68,7 +68,12 @@ def social(niche, platform: str, now: datetime) -> dict:
     posts = reply.get("posts", [])
     print(f"{niche.slug}-{platform}: {len(posts)} posts, analytics access={reply.get('hasAnalyticsAccess')} off={reply.get('analyticsOff')} "
           f"followers known={bool(got)} fields={sorted(posts[0]) if posts else sorted(reply)}")
+    # A video that also goes out as a story is listed twice, and pictures have no text: neither is an episode of its own
+    counts = lambda text: bool(text) and not text.startswith("Story: ")
+    data["videos"] = {k: v for k, v in data["videos"].items() if counts(v["title"])}
     for p in posts:
+        if not counts((p.get("content") or "").strip()):
+            continue
         per = next((x for x in p.get("platforms") or p.get("platformAnalytics") or [] if x.get("platform") == platform), {})
         a, published = per.get("analytics") or p.get("analytics"), p.get("publishedAt")
         ident = p.get("latePostId") or p.get("postId") or p.get("_id")

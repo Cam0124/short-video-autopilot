@@ -48,12 +48,13 @@ class Shows(unittest.TestCase):
         def call(n, method, path, **kw):
             asked.append(kw.get("params"))
             return {"/accounts/follower-stats": {"accounts": [{"currentFollowers": 4}]},
-                    "/analytics": {"posts": [{"_id": "p", "content": "Day 1\nmore", "publishedAt": "2027-01-09T00:00:00Z", "analytics": {"views": 5, "likes": 1, "igReelsAvgWatchTime": 2147, "retentionCurve": {"10": 0.2, "0": 1, "2": 0.9}}}]}}[path]
+                    "/analytics": {"posts": [*({"_id": f"s{t}", "content": t, "publishedAt": "2027-01-09T00:00:00Z", "analytics": {"views": 9}} for t in ("Story: Day 1", "")), {"_id": "p", "content": "Day 1\nmore", "publishedAt": "2027-01-09T00:00:00Z", "analytics": {"views": 5, "likes": 1, "igReelsAvgWatchTime": 2147, "retentionCurve": {"10": 0.2, "0": 1, "2": 0.9}}}]}}[path]
         found = [{"_id": "x", "platform": "facebook", "displayName": "Someone"}, {"_id": "ok", "platform": "facebook", "displayName": "My Island"}]
         with mock.patch.object(shows.zernio, "accounts", return_value=found), mock.patch.object(shows.zernio, "_call", side_effect=call), \
                 mock.patch.object(shows.zernio, "_json", side_effect=lambda r: r):
             got = shows.social(niche, "facebook", NOW)
             self.assertEqual((got["channel"][0]["subscribers"], got["videos"]["p"]["title"], got["videos"]["p"]["snapshots"][0]["views"]), (4, "Day 1", 5))
+            self.assertEqual(list(got["videos"]), ["p"])
             self.assertEqual((got["videos"]["p"]["watched_seconds"], got["videos"]["p"]["still_watching"]), (2.1, [1, 0.9, 0.2]))
             self.assertNotIn("x", str([a.get("accountId") or a.get("accountIds") for a in asked]))
             niche.zernio_accounts["facebook"] = "Gone"

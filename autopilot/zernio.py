@@ -7,6 +7,7 @@ episode can never land on a personal account that happens to be connected too.
 from __future__ import annotations
 
 import hashlib
+import sys
 from datetime import datetime
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from .config import Niche, never_named, niche_env
 
 API = "https://zernio.com/api/v1"
 PLATFORMS = ("instagram", "facebook")
+STORY_SECONDS = 60  # Facebook's limit for a story
 REEL_SECONDS = 90  # Facebook's limit for a Reel; anything longer goes out as a normal Page video
 
 
@@ -101,10 +103,49 @@ def post(niche: Niche, platform: str, video: Path, title: str, caption: str, fir
     return {"platform": platform, "post_id": made["_id"], "publish_at": body.get("scheduledFor")}
 
 
+def read(niche: Niche, post_id: str) -> dict:
+    p = _json(_call(niche, "GET", f"/posts/{post_id}"))
+    return p.get("post", p)
+
+
+def story_of(niche: Niche, post_id: str) -> dict | None:
+    """The Facebook story that belongs to a post (they are tied together by externalId)."""
+    return next(iter(_json(_call(niche, "GET", "/posts", params={"externalId": f"story-{post_id}"})).get("posts", [])), None)
+
+
+def story(niche: Niche, post_id: str) -> str:
+    """Puts the video of a Facebook post in the Page's story as well: at the same time as the post, or now if that is out already.
+    The video must be 60 seconds or less. Nobody sees the text; it only keeps Zernio from taking the two for the same post."""
+    if old := story_of(niche, post_id):
+        return old["_id"]
+    p = read(niche, post_id)
+    target = next(t for t in p["platforms"] if t["platform"] == "facebook")
+    account = target["accountId"]
+    page = (target.get("platformSpecificData") or {}).get("pageId")
+    body = {"content": f"Story: {p['content'].splitlines()[0]}"[:200], "externalId": f"story-{post_id}",
+            "mediaItems": [{"type": "video", "url": p["mediaItems"][0]["url"]}],
+            "platforms": [{"platform": "facebook", "accountId": account["_id"] if isinstance(account, dict) else account,
+                           "platformSpecificData": {"contentType": "story", "isAiGenerated": True, **({"pageId": page} if page else {})}}]}
+    body |= {"scheduledFor": p["scheduledFor"]} if p["status"] == "scheduled" else {"publishNow": True}
+    made = _json(_call(niche, "POST", "/posts", json=body, headers={"Idempotency-Key": f"story-{post_id}"}, timeout=600))["post"]
+    if made.get("status") in ("failed", "partial"):
+        raise RuntimeError(f"Zernio could not post the story: {str(made.get('platforms'))[:250]}")
+    return made["_id"]
+
+
+def try_story(niche: Niche, post_id: str, seconds: float) -> None:
+    """A story is an extra: if it fails, the post itself still counts."""
+    if seconds > STORY_SECONDS:
+        return print(f"::warning::No Facebook story: the video is longer than {STORY_SECONDS} seconds", file=sys.stderr)
+    try:
+        print("[zernio] Facebook story:", story(niche, post_id), file=sys.stderr)
+    except Exception as exc:
+        print(f"::warning::No Facebook story: {str(exc)[:250]}", file=sys.stderr)
+
+
 def status(niche: Niche, post_id: str) -> str:
     """Whether a post really went out, with its link. A scheduled post can still fail at its posting time."""
-    p = _json(_call(niche, "GET", f"/posts/{post_id}"))
-    p = p.get("post", p)
+    p = read(niche, post_id)
     return f"{p.get('status')} " + " ".join(
         f"{t.get('status')} {t.get('platformPostUrl') or ''} {t.get('errorMessage') or t.get('error') or ''}".strip() for t in p.get("platforms", []))
 
@@ -160,7 +201,7 @@ def followers(niche: Niche, platforms: list[str]) -> int:
 
 
 if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connected and how the latest posts went, without posting anything
-    import sys                 # with "retry <post id>" behind it: sends that failed post again first
+                               # with "retry <post id>" behind it: sends that failed post again first
 
     from . import state
     from .config import load_niche
@@ -183,4 +224,5 @@ if __name__ == "__main__":  # python -m autopilot.zernio <niche>: what is connec
     for v in state.load(n.slug)["videos"][-6:]:
         for platform in PLATFORMS:
             if pid := (v.get("post_ids") or {}).get(platform):
-                print(f"{v['topic']} {platform} {pid}: {status(n, pid)}; {len(got := comments(n, platform, pid))} comments, {sum(c['own'] for c in got)} of them ours")
+                print(f"{v['topic']} {platform} {pid}: {status(n, pid)}; {len(got := comments(n, platform, pid))} comments, {sum(c['own'] for c in got)} of them ours"
+                      + (f"; story {(st := story_of(n, pid) or {}).get('status', 'none')}" if platform == "facebook" else ""))

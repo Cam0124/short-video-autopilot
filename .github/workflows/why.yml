@@ -12,12 +12,13 @@ name: The Why Department
 #   facebook   without a name: is the Page connected. With a name: post the video from why-<name> only there, at `when` or right away
 #   facebook-followers   how many people follow the Page
 #   facebook-clean   take the line "Made with AI" out of the captions of these posts (name = post ids, with spaces between them)
+#   facebook-story   put the videos of these posts in the Page's story too (name = post ids). New posts do this by themselves
 #   facebook-now, facebook-hold, facebook-retry, facebook-status   for one Facebook post (name = the post id that the log of `post` shows)
 #   hold   take a video that isn't public yet off the schedule (name = its YouTube id)
 on:
   workflow_dispatch:
     inputs:
-      action: { type: choice, options: [check, page, voice, make, sound, post, hold, facebook, facebook-followers, facebook-clean, facebook-now, facebook-hold, facebook-retry, facebook-status], required: true }
+      action: { type: choice, options: [check, page, voice, make, sound, post, hold, facebook, facebook-followers, facebook-clean, facebook-story, facebook-now, facebook-hold, facebook-retry, facebook-status], required: true }
       name: { description: "Episode name, letters and _ only" }
       episode: { description: "make: <name>.py, <name>_film.py and <name>.json (tar.gz, base64)" }
       voices: { description: "voice: names (Puck is the narrator). make: the recording to use (empty = the free Kokoro voice)" }
@@ -34,7 +35,7 @@ env:
 
 jobs:
   channel:
-    if: contains(fromJson('["check", "page", "post", "hold", "facebook", "facebook-followers", "facebook-clean", "facebook-now", "facebook-hold", "facebook-retry", "facebook-status"]'), inputs.action)
+    if: contains(fromJson('["check", "page", "post", "hold", "facebook", "facebook-followers", "facebook-clean", "facebook-story", "facebook-now", "facebook-hold", "facebook-retry", "facebook-status"]'), inputs.action)
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

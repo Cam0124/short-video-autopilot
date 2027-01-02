@@ -263,7 +263,11 @@ def publish(niche: Niche, video: Path, script, caption: str, when: datetime | No
         if not zernio.enabled(niche):
             return own_api(niche, video, caption)
         from .voice import duration
-        return zernio.post(niche, platform, video, title, f"{title}\n\n{_for_meta(niche, platform, caption)}", _for_meta(niche, platform, script.pinned_comment), when, duration(video))
+        seconds = duration(video)
+        made = zernio.post(niche, platform, video, title, f"{title}\n\n{_for_meta(niche, platform, caption)}", _for_meta(niche, platform, script.pinned_comment), when, seconds)
+        if platform == "facebook":
+            zernio.try_story(niche, made["post_id"], seconds)
+        return made
 
     for platform, fn in (
         ("youtube", lambda: youtube(niche, video, f"{title[:90]} #shorts", caption, script.hashtags, when)),

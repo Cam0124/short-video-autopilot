@@ -60,6 +60,26 @@ class Zernio(unittest.TestCase):
             self.assertNotIn("add me", b["content"] + b["platforms"][0]["platformSpecificData"]["firstComment"])
             self.assertTrue(b["platforms"][0]["platformSpecificData"]["isAiGenerated"])
 
+    def test_a_story_follows_its_post(self):
+        post = {"status": "scheduled", "scheduledFor": "2027-01-02T17:00:00Z", "content": "Boom\n\nMore", "mediaItems": [{"url": "v"}],
+                "platforms": [{"platform": "facebook", "accountId": {"_id": "fb"}, "platformSpecificData": {"pageId": "page", "contentType": "reel"}}]}
+        for state, when in (("scheduled", {"scheduledFor": post["scheduledFor"]}), ("published", {"publishNow": True})):
+            self.sent.clear()
+            with mock.patch.object(zernio, "story_of", return_value=None), mock.patch.object(zernio, "read", return_value={**post, "status": state}):
+                self.assertEqual(zernio.story(NICHE, "p0"), "p1")
+            body = self.sent[0][2]["json"]
+            self.assertEqual({k: body.get(k) for k in when}, when)
+            self.assertEqual(body["platforms"], [{"platform": "facebook", "accountId": "fb", "platformSpecificData": {"contentType": "story", "isAiGenerated": True, "pageId": "page"}}])
+        with mock.patch.object(zernio, "story_of", return_value={"_id": "old"}):
+            self.assertEqual(zernio.story(NICHE, "p0"), "old")
+
+    def test_a_failed_story_never_stops_the_post(self):
+        with mock.patch.object(zernio, "story", side_effect=RuntimeError("no")) as made:
+            self.assertEqual(self.publish(seconds=40)["facebook"]["post_id"], "p1")
+            made.assert_called_once()
+            self.publish(seconds=61)
+            made.assert_called_once()
+
     def test_too_long_for_a_facebook_reel(self):
         self.publish(seconds=95)
         self.assertNotIn("contentType", self.sent[1][2]["json"]["platforms"][0]["platformSpecificData"])

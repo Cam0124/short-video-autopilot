@@ -1,4 +1,4 @@
-"""The Why Department's own Facebook Page: python why/facebook.py check | followers | post <video> <episode.json> [publish time, UTC ISO] | clean <post ids> | now <post id> | hold <post id> | retry <post id> | status <post id>
+"""The Why Department's own Facebook Page: python why/facebook.py check | followers | post <video> <episode.json> [publish time, UTC ISO] | clean <post ids> | story <post ids> | now <post id> | hold <post id> | retry <post id> | status <post id>
 
 It goes through the Facebook sign-in that Zernio already holds for the island's Page, because one connection can post to every
 Page it was given (`pageId`), and a second connection would cost money. A video only goes out when the Page of this exact name
@@ -48,7 +48,7 @@ def facebook_text(text: str) -> str:
 
 def clean(pid: str) -> str:
     """Takes that line out of one scheduled post. Facebook refuses this for a Reel that is out: that one is edited by hand on the Page. Nothing else about the post changes."""
-    read = lambda: (lambda p: p.get("post", p))(zernio._json(zernio._call(NICHE, "GET", f"/posts/{pid}")))
+    read = lambda: zernio.read(NICHE, pid)
     old = read()
     text = facebook_text(old["content"])
     if text == old["content"]:
@@ -76,13 +76,21 @@ def post(page: str, video: Path, episode: dict, when: str = "") -> str:
 if __name__ == "__main__":
     action = sys.argv[1]
     if action == "hold":   # a post that is out already is refused by Zernio
-        zernio._json(zernio._call(NICHE, "DELETE", f"/posts/{sys.argv[2]}"))
-        print("Taken off the schedule.")
+        story = zernio.story_of(NICHE, sys.argv[2])
+        for pid in [sys.argv[2]] + ([story["_id"]] if story else []):
+            zernio._json(zernio._call(NICHE, "DELETE", f"/posts/{pid}"))
+        print("Taken off the schedule, and its story too." if story else "Taken off the schedule.")
+    elif action == "story":
+        for pid in sys.argv[2].split():
+            sid = zernio.story(NICHE, pid)
+            print(pid, "story", sid, zernio.status(NICHE, sid))
     elif action == "clean":
         for pid in sys.argv[2].split():
             print(pid, clean(pid))
     elif action == "now":   # a scheduled post goes out right away
-        zernio._json(zernio._call(NICHE, "PUT", f"/posts/{sys.argv[2]}", json={"publishNow": True}, timeout=600))
+        story = zernio.story_of(NICHE, sys.argv[2])
+        for pid in [sys.argv[2]] + ([story["_id"]] if story else []):
+            zernio._json(zernio._call(NICHE, "PUT", f"/posts/{pid}", json={"publishNow": True}, timeout=600))
         print(zernio.status(NICHE, sys.argv[2]))
     elif action == "followers":
         print("Followers on Facebook:", followers())
@@ -94,3 +102,4 @@ if __name__ == "__main__":
         if action == "post":
             pid = post(page, Path(sys.argv[2]), json.loads(Path(sys.argv[3]).read_text()), *sys.argv[4:5])
             print("Facebook post id:", pid, zernio.status(NICHE, pid))
+            zernio.try_story(NICHE, pid, json.loads(Path(sys.argv[3]).read_text())["total"])

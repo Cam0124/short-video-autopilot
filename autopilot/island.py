@@ -646,6 +646,21 @@ def _act(b: Beat, shot: str, building: str = "") -> str:
     return next((a for a, rx in known if re.search(about + rx.pattern, b.narration, re.I)), "")
 
 
+# the whole island moves against the sky when the words say so
+US = r"(island|we|us|we're|we'd|home|everything)"
+GROUND = [(g, re.compile(rf"\b{US}\b[^.!?]{{0,24}}\b({verbs})\b|\b({does})\b[^.!?]{{0,16}}\b{US}\b", re.I)) for g, verbs, does in (
+    ("tip", r"tips?|tipping|tipped|tilts?|tilting|tilted|leans|leaning|capsizes?|sideways|lopsided",
+     r"tips?|tipping|tipped|tilts?|tilting|tilted"),
+    ("sink", r"sinks?|sinking|sank|falls|falling|fell|drops|dropping|dropped|plummets?|plunges?|going down",
+     r"sinks?|sinking|sank|drags?|dragging|dragged|(pulls?|pulling|pulled|weighs?|weighing) (us|our island|the island) down"),
+    ("rise", r"rises?|rising|rose|climbs?|climbing|climbed|soars?|soared|metres up|higher", r"lifts?|lifting|lifted|raises?"))]
+
+
+def _ground(b: Beat) -> str:
+    """What the ground does in this beat: it tips, sinks or climbs, or nothing."""
+    return "" if NOT.search(b.narration) else next((g for g, rx in GROUND if rx.search(b.narration)), "")
+
+
 def _blast(b: dict, words: str) -> dict:
     """How a building shoots, from its name, and in the color of its glowing part."""
     name = b.get("name") or b["type"]
@@ -715,6 +730,9 @@ def build_spec(niche: Niche, world: dict, ep: WorldEpisode, spans, followers: in
             shots.append({"start": a, "end": z, "camera": shot, "target": target})
         for s in shots:
             s.setdefault("mood", _mood(b))
+            if "ground" not in s:
+                g = _ground(b) or ("tip" if not i and b.event in TROUBLE else "")  # the opening trouble is one you can see
+                s["ground"] = {"kind": g, "t": a} if g else None
             if "act" not in s:
                 s["act"] = "" if s.get("react") or b.event in ("remove", "fire", "join") else _act(b, s["camera"], names.get(s["target"], "") if s["camera"] in CLOSE else "")
     total = spans[-1][1]

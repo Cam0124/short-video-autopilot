@@ -82,6 +82,8 @@ export class World {
     this.buildAir();
     // merge what never moves inside each model: far fewer draw calls, same picture
     for (const g of [...this.decor, ...Object.values(this.byId), ...this.balloons, this.rival, ...this.islets, ...this.lamps, this.scenery]) P.compact(g);
+    const takes = {}, first = Math.round((spec.duration || 0) * 997);
+    for (const s of spec.shots || []) { s.take = first + (takes[s.camera] ?? 0); takes[s.camera] = (takes[s.camera] ?? 0) + 1; }   // so no two shots of a kind move alike
     this.buildEvents(spec.events || []);
     this.buildLabels(fixed);
     this.renderer.shadowMap.autoUpdate = false;
@@ -89,10 +91,11 @@ export class World {
 
   // ---------------- environment ----------------
   buildSky() {
+    this.heaven = new THREE.Group(); this.scene.add(this.heaven);   // everything that isn't the island: it moves when the island tips, sinks or climbs
     this.skyMat = skyMaterial();
     this.skyMesh = new THREE.Mesh(new THREE.SphereGeometry(500, 48, 24), this.skyMat);
     this.skyMesh.renderOrder = 100;   // drawn after everything solid, so hidden sky costs nothing
-    this.scene.add(this.skyMesh);
+    this.heaven.add(this.skyMesh);
     this.scene.fog = new THREE.Fog(this.sky.horizon, 70, 330);
 
     // one instanced mesh holds every cloud: a thick sea below the island plus puffs in the sky
@@ -122,7 +125,14 @@ export class World {
     this.blobs = blobs.map(([x, y, z, r, f]) => ({ at: new THREE.Vector3(x, y, z), r, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(r, r * f, r)) }));
     this.clouds.renderOrder = 90;
     this.clouds.frustumCulled = false;
-    this.scene.add(this.clouds);
+    this.heaven.add(this.clouds);
+    // small clouds that rush past when the island climbs or sinks
+    const roll = rngFrom(77);
+    this.stream = Array.from({ length: 11 }, (_, i) => {
+      const m = new THREE.InstancedMesh(this.clouds.geometry, this.cloudMat, 5), size = 0.7 + roll() * 0.9, a = (i + roll() * 0.6) / 11 * 6.283, d = this.R * (1.5 + roll() * 0.9);
+      for (let k = 0; k < 5; k++) { const u = k / 2 - 1, q = size * (0.66 - Math.abs(u) * 0.28 + roll() * 0.14); m.setMatrixAt(k, new THREE.Matrix4().compose(new THREE.Vector3(u * size * 1.25, (roll() - 0.3) * size * 0.2, (roll() - 0.5) * size * 0.7), new THREE.Quaternion(), new THREE.Vector3(q, q * 0.72, q))); }
+      m.userData = { a, d, at: roll() * 40 }; m.visible = false; m.frustumCulled = false; m.renderOrder = 89; this.scene.add(m); return m;
+    });
   }
 
   buildLights() {
@@ -544,7 +554,8 @@ export class World {
       if (g.person) { if (!g.person.at || this.blocking.has(this.people.indexOf(g.person)) || (g.person.joinAt !== undefined && t < g.person.joinAt + 0.15)) return false; v.copy(g.person.at); }
       else { const o = this.byId[g.building]; if (!o.visible) return false; box.setFromObject(o); box.getCenter(v); v.y = box.max.y + 0.15; }
       this.island.localToWorld(v);
-      const h = px * perPixel * Math.max(1, -v.clone().applyMatrix4(cam.matrixWorldInverse).z);
+      let h = px * perPixel * Math.max(1, -v.clone().applyMatrix4(cam.matrixWorldInverse).z);
+      if (shot.camera === 'sky') { h *= smooth((cam.position.y - 0.8) / 1.8); if (h <= 0) return false; }   // not while the edge still hides everyone
       g.sprite.position.copy(v); g.sprite.scale.set(h * g.sprite.userData.aspect, h, 1);
       const s = v.clone().project(cam), top = 1 - 2 * 440 / H;
       if (g.building && s.y > top) { s.y = top; g.sprite.position.copy(s.clone().unproject(cam)); }   // taller than the frame: hang the tag below the stats
@@ -557,9 +568,13 @@ export class World {
     const late = this.tags.some((g) => g.person && g.person.joinAt !== undefined && !g.shown && t >= g.person.joinAt + 0.15);
     if (cut || late) {
       // the camera travels past the crowd, so names are picked for the middle of the shot, not for its first frame
-      const mid = shot.camera === 'crowd' && !this.joinIn(shot), was = [cam.position.clone(), cam.quaternion.clone(), cam.fov];
-      if (mid) { const { look } = this.pose((shot.start + shot.end) / 2, shot); cam.updateProjectionMatrix(); cam.lookAt(look); cam.updateMatrixWorld(); }
-      const eyes = this.pip.position.clone().setY(this.pip.position.y + 0.92); this.island.localToWorld(eyes).project(cam); const face = { x: (eyes.x + 1) * W / 2, y: (1 - eyes.y) * H / 2 };   // no name over Pip's eyes
+      const mid = shot.camera === 'crowd' && !this.joinIn(shot), was = [cam.position.clone(), cam.quaternion.clone(), cam.fov], over = new Set(), face = {};
+      const see = (q) => { this.aim(shot.start + (shot.end - shot.start) * q, shot); cam.updateProjectionMatrix(); cam.updateMatrixWorld(); };
+      const mark = () => {   // no name over Pip's eyes
+        const eyes = this.pip.position.clone().setY(this.pip.position.y + 0.92); this.island.localToWorld(eyes).project(cam); face.x = (eyes.x + 1) * W / 2; face.y = (1 - eyes.y) * H / 2;
+        for (const g of this.tags) if (g.person && put(g) && Math.abs(g.sx - face.x) < px * g.sprite.userData.aspect / 2 + 150 && Math.abs(g.sy - face.y) < 130) over.add(g);
+      };
+      if (mid) for (const q of [0.05, 0.3, 0.7, 0.95, 0.5]) { see(q); mark(); } else mark();
       const kept = [], rank = (g) => (g.person ? (g.person.joinAt !== undefined ? 0 : 2) : 1);
       // villagers standing behind the subject get no tag, or it would float in front of it
       const subject = shot.camera === 'pip' ? this.pip : close && this.byId[shot.target], cover = [1e9, -1e9];
@@ -568,7 +583,7 @@ export class World {
         for (let i = 0; i < 8; i++) { const c = new THREE.Vector3(i & 1 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 4 ? box.max.z : box.min.z).project(cam); cover[0] = Math.min(cover[0], (c.x + 1) * W / 2); cover[1] = Math.max(cover[1], (c.x + 1) * W / 2); }
       }
       const edge = (g) => px * g.sprite.userData.aspect / 2, clear = (g) => g.building || g.sx + edge(g) < cover[0] || g.sx - edge(g) > cover[1];
-      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && !(shot.camera === 'chase' && g.person !== this.running?.[0]) && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && !((mid || shot.camera === 'chase') && Math.abs(g.sx - face.x) < edge(g) + 150 && Math.abs(g.sy - face.y) < 130) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
+      const ok = this.tags.filter((g) => { g.shown = false; return shot.camera !== 'under' && !this.opens(shot) && !(shot.camera === 'chase' && g.person !== this.running?.[0]) && put(g) && (g.building === undefined || (close && g.building === shot.target)) && clear(g) && !((mid || shot.camera === 'chase') && over.has(g)) && g.sx > edge(g) + 12 && g.sx < W - 12 - edge(g) && g.sy > 370 && g.sy < H - 160; });
       ok.sort((a, b) => rank(a) - rank(b) || a.depth - b.depth);
       for (const g of ok) {
         const half = px * g.sprite.userData.aspect / 2;
@@ -632,7 +647,7 @@ export class World {
     g.rotation.y = Math.atan2(70, 85);
     g.position.set(-74, -12, -90);
     this.rival = g;
-    this.scene.add(g);
+    this.heaven.add(g);
     this.islets = [];
     // a couple of friendly small islands for depth
     for (let i = 0; i < 3; i++) {
@@ -641,7 +656,7 @@ export class World {
       const u = new THREE.Mesh(P.jitter(new THREE.ConeGeometry(2.8, 4, 8, 2), 0.6, this.rng), P.mat('#918796', { ground: false, flatShading: true })); u.rotation.x = Math.PI; u.position.y = -2.3; s.add(u);
       const p = P.palm(this.rng); p.position.y = 0.3; s.add(p);
       const a = 0.6 + i * 1.35; s.position.set(Math.cos(a) * 75, -2 + i * 3, Math.sin(a) * 75);
-      this.scene.add(s); this.islets.push(s);
+      this.heaven.add(s); this.islets.push(s);
     }
   }
 
@@ -653,7 +668,7 @@ export class World {
       for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(2, 4, 16, (i / 12) * 6.283, 6.283 / 12), P.mat(i % 2 ? c1 : c2, o)); m.scale.y = 1.15; g.add(m); }
       const b = P.mesh(new THREE.BoxGeometry(0.8, 0.6, 0.8), '#a8713f', o); b.position.y = -3.4; g.add(b);
       for (const x of [-0.35, 0.35]) for (const z of [-0.35, 0.35]) { const r = P.mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.7, 4), '#6b4423', o); r.position.set(x, -2.4, z); g.add(r); }
-      g.userData = { a, d, y }; this.scene.add(g); this.balloons.push(g);
+      g.userData = { a, d, y }; this.heaven.add(g); this.balloons.push(g);
     });
     this.fireflies = [];
     // fireflies after dark, pollen in the sun
@@ -933,9 +948,10 @@ export class World {
 
     // Pip wanders near the plaza; the face and the body show the mood
     this.pip.position.set(1.2 + Math.sin(t * 0.4) * 0.6, 0, 2.6 + Math.cos(t * 0.4) * 0.4);
-    this.pip.rotation.y = 0.45 + Math.sin(t * 0.55) * 0.55;
+    this.pip.rotation.set(0, 0.45 + Math.sin(t * 0.55) * 0.55, 0);
     if (this.pipSpot) { this.pip.position.x = this.pipSpot.x; this.pip.position.z = this.pipSpot.z; this.pip.rotation.y = this.pipSpot.face + Math.sin(t * 0.8) * (this.pipSpot.away ? 0.1 : 0.25) + (this.pipSpot.away || 0) * (this.pipSpot.away ? 1 - smooth((t - this.pipSpot.from) / 0.45) : 0); }
     if (this.pipRun) { this.pip.position.x = this.pipRun.x; this.pip.position.z = this.pipRun.z; this.pip.rotation.y = this.pipRun.face; }
+    this.pip.userData.walk = this.pipSpot || this.pipRun ? 0 : 1; this.pip.userData.teeter = clamp(Math.abs(this.footing(t).tip) / 0.16, 0, 1);
     const from = this.shotAt(t).start; posePip(this.pip, t, (q) => this.moodAt(Math.max(q, from)), cheer);   // a cut shows the new face at once
 
     // events
@@ -1134,7 +1150,8 @@ export class World {
   crowdBlocking(s) {
     const out = new Set(), last = Math.max(s.start, s.end - 0.05);
     if (!this.crowd || ![...CLOSE, 'pip', 'crowd', 'chase'].includes(s.camera)) return out;
-    for (const t of [s.start, (s.start + last) / 2, last]) {
+    for (let i = 0; i <= 6; i++) {
+      const t = s.start + (last - s.start) * i / 6;
       const { look } = this.pose(t, s), c = this.camera.position, dx = look.x - c.x, dz = look.z - c.z, len = Math.hypot(dx, dz) || 1;
       const subject = s.camera === 'pip' ? len : s.camera === 'crowd' ? 0 : len * 0.75;
       this.people.forEach((pp, i) => {
@@ -1157,45 +1174,77 @@ export class World {
     return this.side;
   }
 
-  // moves the camera for shot s at time t; returns where it looks and what the shadows should cover
+  // The island against the sky at time t: how far it tips (radians), how far it has climbed (negative: sunk). Shots carry it as `ground`.
+  footing(t) {
+    const g = this.shotAt(t).ground; let tip = 0, climb = 0;
+    if (g && g.kind) {
+      const q = t - g.t + (g.t <= 0 ? 0.55 : 0), side = Math.sin(g.t * 5.7 + 1) > 0 ? 1 : -1;   // the opening starts in the middle of it
+      if (g.kind === 'tip') tip = side * 0.21 * (1 - Math.exp(-q * 2.4)) * (1 + 0.2 * Math.sin(q * 2.9));
+      else { climb = (g.kind === 'rise' ? 1 : -1) * 3.2 * (q - (1 - Math.exp(-q * 3)) / 3); tip = g.kind === 'sink' ? side * (0.06 * (1 - Math.exp(-q * 2)) + 0.035 * Math.sin(q * 3.7)) : 0.018 * Math.sin(q * 2.2); }
+    }
+    for (const e of this.events) if (e.type === 'crumble' || e.type === 'attack') { const d = t - e.t; if (d > 0 && d < 3) tip += 0.07 * Math.sin(d * 6.5) * Math.exp(-d * 1.7); }   // it lurches
+    return { tip, climb };
+  }
+
+  opens(s) { return s.start <= 0 && (s.camera === 'pip' || CLOSE.includes(s.camera) && !!this.byId[s.target]); }
+
+  // Moves the camera for shot s at time t; returns where it looks and what the shadows should cover. The very first shot is one
+  // long move that shows the whole island in the sky as well as who is in trouble.
   pose(t, s) {
-    const u = clamp((t - s.start) / Math.max(0.01, s.end - s.start), 0, 1);
-    const e = smooth(u), R = this.R, lerp = THREE.MathUtils.lerp;
+    const p = this.framing(t, s); if (!this.opens(s)) return p;
+    const cam = this.camera, R = this.R, T = t - s.start, D = s.end - s.start, lerp = THREE.MathUtils.lerp, turn = Math.sin(s.take * 2.3) > 0 ? 1 : -1;
+    const inward = s.take % 3 === 0, k = inward ? ease(clamp((T + 0.45) / 1.5, 0, 1)) : 1 - ease(clamp((T - 0.55) / Math.min(1.5, D * 0.5), 0, 1));   // 1 is close
+    const dx = cam.position.x - p.look.x, dz = cam.position.z - p.look.z, a = Math.atan2(dz, dx) + turn * (1 - k) * 0.75 + (inward ? 0 : turn * T * 0.11), near = inward ? 1 : s.camera === 'pip' ? lerp(0.56, 0.8, clamp(T / 0.8, 0, 1)) : lerp(0.88, 1, clamp(T / 0.8, 0, 1));
+    const far = R * (4.15 - T * 0.12), d = lerp(far, Math.hypot(dx, dz) * near, Math.pow(k, 0.8)), up = lerp(R * 1.3, p.look.y + (cam.position.y - p.look.y) * near, k);
+    p.look.lerp(new THREE.Vector3(0, -R * 0.12, 0), 1 - k); cam.position.set(p.look.x + Math.cos(a) * d, up, p.look.z + Math.sin(a) * d);
+    cam.fov = lerp(46, cam.fov, k); p.half = lerp(R * 1.35, p.half, k); p.focus = p.focus.clone().lerp(new THREE.Vector3(0, 0, 0), 1 - k); p.lift = lerp(0.09, p.lift, k);
+    return p;
+  }
+
+  framing(t, s) {
+    const T = t - s.start, u = clamp(T / Math.max(0.01, s.end - s.start), 0, 1);
+    // g is under way from the first frame and still moving at the cut; e starts and stops gently; snap rushes in and settles
+    const e = smooth(u), g = u * (1.55 - 0.55 * u), snap = (after, speed = 9) => (T < after ? 0 : 1 - Math.exp(-(T - after) * speed) * (1 + (T - after) * speed));
+    const R = this.R, lerp = THREE.MathUtils.lerp, take = s.take || 0;
     const target = this.targetPos(s.target);
     // wide shots stay on the sunny side; each one starts from its own angle
     const seed = this.stage + Math.sin(s.start * 13.37) * 0.9, turn = Math.sin(s.start * 7.1) > 0 ? 1 : -1;
     const cam = this.camera;
-    let joinShot = false;
+    let joinShot = false, roll = 0;
     let look = target.clone(), half = 9, lift = 0.09, focus = target.clone();
     const orbit = (a, d, h) => cam.position.set(Math.cos(a) * d, h, Math.sin(a) * d);
     const wide = () => { half = R * 1.35; focus = new THREE.Vector3(0, 0, 0); };
     switch (s.camera) {
-      case 'flyin': {
-        const k = easeOut(u); orbit(seed + turn * (0.9 - k * 0.7), lerp(R * 5.4, R * 3.0, k), lerp(R * 2.8, R * 1.3, k));
-        look = new THREE.Vector3(0, lerp(-3, 0, k), 0); cam.fov = lerp(52, 40, k); wide(); break;
+      case 'flyin': {   // swoops in low and banks into the turn
+        const k = easeOut(u); orbit(seed + turn * (1.5 - k * 1.3), lerp(R * 5.4, R * 2.7, k), lerp(R * 0.5, R * 1.3, smooth(k)));
+        look = new THREE.Vector3(0, lerp(-3, 0, k), 0); cam.fov = lerp(56, 42, k); roll = -turn * 0.16 * (1 - k); wide(); break;
       }
-      case 'topdown': {
-        orbit(seed + turn * e * 0.5, lerp(R * 1.45, R * 1.2, e), lerp(R * 2.4, R * 1.55, e)); look = new THREE.Vector3(0, 0, 0); cam.fov = 44; wide(); break;
+      case 'topdown': {   // a corkscrew, down toward the square or up away from it
+        const k = take % 2 ? g : 1 - g; orbit(seed + turn * (g - 0.5) * 1.1, lerp(R * 1.5, R * 0.95, k), lerp(R * 2.5, R * 1.45, k)); look = new THREE.Vector3(0, 0, 0); cam.fov = 44; roll = turn * (0.5 - g) * 0.22; wide(); break;
       }
       case 'closeup': case 'push': {
-        const size = this.targetSize(s.target), close = s.camera === 'closeup';
-        const base = size * 1.65 + 2.1, a = this.sideFor(s, target, seed, base) + turn * (close ? 0.55 - e * 0.5 : 0.3);
-        const d = close ? base * lerp(1.0, 0.92, e) : lerp(base * 1.55, base * 0.98, easeOut(u));
-        cam.position.set(target.x + Math.cos(a) * d, target.y + size * 0.28 + (close ? 0.75 : lerp(2.0, 0.9, easeOut(u))) + size * 0.75 * this.flatness(s.target), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6;
+        const size = this.targetSize(s.target), flat = this.flatness(s.target), base = size * 1.65 + 2.1, side = this.sideFor(s, target, seed, base);
+        let a, d, h;
+        if (s.camera === 'push') {   // comes down out of the air in a curve and lands in front of it
+          const k = 1 - Math.pow(1 - clamp(T / Math.min(1.5, (s.end - s.start) * 0.8), 0, 1), 3); a = side + turn * (lerp(1.0, 0.28, k) - 0.1 * u); d = base * (lerp(1.75, 1.0, k) - 0.05 * u); h = lerp(2.6 + size * 0.5, 0.8, k); roll = turn * 0.1 * (1 - k);
+        } else if (take % 3 === 0) { a = side + turn * (0.5 - g * 0.85); d = base * lerp(1.05, 0.9, g); h = lerp(0.5, 0.95, g); }   // around it
+        else if (take % 3 === 1) { a = side + turn * (0.32 - g * 0.3); d = base * lerp(1.12, 0.94, g); h = lerp(-0.15, 1.9 + size * 0.2, g); look.y += size * lerp(-0.12, 0.05, g); }   // up along it
+        else { a = side + turn * (0.3 - g * 0.22); d = base * (1.22 - 0.27 * snap(0.12, 8) - 0.07 * u); h = 0.7; roll = turn * 0.05 * (1 - snap(0.12, 8)); }   // jumps in
+        cam.position.set(target.x + Math.cos(a) * d, Math.max(0.55, target.y + size * 0.28 + h + size * 0.75 * flat), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6;
         if (this.fireIn(s)) { cam.position.x += Math.cos(a) * size * 0.7; cam.position.z += Math.sin(a) * size * 0.7; look.y += size * 0.3; look.lerp(this.tipAt(s.target, look.y), 0.75); }   // room above and beside it for the shot
         break;
       }
       case 'meet': {   // Pip next to a building, looking up at it and then at us
-        const size = this.targetSize(s.target), base = size * 1.35 + 3, a = this.sideFor(s, target, seed, base) + (s === this.meetShot ? this.meetSide : turn) * lerp(0.02, 0.16, e), d = base * lerp(1.1, 1, e);
-        cam.position.set(target.x + Math.cos(a) * d, 1.25 + size * 0.12 + size * 0.5 * this.flatness(s.target), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6;
+        const size = this.targetSize(s.target), base = size * 1.35 + 3, a = this.sideFor(s, target, seed, base) + (s === this.meetShot ? this.meetSide : turn) * lerp(-0.08, 0.2, g), d = base * lerp(1.2, 0.97, g);
+        cam.position.set(target.x + Math.cos(a) * d, lerp(0.75, 1.5, g) + size * 0.12 + size * 0.5 * this.flatness(s.target), target.z + Math.sin(a) * d); cam.fov = 40; half = size + 6;
         look.y = Math.max(0.9, target.y * 0.9); break;
       }
-      case 'chase': {   // everyone runs around the square and the camera runs ahead of them
-        const dir = this.runDir ?? turn, a = this.runAngle(t, s, dir) + dir * 1.2;
-        cam.position.set(Math.cos(a) * 3.15, 1.0, Math.sin(a) * 3.15); const b = this.runAngle(t, s, dir) - dir * 0.08; look = new THREE.Vector3(Math.cos(b) * 1.8, 0.78, Math.sin(b) * 1.8); cam.fov = 47; half = 7; focus = new THREE.Vector3(0, 0, 0); break;
+      case 'chase': {   // everyone runs around the square and the camera runs ahead of them, leaning into the bend
+        const dir = this.runDir ?? turn, a = this.runAngle(t, s, dir) + dir * lerp(1.33, 1.2, g), d = 3.2 - 0.2 * Math.sin(T * 1.9);
+        cam.position.set(Math.cos(a) * d, 0.85 + 0.25 * g + Math.abs(Math.sin(T * 6)) * 0.035, Math.sin(a) * d); const b = this.runAngle(t, s, dir) - dir * 0.08; look = new THREE.Vector3(Math.cos(b) * 1.8, 0.78, Math.sin(b) * 1.8); cam.fov = 47; roll = dir * (0.06 + 0.025 * Math.sin(T * 2.6)); half = 7; focus = new THREE.Vector3(0, 0, 0); break;
       }
       case 'pip': {
-        const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z), d = s.react ? lerp(3.9, 3.4, e) : lerp(4.9, 3.9, e);   // closer when it cuts to Pip's reaction
+        const stand = new THREE.Vector3(this.pip.position.x, 0.5, this.pip.position.z);
         // film from whichever side has nothing standing in front of the lens
         const room = (q) => Math.min(3, ...this.occupied.slice(1).flatMap(([x, z, r]) => [1.6, 2.6, 3.6, 4.6, 5.4].map((d1) => Math.hypot(stand.x + Math.sin(q) * d1 - x, stand.z + Math.cos(q) * d1 - z) - r)));
         if (s !== this.pipShot) {
@@ -1203,66 +1252,105 @@ export class World {
           this.pipSide = this.openAngle(0.45, [0.3, -0.3, 0.9, -0.9, 1.5, -1.5, 2.1, -2.1], (q) =>
             Math.max(0, 1.5 - room(q)) * 2 + this.backdrop(new THREE.Vector3(stand.x + Math.sin(q) * 4.4, 1, stand.z + Math.cos(q) * 4.4), stand) + 0.15 * this.lost(new THREE.Vector3(stand.x + Math.sin(q) * 4.4, 1, stand.z + Math.cos(q) * 4.4), stand));
         }
-        const side = this.pipSide;
-        this.pip.rotation.y = side + Math.sin(t * 0.9) * 0.3;
-        const a = side + turn * lerp(0.2, -0.1, e);
-        cam.position.set(stand.x + Math.sin(a) * d, lerp(1.15, 0.85, e), stand.z + Math.cos(a) * d); look = stand.clone().add(new THREE.Vector3(0, 0.2, 0)); cam.fov = 36; half = 6; focus = stand; lift = 0.1; break;
+        const side = this.pipSide, mood = s.mood || '';
+        let off = turn * lerp(0.26, -0.16, g), d = lerp(4.9, 3.6, g), h = lerp(1.15, 0.85, g); cam.fov = 36;
+        if (s.react) { d = lerp(3.95, 3.5, u) ; cam.fov = lerp(47, 36, snap(0.04, 13)); off = turn * lerp(0.12, -0.04, g); h = 0.95; roll = turn * 0.05 * (1 - snap(0.04, 13)); }   // snaps in on the reaction
+        else if (mood === 'scared' && take % 2 === 0) { const w = lerp(3.3, 7.2, g); d = w; cam.fov = 2 * THREE.MathUtils.radToDeg(Math.atan(4.1 * Math.tan(THREE.MathUtils.degToRad(18)) / w)); h = 0.95; off = turn * 0.1; }   // the world closes in while Pip stays the same size
+        else if (mood === 'shocked') { d = lerp(4.3, 3.9, u); cam.fov = lerp(46, 33, snap(0.15, 11)); off = turn * lerp(0.2, 0.02, g); }
+        else if (mood === 'amazed' || mood === 'curious') { h = lerp(0.3, 1.25, g); d = lerp(3.7, 4.3, g); off = turn * lerp(0.35, -0.1, g); }   // up from the grass
+        else if (take % 2) { off = turn * lerp(0.62, -0.42, g); d = lerp(4.5, 3.9, g); h = lerp(0.7, 1.15, g); }   // half way around
+        this.pip.rotation.y = side + off * 0.55 + Math.sin(t * 0.9) * 0.24;
+        const a = side + off;
+        cam.position.set(stand.x + Math.sin(a) * d, h, stand.z + Math.cos(a) * d); look = stand.clone().add(new THREE.Vector3(0, 0.2, 0)); half = 6; focus = stand; lift = 0.1; break;
       }
       case 'crowd': {
-        if (this.joinIn(s)) {   // face to face with the newest villagers
-          orbit(this.stage + turn * lerp(0.16, 0, e), lerp(8.9, 8.1, e), 1.7); look = new THREE.Vector3(Math.cos(this.stage) * 2.7, 0.7, Math.sin(this.stage) * 2.7); cam.fov = 44; joinShot = true; half = 7; focus = look.clone(); break;
+        if (this.joinIn(s)) {   // over the village and down, face to face with the newest villagers
+          const k = easeOut(clamp(T / 1.6, 0, 1)); orbit(this.stage + turn * (lerp(0.4, 0.06, k) - 0.06 * u), lerp(10.4, 8.5, k) - 0.4 * u, lerp(4.6, 1.75, k)); look = new THREE.Vector3(Math.cos(this.stage) * 2.7, 0.7, Math.sin(this.stage) * 2.7); cam.fov = 44; joinShot = true; half = 7; focus = look.clone(); break;
         }
         // low shot past a few villagers toward the village square
-        const far = lerp(5.5, 4.9, e);
+        const crane = take % 2 === 1, k = easeOut(clamp(T / 1.5, 0, 1)), far = crane ? lerp(7.2, 5.2, k) - 0.3 * u : lerp(5.6, 4.9, g);
         if (s !== this.crowdShot) {
           this.crowdShot = s; this.crowdTurn = turn;
-          const from = (a) => new THREE.Vector3(Math.cos(a) * far, 1, Math.sin(a) * far), square = new THREE.Vector3(0, 1, 0);
-          this.crowdSide = this.openAngle(seed, [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6], (a) => Math.max(...[0, 0.35].map((k) => this.backdrop(from(a + turn * k), square))));
+          const from = (a) => new THREE.Vector3(Math.cos(a) * 5.2, 1, Math.sin(a) * 5.2), square = new THREE.Vector3(0, 1, 0);
+          this.crowdSide = this.openAngle(seed, [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.6, -1.6], (a) => Math.max(...[-0.1, 0.2, 0.45].map((q) => this.backdrop(from(a + turn * q), square))));
         }
-        orbit(this.crowdSide + turn * e * 0.35, far, 1.05); look = new THREE.Vector3(0, 0.75, 0); cam.fov = 40; half = 8; focus = new THREE.Vector3(0, 0, 0); break;
+        orbit(this.crowdSide + turn * (crane ? lerp(0.42, 0.14, k) : lerp(-0.05, 0.4, g)), far, crane ? lerp(3.5, 1.05, k) : lerp(0.85, 1.25, g)); look = new THREE.Vector3(0, 0.75, 0); cam.fov = 40; half = 8; focus = new THREE.Vector3(0, 0, 0); break;
       }
-      case 'under': {
-        const a = (this.water ?? seed) + turn * lerp(0.6, 0.22, e); orbit(a, R * 3.0, lerp(-R * 0.75, -R * 0.25, e)); look = new THREE.Vector3(0, -R * 0.3, 0); cam.fov = 48; wide(); break;
+      case 'under': {   // along the rock and up toward the edge
+        const a = (this.water ?? seed) + turn * lerp(0.95, 0.15, g); orbit(a, R * lerp(3.1, 2.6, g), lerp(-R * 1.05, R * 0.05, g)); look = new THREE.Vector3(0, -R * 0.3, 0); cam.fov = 48; roll = turn * lerp(0.1, 0, g); wide(); break;
       }
       case 'rival': {
         const dir = this.rival.position.clone().setY(0).normalize();
-        cam.position.copy(dir.clone().multiplyScalar(R * 1.2)).add(new THREE.Vector3(0, 3.2 + e * 0.8, 0));
-        look = this.rival.position.clone(); cam.fov = lerp(22, 15, e); wide(); break;
+        cam.position.copy(dir.clone().multiplyScalar(R * 1.2)).add(new THREE.Vector3(dir.z * turn * (g - 0.5) * 5, 3.2 + g * 1.2, -dir.x * turn * (g - 0.5) * 5));
+        look = this.rival.position.clone(); cam.fov = lerp(25, 14, g); wide(); break;
       }
       case 'pan': {
         const size = s.target ? this.targetSize(s.target) : 3, d = size * 1.6 + 3, a = this.sideFor(s, target, seed, d), side = new THREE.Vector3(-Math.sin(a), 0, Math.cos(a));
-        cam.position.set(target.x + Math.cos(a) * d, target.y + 1.2 + size * 0.25 + size * 0.75 * this.flatness(s.target), target.z + Math.sin(a) * d).addScaledVector(side, turn * (e - 0.5) * 3.4); cam.fov = 42; half = size + 7;
+        cam.position.set(target.x + Math.cos(a) * d, target.y + lerp(0.8, 1.4, g) + size * 0.25 + size * 0.75 * this.flatness(s.target), target.z + Math.sin(a) * d).addScaledVector(side, turn * (g - 0.5) * (4.2 + size * 0.5)); cam.fov = 42; half = size + 7;
         if (this.fireIn(s)) { cam.position.x += Math.cos(a) * size * 0.7; cam.position.z += Math.sin(a) * size * 0.7; look.y += size * 0.3; look.lerp(this.tipAt(s.target, look.y), 0.75); }
         break;
       }
       case 'sky': {
-        // low hero angle: the island against a big sky
-        orbit(seed + turn * e * 0.25, R * 2.05, lerp(2.6, 3.8, e)); look = new THREE.Vector3(0, lerp(3.3, 5.0, e), 0); cam.fov = 50; wide(); break;
+        // from below the edge up over it: the island against a big sky
+        const k = 1 - Math.pow(1 - u, 1.7); orbit(seed + turn * lerp(-0.45, 0.25, g), R * lerp(2.5, 2.05, k), lerp(-R * 0.3, R * 0.5, k)); look = new THREE.Vector3(0, lerp(0.4, 3.6, smooth(k)), 0); cam.fov = 50; wide(); break;
       }
-      default: { // establish: wide slow orbit
-        orbit(seed + turn * e * 0.5, lerp(R * 3.0, R * 2.45, e), R * lerp(1.35, 0.95, e)); look = new THREE.Vector3(0, -0.3, 0); cam.fov = 42; wide();
+      default: {   // establish: the whole island, each time from another kind of flight
+        const v = take % 3;
+        if (v === 0) { orbit(seed + turn * (g - 0.5) * 0.95, lerp(R * 3.0, R * 2.45, g), R * lerp(1.4, 0.85, g)); roll = turn * 0.05 * (1 - g); }
+        else if (v === 1) orbit(seed + turn * (0.3 - g * 0.55), lerp(R * 1.9, R * 2.9, g), R * lerp(0.6, 1.3, g));   // pulls away
+        else { orbit(seed + turn * (0.5 - g * 0.6), lerp(R * 3.1, R * 2.4, g), R * lerp(0.05, 1.15, smooth(g))); roll = -turn * 0.07 * (1 - g); }   // up over the edge
+        look = new THREE.Vector3(0, -0.3, 0); cam.fov = 42; wide();
       }
     }
-    return { look, half, lift, focus, joinShot };
+    return { look, half, lift, focus, joinShot, roll };
+  }
+
+  // Points the camera for time t: the move of the shot, a hand that is never quite still, and the island's own tilt. The island stays
+  // put and the sky turns around it, so nothing on the island has to know.
+  aim(t, s) {
+    const cam = this.camera, p = this.pose(t, s), { look } = p, far = cam.position.distanceTo(look);
+    const sway = (k) => Math.sin(t * 1.13 + k * 2.1) * 0.5 + Math.sin(t * 2.37 + k * 4.7) * 0.32 + Math.sin(t * 4.9 + k * 1.3) * 0.13, tense = s.mood === 'scared' || s.mood === 'shocked' ? 1.9 : 1;
+    cam.position.y += sway(1) * 0.012 * Math.min(far, 9) * 0.6; look.x += sway(2) * 0.007 * far * tense; look.y += sway(3) * 0.006 * far * tense;
+    // a thump when a building lands or the ground breaks
+    let shake = 0;
+    for (const ev of this.events) { const d = t - ev.t - (ev.type === 'build' ? 1.2 : 0), len = ev.type === 'crumble' ? 1.6 : 0.4; if ((ev.type === 'build' || ev.type === 'crumble' || ev.type === 'remove') && d > 0 && d < len) shake = Math.max(shake, 1 - d / len); }
+    for (const ev of this.events) if (ev.type === 'attack') for (const h of ev.hits) { const d = t - ev.t - h.t; if (d > 0 && d < 0.4) shake = Math.max(shake, 1 - d / 0.4); }
+    for (const ev of this.events) if (ev.type === 'fire') { const d = t - ev.t - 0.4; if (d > 0 && d < 0.35) shake = Math.max(shake, 0.8 * (1 - d / 0.35)); }
+    const amp = shake * 0.012 * far;
+    look.x += Math.sin(t * 61) * amp; look.y += Math.sin(t * 73 + 1) * amp;
+    cam.fov *= 1 - 0.035 * shake;
+    // shift the picture up so the subject sits between the stats and the captions
+    cam.setViewOffset(W, H, 0, H * p.lift * -1 + H * 0.13, W, H);
+    cam.lookAt(look); cam.rotateZ((p.roll || 0) + sway(5) * 0.006 * tense + Math.sin(t * 53) * shake * 0.008);
+    const { tip, climb } = this.footing(t), axis = look.clone().sub(cam.position).setY(0).normalize(), turn = new THREE.Quaternion().setFromAxisAngle(axis, tip);
+    const pivot = look.clone().setY(Math.min(look.y, 0));   // the ground under the subject stays where it is
+    cam.position.sub(pivot).applyQuaternion(turn).add(pivot); cam.quaternion.premultiply(turn);
+    return { ...p, tip, climb, turn, pivot };
+  }
+
+  // the sky, the clouds and everyone's balance follow the tilt
+  lean({ pivot, tip, climb, turn }) {
+    const cam = this.camera, drop = Math.sign(climb) * Math.min(11, Math.abs(climb));
+    this.heaven.quaternion.copy(turn); this.heaven.position.copy(pivot).sub(pivot.clone().applyQuaternion(turn)); this.heaven.position.y -= drop; this.heaven.updateMatrixWorld(true);
+    for (const m of this.stream) {
+      m.visible = Math.abs(climb) > 0.02; if (!m.visible) continue;
+      const { a, d, at } = m.userData, span = 34, y = (((at - climb * 2.6) % span) + span) % span - 15, x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const out = Math.hypot(x - cam.position.x, z - cam.position.z), gone = smooth(Math.min(y + 15, span - 15 - y) / 5) * smooth((out - 4) / 4) * smooth(Math.abs(climb) / 0.4);
+      m.position.set(x, y, z); m.scale.setScalar(Math.max(0.001, gone));
+    }
+    if (Math.abs(tip) < 0.002) return;
+    const upright = new THREE.Quaternion().slerp(turn, 0.75), m = new THREE.Matrix4(), q = new THREE.Matrix4().makeRotationFromQuaternion(upright), v = new THREE.Vector3();
+    this.pip.quaternion.premultiply(upright);
+    if (this.crowd) for (const layer of this.crowd) for (let i = 0; i < this.people.length; i++) { layer.getMatrixAt(i, m); v.setFromMatrixPosition(m); m.premultiply(q).setPosition(v); layer.setMatrixAt(i, m); }
   }
 
   placeCamera(t) {
     const s = this.shotAt(t), R = this.R, cam = this.camera;
     if (s !== this.lastShot) { this.blocking = this.crowdBlocking(s); this.clearShot(s); }
-    const { look, half, lift, focus, joinShot } = this.pose(t, s);
-    this.wideShot = half >= R;
+    const aimed = this.aim(t, s), { look, half, focus } = aimed;
+    this.lean(aimed);
+    this.wideShot = half >= R; this.reach = THREE.MathUtils.lerp(0.42, 0.9, this.opens(s) ? smooth((half - 9) / (R * 1.3 - 9)) : this.wideShot ? 1 : 0);
     if (this.blocking.size) { const none = new THREE.Matrix4().makeScale(0, 0, 0); for (const i of this.blocking) for (const layer of this.crowd) layer.setMatrixAt(i, none); }
-    // handheld drift, plus a thump when a building lands or the ground breaks
-    cam.position.x += Math.sin(t * 1.7) * 0.05; cam.position.y += Math.sin(t * 2.3) * 0.04;
-    let shake = 0;
-    for (const ev of this.events) { const d = t - ev.t - (ev.type === 'build' ? 1.2 : 0), len = ev.type === 'crumble' ? 1.6 : 0.4; if ((ev.type === 'build' || ev.type === 'crumble' || ev.type === 'remove') && d > 0 && d < len) shake = Math.max(shake, 1 - d / len); }
-    for (const ev of this.events) if (ev.type === 'attack') for (const h of ev.hits) { const d = t - ev.t - h.t; if (d > 0 && d < 0.4) shake = Math.max(shake, 1 - d / 0.4); }
-    for (const ev of this.events) if (ev.type === 'fire') { const d = t - ev.t - 0.4; if (d > 0 && d < 0.35) shake = Math.max(shake, 0.8 * (1 - d / 0.35)); }
-    const amp = shake * 0.012 * cam.position.distanceTo(look);
-    look.x += Math.sin(t * 61) * amp; look.y += Math.sin(t * 73 + 1) * amp;
-    // shift the picture up so the subject sits between the stats and the captions
-    cam.setViewOffset(W, H, 0, H * lift * -1 + H * 0.13, W, H);
-    cam.lookAt(look);
     // shadows refresh on every second frame and at each cut
     if (Math.round(t * (this.spec.fps || 30)) % 2 === 0 || s !== this.lastShot || Math.abs(t - (this.lastT ?? -9)) > 0.05) { this.aimSun(focus, half); this.renderer.shadowMap.needsUpdate = true; }
     const cut = s !== this.lastShot;
@@ -1271,6 +1359,7 @@ export class World {
     for (const l of this.lamps) l.visible = !this.away.has(l);
     for (const o of Object.values(this.byId)) if (this.away.has(o) && o.visible) { o.visible = false; this.hidden.push(o); }
     this.pip.visible = !this.away.has(this.pip);
+    if (s.camera === 'topdown') this.trader.visible = false;   // it would cover the island
     for (const ev of this.events) if (ev.stars && ev.building.id !== s.target && half < R) { ev.stars.visible = false; ev.dust.visible = false; }
     this.act(t, s);
     // in close shots the lamp light comes from beside the camera, so faces are lit and not only backs
@@ -1390,7 +1479,7 @@ export class World {
   // Everything that has to step aside for a shot is chosen once, for the whole path of the camera, so nothing vanishes or pops
   // up while you watch. Wide shots hide nothing.
   clearShot(s) {
-    const away = this.away = new Set(), last = Math.max(s.start, s.end - 0.02), builds = Object.entries(this.byId), c = new THREE.Vector3(), q = new THREE.Vector3(), N = 6;
+    const away = this.away = new Set(), last = Math.max(s.start, s.end - 0.02), builds = Object.entries(this.byId), c = new THREE.Vector3(), q = new THREE.Vector3(), N = s.start <= 0 ? 30 : 12;
     for (let i = 0; i <= N; i++) {
       const { look, half, joinShot } = this.pose(s.start + (last - s.start) * (i / N), s), cam = this.camera.position, wide = half >= this.R, line = new THREE.Line3(cam.clone(), look);
       const near = CLOSE.includes(s.camera) ? Math.max(4, cam.distanceTo(look) * 0.8 + 0.4) : 4;
@@ -1445,7 +1534,7 @@ export class World {
     this.animate(t);
     if (this.shotAt(t) !== this.lastShot) { this.gather(t, this.shotAt(t)); this.animate(t); }
     this.placeCamera(t);
-    this.lens.render(this.scene, this.camera, { reach: this.wideShot ? 0.9 : 0.42, tint: this.sky.shade });
+    this.lens.render(this.scene, this.camera, { reach: this.reach, tint: this.sky.shade });
     this.renderer.autoClear = false; this.renderer.render(this.overlay, this.camera); this.renderer.autoClear = true;
     return this.renderer.domElement.toDataURL('image/jpeg', 0.93);
   }

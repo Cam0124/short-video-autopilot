@@ -302,7 +302,7 @@ export function cloudMaterial() {
         vec4 mv = viewMatrix * mm * vec4(position * (0.93 + a * 0.2), 1.0); gl_Position = projectionMatrix * mv;
         float k = smoothstep(-0.45, 1.12, n.y * 0.75 + dot(n, sunDir) * 0.45);
         vC = mix(mix(mix(dark, light, k), far, smoothstep(45.0, 190.0, -mv.z) * 0.85), vec3(1.0), flash * 0.35);
-        vD = (dark - light) * 0.34 * (1.0 - smoothstep(30.0, 110.0, -mv.z)); vQ = (mm * vec4(position, 1.0)).xyz; }`,
+        vD = (dark - light) * 0.34 * (1.0 - smoothstep(30.0, 110.0, -mv.z)); vQ = (instanceMatrix * vec4(position, 1.0)).xyz; }`,
     fragmentShader: `varying vec3 vC, vD, vQ; ${NOISE}
       void main(){ float w = n3(vQ * 0.9) * 0.6 + n3(vQ * 2.3) * 0.4; gl_FragColor = vec4(vC + vD * (w * 1.6 - 0.62), 1.0);
         #include <colorspace_fragment>

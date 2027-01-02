@@ -71,7 +71,8 @@ def post(auth: dict, video: Path, episode: dict, when: str = "") -> str:
                         "tags": episode.get("tags", [])[:15], "categoryId": "27"}, "status": status}
     r = requests.post(f"{UPLOAD}/videos", params={"uploadType": "resumable", "part": "snippet,status"}, timeout=60, json=meta,
                       headers={**auth, "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(video.stat().st_size)})
-    r.raise_for_status()
+    if not r.ok:   # say YouTube's own reason, such as uploadLimitExceeded (too many uploads in 24 hours)
+        sys.exit(f"YouTube said no ({r.status_code}): {r.text[:600]}")
     with video.open("rb") as fh:
         up = requests.put(r.headers["Location"], headers={"Content-Type": "video/mp4"}, data=fh, timeout=900)
     up.raise_for_status()

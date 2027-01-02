@@ -194,6 +194,11 @@
    "at": "2027-01-02T03:04:53+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2027-01-02T07:02:04+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -470,6 +475,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T07:02:04+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -694,6 +705,12 @@
      "views": 157,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T07:02:04+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 2: On this island, a machine knits sweaters for everything",
@@ -842,6 +859,12 @@
      "views": 42,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T07:02:04+00:00",
+     "views": 42,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 3: On this island, your shadow weighs more than you do",
@@ -970,6 +993,12 @@
      "views": 205,
      "likes": 1,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T07:02:04+00:00",
+     "views": 205,
+     "likes": 1,
+     "comments": 1
     }
    ],
    "title": "Day 4: On this island, every balloon lifts us one metre",
@@ -1068,6 +1097,12 @@
      "views": 41,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T07:02:04+00:00",
+     "views": 41,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 5: On this island, rain falls up",
@@ -1124,6 +1159,12 @@
      "views": 197,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T07:02:04+00:00",
+     "views": 228,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 6: On this island, a full bucket of rain lifts us",
@@ -1134,43 +1175,43 @@
     1,
     1,
     1,
-    0.7714,
-    0.6286,
-    0.4857,
-    0.4286,
-    0.4,
-    0.3714,
-    0.3429,
-    0.3143,
-    0.3143,
-    0.2571,
-    0.2571,
-    0.2286,
-    0.2286,
-    0.2286,
-    0.1714,
-    0.1714,
-    0.1429,
-    0.1143,
-    0.1143,
-    0.0857,
-    0.0857,
-    0.0857,
-    0.0857,
-    0.0857,
-    0.0857,
-    0.0571,
-    0.0571,
-    0.0571,
-    0.0286,
-    0.0286,
-    0.0286,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0
+    0.8537,
+    0.6341,
+    0.5,
+    0.439,
+    0.4268,
+    0.378,
+    0.3415,
+    0.3049,
+    0.2805,
+    0.2439,
+    0.2439,
+    0.2195,
+    0.2073,
+    0.2073,
+    0.1585,
+    0.1463,
+    0.122,
+    0.1098,
+    0.0976,
+    0.0854,
+    0.0732,
+    0.0732,
+    0.061,
+    0.061,
+    0.061,
+    0.0488,
+    0.0488,
+    0.0488,
+    0.0366,
+    0.0366,
+    0.0366,
+    0.0244,
+    0.0244,
+    0.0122,
+    0.0122,
+    0.0122,
+    0.0122
    ]
   }
  }

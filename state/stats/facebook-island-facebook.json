@@ -194,6 +194,11 @@
    "at": "2027-01-02T03:04:53+00:00",
    "subscribers": 1,
    "views": 0
+  },
+  {
+   "at": "2027-01-02T03:15:23+00:00",
+   "subscribers": 1,
+   "views": 0
   }
  ],
  "videos": {
@@ -470,6 +475,12 @@
      "views": 90,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T03:15:23+00:00",
+     "views": 90,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 1: On this island, every jump lifts the whole island higher",
@@ -694,6 +705,12 @@
      "views": 157,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T03:15:23+00:00",
+     "views": 157,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 2: On this island, a machine knits sweaters for everything",
@@ -842,6 +859,12 @@
      "views": 42,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T03:15:23+00:00",
+     "views": 42,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 3: On this island, your shadow weighs more than you do",
@@ -970,6 +993,12 @@
      "views": 205,
      "likes": 1,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T03:15:23+00:00",
+     "views": 205,
+     "likes": 1,
+     "comments": 1
     }
    ],
    "title": "Day 4: On this island, every balloon lifts us one metre",
@@ -1068,6 +1097,12 @@
      "views": 41,
      "likes": 0,
      "comments": 1
+    },
+    {
+     "at": "2027-01-02T03:15:23+00:00",
+     "views": 41,
+     "likes": 0,
+     "comments": 1
     }
    ],
    "title": "Day 5: On this island, rain falls up",
@@ -1121,6 +1156,12 @@
    "snapshots": [
     {
      "at": "2027-01-02T03:04:53+00:00",
+     "views": 197,
+     "likes": 0,
+     "comments": 1
+    },
+    {
+     "at": "2027-01-02T03:15:23+00:00",
      "views": 197,
      "likes": 0,
      "comments": 1
